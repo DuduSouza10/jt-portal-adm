@@ -9,6 +9,7 @@ import { comSaldo, idsComSaldo, basesParaPedir, disponivelPorRegional, produtosP
 import { avisosDoPedido, isExempt } from "@/modules/solicitacoes/limites.service";
 import type { TipoPedido } from "@/modules/solicitacoes/rules";
 import { PedidoForm } from "../solicitacoes/nova/pedido-form";
+import { LacreForm } from "./lacre-form";
 import { FranquiasNav } from "./nav";
 
 /** Franquias › Solicitar insumos / Solicitar lacres (S20): o mesmo formulário, com os produtos de cada tipo. */
@@ -40,7 +41,11 @@ export async function PedidoFranquia({ user, tipo, current }: { user: CurrentUse
       ) : (
         <Card className="max-w-4xl">
           <CardContent>
-            <PedidoForm bases={bases} produtos={comSaldo(produtos, disponivel)} disponivel={idsComSaldo(disponivel)} almoxes={almoxes} />
+            {lacres ? (
+              <LacreForm bases={bases} produtos={comSaldo(produtos, disponivel)} disponivel={idsComSaldo(disponivel)} />
+            ) : (
+              <PedidoForm bases={bases} produtos={comSaldo(produtos, disponivel)} disponivel={idsComSaldo(disponivel)} almoxes={almoxes} />
+            )}
           </CardContent>
         </Card>
       )}

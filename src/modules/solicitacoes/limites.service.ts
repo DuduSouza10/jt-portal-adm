@@ -129,7 +129,7 @@ export async function checkBeforeCreate(
   const tipo = base.type === "FRANQUIA" ? tipoPedidoFranquia(produtos) : null;
   if (tipo && cfg.cicloAtivo) {
     const st = await estadoFranquia(tx, base.id, now);
-    if (st.bloqueada) throw new DomainError(`Esta franquia já fez as duas solicitações do ciclo (insumos e lacres) e poderá fazer novas após ${fmtDateTime(st.ciclo!.blockedUntil)}.`);
+    if (st.bloqueada) throw new DomainError(`Esta franquia já fez a solicitação de lacres do ciclo e poderá fazer outra após ${fmtDateTime(st.ciclo!.blockedUntil)}.`);
     if (tipo === "INSUMOS" && st.insumos) throw new DomainError("Esta franquia já fez a solicitação de insumos deste ciclo. Falta só a de lacres.");
     if (tipo === "LACRES" && st.lacres) throw new DomainError("Esta franquia já fez a solicitação de lacres deste ciclo. Falta só a de insumos.");
   }
@@ -176,14 +176,15 @@ export async function afterCreate(tx: Tx, user: CurrentUser, base: Base, solicit
     const insumosId = tipo === "INSUMOS" ? solicitacaoId : (atual?.insumosSolicitacaoId ?? null);
     const lacresId = tipo === "LACRES" ? solicitacaoId : (atual?.lacresSolicitacaoId ?? null);
     const vivas = await vagasVivas(tx, { insumosSolicitacaoId: insumosId, lacresSolicitacaoId: lacresId });
-    const completo = vivas.insumos && vivas.lacres;
+    // S24: franquia só pede lacres; o pedido de lacres fecha o ciclo.
+    const completo = vivas.lacres;
     const data = {
       insumosSolicitacaoId: insumosId,
       lacresSolicitacaoId: lacresId,
       // Só bloqueia com as duas vagas feitas; antes disso o ciclo fica aberto (blockedUntil = agora, sem bloquear).
       blockedUntil: completo ? addMonths(now, cfg.cicloMeses) : now,
       sourceSolicitacaoId: completo ? solicitacaoId : null,
-      reason: completo ? `Franquia fez insumos e lacres: bloqueada por ${meses(cfg.cicloMeses)}.` : `Franquia fez ${tipo === "INSUMOS" ? "insumos" : "lacres"}; falta ${tipo === "INSUMOS" ? "lacres" : "insumos"} para fechar o ciclo.`,
+      reason: completo ? `Franquia fez o pedido de lacres: bloqueada por ${meses(cfg.cicloMeses)}.` : `Franquia fez ${tipo === "INSUMOS" ? "insumos" : "lacres"}; falta ${tipo === "INSUMOS" ? "lacres" : "insumos"} para fechar o ciclo.`,
       revokedAt: null,
       updatedById: user.id,
     };

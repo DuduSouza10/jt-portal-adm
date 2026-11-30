@@ -68,13 +68,15 @@ export type CicloFranquia = { insumosId: string | null; lacresId: string | null;
 
 /** O ciclo acabou (ou foi liberado)? Aí as vagas voltam a ficar livres. Ciclo só vence depois das duas vagas feitas. */
 export function cicloFranquiaAcabou(c: CicloFranquia | null | undefined, now: Date) {
-  return !c || !!c.revokedAt || (!!c.insumosId && !!c.lacresId && c.blockedUntil <= now);
+  // S24: o ciclo fecha com o pedido de lacres (franquia não pede mais insumos).
+  return !c || !!c.revokedAt || (!!c.lacresId && c.blockedUntil <= now);
 }
 
 /** Vagas usadas agora (pedido ainda vale: não foi recusado nem cancelado) e se a franquia está bloqueada. */
 export function estadoCicloFranquia(c: CicloFranquia | null | undefined, vivo: { insumos: boolean; lacres: boolean }, now: Date) {
   if (!c || cicloFranquiaAcabou(c, now)) return { insumos: false, lacres: false, bloqueada: false };
-  return { insumos: vivo.insumos, lacres: vivo.lacres, bloqueada: vivo.insumos && vivo.lacres && c.blockedUntil > now };
+  // S24: a franquia só pede lacres; o ciclo bloqueia depois do pedido de lacres.
+  return { insumos: vivo.insumos, lacres: vivo.lacres, bloqueada: vivo.lacres && c.blockedUntil > now };
 }
 
 /**
