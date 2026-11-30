@@ -53,9 +53,12 @@ export async function activeCycle(tx: Tx, baseId: string, now = new Date()) {
  * ou franquia, ou null. Enquanto existir, não abre outro: vale para base e franquia, com ou sem o ciclo ligado.
  * Na franquia (S20) a conta é por tipo: um pedido de insumos e um de lacres podem andar juntos.
  */
-export async function pedidoEmAndamento(tx: Pick<Tx, "solicitacao">, baseId: string, tipo?: TipoPedido) {
+export async function pedidoEmAndamento(tx: Pick<Tx, "solicitacao" | "cicloBase">, baseId: string, tipo?: TipoPedido) {
+  // "Liberar" em Ciclos e bloqueios (revokedAt) também libera um pedido novo: os que já estavam em andamento
+  // antes da liberação deixam de travar (correção pedida pelo Diogo, 2026-11-30). Os abertos depois voltam a travar.
+  const liberadoEm = (await tx.cicloBase.findUnique({ where: { baseId }, select: { revokedAt: true } }))?.revokedAt ?? null;
   const abertos = await tx.solicitacao.findMany({
-    where: { baseId, status: { in: ABERTOS } },
+    where: { baseId, status: { in: ABERTOS }, ...(liberadoEm && { createdAt: { gt: liberadoEm } }) },
     orderBy: { createdAt: "desc" },
     select: { number: true, itens: { select: { produto: { select: { lacre: true, name: true } } } } },
   });

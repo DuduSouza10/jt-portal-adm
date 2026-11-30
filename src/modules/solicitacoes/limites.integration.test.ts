@@ -129,7 +129,16 @@ describe("S16: um pedido por vez", () => {
       // Ainda em andamento depois de aprovado.
       await aprovar(admin(), { id: b1.id, almoxarifadoId: almox, quantidades: {}, note: null });
       await expect(pedir(base, fita, 1)).rejects.toThrow(/ainda está em andamento/);
-      await db.solicitacao.update({ where: { id: b1.id }, data: { status: "RECEBIDA" } });
+      // "Liberar" em Ciclos e bloqueios: o pedido anterior (ainda em andamento) deixa de travar; o novo volta a travar.
+      await db.cicloBase.upsert({
+        where: { baseId: base },
+        update: { revokedAt: new Date() },
+        create: { baseId: base, blockedUntil: new Date(Date.now() + 86_400_000), reason: "teste", revokedAt: new Date() },
+      });
+      const b2 = await pedir(base, fita, 1);
+      await expect(pedir(base, fita, 1)).rejects.toThrow(/ainda está em andamento/);
+      await db.solicitacao.updateMany({ where: { id: { in: [b1.id, b2.id] } }, data: { status: "RECEBIDA" } });
+      await db.cicloBase.deleteMany({ where: { baseId: base } });
       await pedir(base, fita, 1);
     } finally {
       await db.setting.deleteMany({ where: { key: "pedidos" } });
