@@ -151,3 +151,41 @@ export async function filtroOptions(actor: Actor, { soFranquias = false } = {}) 
   const regionais = [...new Map(bases.map((b) => [b.regional.id, b.regional])).values()].sort((a, b) => a.code.localeCompare(b.code));
   return { regionais, bases: bases.map(({ regional, ...b }) => ({ ...b, regionalId: regional.id })), almoxarifados: almox };
 }
+
+/**
+ * Insumos mais pedidos no mês: quantidade pedida (itens não cancelados) em solicitações criadas no período,
+ * tirando as recusadas e canceladas. Por produto (geral) e por base (os mais pedidos de cada base).
+ */
+export async function maisPedidos(actor: Actor, start: Date, end: Date, f: Filtro = {}, porBase = 5) {
+  const itens = await db.solicitacaoItem.findMany({
+    where: { cancelledAt: null, solicitacao: { ...where(actor, f), createdAt: { gte: start, lt: end }, status: { notIn: ["RECUSADA", "CANCELADA"] } } },
+    select: {
+      requested: true,
+      produto: { select: { id: true, code: true, name: true, unit: true } },
+      solicitacao: { select: { base: { select: { id: true, code: true, name: true } } } },
+    },
+  });
+  type P = { id: string; code: string; name: string; unit: string; quantity: number; pedidos: number };
+  const geral = new Map<string, P>();
+  const bases = new Map<string, { id: string; code: string; name: string; total: number; produtos: Map<string, P> }>();
+  for (const i of itens) {
+    const g = geral.get(i.produto.id) ?? { ...i.produto, quantity: 0, pedidos: 0 };
+    g.quantity += i.requested;
+    g.pedidos += 1;
+    geral.set(i.produto.id, g);
+    const b = bases.get(i.solicitacao.base.id) ?? { ...i.solicitacao.base, total: 0, produtos: new Map<string, P>() };
+    const bp = b.produtos.get(i.produto.id) ?? { ...i.produto, quantity: 0, pedidos: 0 };
+    bp.quantity += i.requested;
+    bp.pedidos += 1;
+    b.produtos.set(i.produto.id, bp);
+    b.total += i.requested;
+    bases.set(b.id, b);
+  }
+  const ordena = (l: P[]) => l.sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name));
+  return {
+    geral: ordena([...geral.values()]).slice(0, 15),
+    porBase: [...bases.values()]
+      .sort((a, b) => b.total - a.total || a.code.localeCompare(b.code))
+      .map((b) => ({ id: b.id, code: b.code, name: b.name, total: b.total, produtos: ordena([...b.produtos.values()]).slice(0, porBase) })),
+  };
+}
