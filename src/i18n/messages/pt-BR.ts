@@ -148,6 +148,7 @@ export const ptBR = {
   chat: {
     enviar: "Enviar",
     foto: "Enviar foto",
+    emoji: "Emoji",
     audio: "Gravar áudio",
     parar: "Parar e anexar",
     gravando: "Gravando…",

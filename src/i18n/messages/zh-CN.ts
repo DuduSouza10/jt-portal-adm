@@ -151,6 +151,7 @@ export const zhCN: Messages = {
   chat: {
     enviar: "发送",
     foto: "发送图片",
+    emoji: "表情",
     audio: "录音",
     parar: "停止并附上",
     gravando: "录音中…",

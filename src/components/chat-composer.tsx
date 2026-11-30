@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Loader2, Mic, Send, Square, X } from "lucide-react";
+import { ImagePlus, Loader2, Mic, Send, Smile, Square, X } from "lucide-react";
 import { useKeepForm } from "@/components/use-keep-form";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerMessage, useT } from "@/i18n/client";
 import type { FormState } from "@/lib/action-result";
+
+/** Emojis mais usados na operação (o teclado do celular também funciona normalmente). */
+const EMOJIS = ["😀", "😂", "😊", "😍", "🙏", "👍", "👎", "👏", "🙌", "💪", "🤝", "👀", "😅", "😢", "😡", "🤔", "😴", "🎉", "✅", "❌", "⚠️", "❗", "❓", "⏰", "📦", "🚚", "📷", "📝", "🔥", "❤️", "💯", "👋"];
 
 type Anexo = { id: string; tipo: "foto" | "audio"; url: string };
 
@@ -36,6 +39,20 @@ export function ChatComposer({
   const [subindo, setSubindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
+  const [emojis, setEmojis] = useState(false);
+  const caixa = useRef<HTMLTextAreaElement>(null);
+
+  // Põe o emoji onde está o cursor (ou no fim) e volta o foco para a caixa.
+  function inserirEmoji(e: string) {
+    const el = caixa.current;
+    const ini = el?.selectionStart ?? texto.length;
+    const fim = el?.selectionEnd ?? texto.length;
+    setTexto(texto.slice(0, ini) + e + texto.slice(fim));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(ini + e.length, ini + e.length);
+    });
+  }
   const rec = useRef<MediaRecorder | null>(null);
   const { ref: formRef, onSubmit: enviar } = formProps;
   useEffect(() => {
@@ -100,6 +117,7 @@ export function ChatComposer({
       ))}
       <input type="hidden" name="anexoId" value={anexo?.id ?? ""} />
       <Textarea
+        ref={caixa}
         name={name}
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
@@ -129,6 +147,28 @@ export function ChatComposer({
       )}
       {(erro || state.error) && <p className="text-xs text-destructive">{tm(erro ?? state.error!)}</p>}
       <div className="flex items-center gap-1">
+        <div className="relative">
+          <Button type="button" variant="ghost" size="icon" onClick={() => setEmojis((v) => !v)} title={t("chat.emoji")} aria-expanded={emojis}>
+            <Smile />
+          </Button>
+          {emojis && (
+            <div className="absolute bottom-11 left-0 z-50 grid w-64 grid-cols-8 gap-0.5 rounded-xl border bg-popover p-2 shadow-xl">
+              {EMOJIS.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  className="grid size-7 place-items-center rounded-md text-lg hover:bg-muted"
+                  onClick={() => {
+                    inserirEmoji(e);
+                    setEmojis(false);
+                  }}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <label className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" title={t("chat.foto")}>
           <ImagePlus className="size-5" />
           <input
