@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abaDe, ehLacre, ABAS, cancelarItemError, editarQuantidadeError, formatNumber, parseScan, planQuantities, tipoPedidoFranquia, totalDaAba, transitionError } from "./rules";
+import { abaDe, ehLacre, ABAS, cancelarItemError, editarQuantidadeError, etapasParaVoltar, formatNumber, parseScan, planQuantities, tipoPedidoFranquia, totalDaAba, transitionError, voltarError } from "./rules";
 import { lacreDaFranquia } from "./rules";
 
 describe("transitionError (S4)", () => {
@@ -128,5 +128,24 @@ describe("lacreDaFranquia (S24)", () => {
     expect(lacreDaFranquia({ name: "Lacres personalizados Door-to-Door 定制门到门封条" })).toBe("DZ");
     expect(lacreDaFranquia({ name: "Lacres personalizados First Mile First Mile 定制封条" })).toBe("FB");
     expect(lacreDaFranquia({ name: "Lacres 封条" })).toBeNull();
+  });
+});
+
+describe("voltar etapa (S25)", () => {
+  it("pode voltar para qualquer etapa anterior da linha de progresso", () => {
+    expect(etapasParaVoltar("PENDENTE")).toEqual([]);
+    expect(etapasParaVoltar("APROVADA")).toEqual(["PENDENTE"]);
+    expect(etapasParaVoltar("SEPARADA")).toEqual(["PENDENTE", "APROVADA", "EM_SEPARACAO"]);
+    expect(etapasParaVoltar("RECEBIDA")).toEqual(["PENDENTE", "APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA"]);
+  });
+
+  it("recusada e cancelada não voltam; só vale etapa anterior", () => {
+    expect(etapasParaVoltar("RECUSADA")).toEqual([]);
+    expect(voltarError("SEPARADA", "EM_SEPARACAO", "SOL-1")).toBeNull();
+    expect(voltarError("SEPARADA", "SEPARADA", "SOL-1")).toMatch(/etapa anterior/);
+    expect(voltarError("SEPARADA", "ENVIADA", "SOL-1")).toMatch(/etapa anterior/);
+    expect(voltarError("CANCELADA", "PENDENTE", "SOL-1")).toMatch(/cancelada/);
+    expect(voltarError("RECUSADA", "PENDENTE", "SOL-1")).toMatch(/recusada/);
+    expect(voltarError("PENDENTE", "PENDENTE", "SOL-1")).toMatch(/não há etapa anterior/);
   });
 });

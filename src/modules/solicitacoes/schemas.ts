@@ -101,3 +101,11 @@ export const cancelarItemSchema = z
   })
   .refine((v) => (v.produtoId ? 1 : 0) + (v.outro !== undefined ? 1 : 0) === 1, { message: "Item inválido.", path: ["produtoId"] });
 export type CancelarItemInput = z.infer<typeof cancelarItemSchema>;
+
+/** S25: volta o pedido para uma etapa anterior (só Admin/Dev). O motivo é opcional, mas aparece no histórico e nos avisos. */
+export const voltarSchema = z.object({
+  id: z.string().min(1),
+  para: z.enum(["PENDENTE", "APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA"], { error: "Escolha a etapa." }),
+  note: z.string().trim().max(300).optional().transform((v) => v || null),
+});
+export type VoltarInput = z.infer<typeof voltarSchema>;

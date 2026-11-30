@@ -21,6 +21,7 @@ export type Publico = "aprovadores" | "base" | "separacao" | "expedicao";
 export type Evento =
   | { tipo: "criada" }
   | { tipo: "status"; to: SolicitacaoStatus; from: SolicitacaoStatus; nota?: string | null; parcial?: boolean }
+  | { tipo: "voltou"; from: SolicitacaoStatus; to: SolicitacaoStatus; nota?: string | null }
   | { tipo: "comentario"; texto: string }
   | { tipo: "itemCancelado"; item: string; motivo: string };
 
@@ -94,6 +95,18 @@ export function avisos(e: Evento, c: Contexto): Aviso[] {
     case "itemCancelado":
       // S17: quem aprova tirou um item; quem pediu precisa saber qual e por quê.
       return [{ publico: "base", titulo: `${n}: item cancelado`, corpo: cut(`${e.item}. Motivo: ${e.motivo}`), cor: "yellow", link: "pedido" }];
+
+    case "voltou": {
+      // S25: Admin/Dev voltou o pedido para refazer uma etapa. Avisa a base e quem precisa refazer ou parar.
+      const corpo = cut(`${c.atorNome} voltou de "${STATUS_LABEL[e.from]}" para "${STATUS_LABEL[e.to]}".${e.nota ? ` Motivo: ${e.nota}` : ""}`);
+      const out: Aviso[] = [{ publico: "base", titulo: `${n}: voltou para ${STATUS_LABEL[e.to]}`, corpo, cor: "yellow", link: "pedido" }];
+      if (e.to === "PENDENTE") out.push({ publico: "aprovadores", titulo: `${n} voltou para aprovação`, corpo, cor: "yellow", link: "pedido" });
+      if (c.temAlmoxarifado && (e.to === "APROVADA" || e.to === "EM_SEPARACAO")) out.push({ publico: "separacao", titulo: `${n} voltou: separar de novo`, corpo, cor: "orange", link: "separacao" });
+      // Estava na expedição (separada) e saiu dela: não enviar. Voltou para "separada" depois de enviada: enviar de novo.
+      if (c.temAlmoxarifado && e.from === "SEPARADA" && e.to !== "SEPARADA") out.push({ publico: "expedicao", titulo: `${n} voltou: não enviar`, corpo, cor: "yellow", link: "pedido" });
+      if (e.to === "SEPARADA") out.push({ publico: "expedicao", titulo: `${n} voltou para a expedição`, corpo, cor: "violet", link: "expedicao" });
+      return out;
+    }
 
     case "status":
       switch (e.to) {

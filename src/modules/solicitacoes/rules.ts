@@ -90,6 +90,24 @@ export function transitionError(acao: Acao, status: SolicitacaoStatus, number: s
   return `Não dá para fazer isso: ${number} está "${STATUS_LABEL[status]}".`;
 }
 
+/**
+ * S25: etapas para onde o Admin/Dev pode voltar um pedido: qualquer etapa anterior à de agora, na linha de progresso.
+ * Recusada e cancelada não voltam (nada a refazer); "Aguardando aprovação" não tem para onde voltar.
+ */
+export function etapasParaVoltar(status: SolicitacaoStatus): SolicitacaoStatus[] {
+  const i = ETAPAS.indexOf(status);
+  return i > 0 ? ETAPAS.slice(0, i) : [];
+}
+
+/** S25: mensagem de erro se o pedido não pode voltar de `de` para `para`, ou null. */
+export function voltarError(de: SolicitacaoStatus, para: SolicitacaoStatus, number: string): string | null {
+  if (de === "CANCELADA") return `${number} foi cancelada: não dá para voltar etapa.`;
+  if (de === "RECUSADA") return `${number} foi recusada: não dá para voltar etapa.`;
+  if (!etapasParaVoltar(de).length) return `${number} ainda está em "${STATUS_LABEL[de]}": não há etapa anterior.`;
+  if (!etapasParaVoltar(de).includes(para)) return `Escolha uma etapa anterior a "${STATUS_LABEL[de]}".`;
+  return null;
+}
+
 /** SOL-000123 */
 export const formatNumber = (n: number) => `SOL-${String(n).padStart(6, "0")}`;
 
