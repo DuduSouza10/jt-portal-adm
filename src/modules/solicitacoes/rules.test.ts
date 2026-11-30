@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { abaDe, ehLacre, ABAS, cancelarItemError, editarQuantidadeError, formatNumber, parseScan, planQuantities, tipoPedidoFranquia, totalDaAba, transitionError } from "./rules";
+import { lacreDaFranquia } from "./rules";
 
 describe("transitionError (S4)", () => {
   it("segue o fluxo", () => {
@@ -119,5 +120,13 @@ describe("editarQuantidadeError (S21)", () => {
     expect(editarQuantidadeError("PENDENTE", "SOL-000001", 4, 0)).toMatch(/Cancelar item/);
     expect(editarQuantidadeError("PENDENTE", "SOL-000001", 4, 1.5)).toMatch(/inteira/);
     expect(editarQuantidadeError("PENDENTE", "SOL-000001", 4, 4)).toMatch(/mesma/);
+  });
+});
+
+describe("lacreDaFranquia (S24)", () => {
+  it("só Door-to-Door (DZ) e First Mile (FB)", () => {
+    expect(lacreDaFranquia({ name: "Lacres personalizados Door-to-Door 定制门到门封条" })).toBe("DZ");
+    expect(lacreDaFranquia({ name: "Lacres personalizados First Mile First Mile 定制封条" })).toBe("FB");
+    expect(lacreDaFranquia({ name: "Lacres 封条" })).toBeNull();
   });
 });
