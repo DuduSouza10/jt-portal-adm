@@ -1,4 +1,5 @@
 import "server-only";
+import { purgeAnexos } from "@/modules/anexos/service";
 import { db } from "@/lib/db";
 import { card, escapeMd, type Template } from "@/lib/feishu/cards";
 import { feishuConfig } from "@/lib/feishu/config";
@@ -168,6 +169,7 @@ export async function runScheduledJobs(now = new Date()) {
     ["outbox", () => processOutbox(50)],
     ["shipmentPhotos", () => purgeOldShipmentPhotos(now)],
     ["notifications", () => purgeOldNotifications(now)],
+    ["anexos", () => purgeAnexos(now)],
   ] as const) {
     try {
       result[name] = await job();

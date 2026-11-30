@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChatAnexo, ChatComposer } from "@/components/chat-composer";
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { db } from "@/lib/db";
@@ -7,8 +8,6 @@ import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 import { conversa, conversas } from "@/modules/duvidas/service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { ActionForm } from "@/components/action-form";
 import { AtivarAvisos } from "@/components/duvidas-avisos";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { param } from "@/components/pagination";
@@ -73,13 +72,12 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
                       <p className="text-[11px] font-medium opacity-75">
                         {m.daEquipe ? `${t("duvidas.equipe")} · ${m.autor?.name ?? ""}` : pessoa.name} · {fmtDateTime(m.createdAt, t.locale)}
                       </p>
-                      <p className="whitespace-pre-wrap">{m.texto}</p>
+                      {m.texto && <p className="whitespace-pre-wrap">{m.texto}</p>}
+                      <ChatAnexo id={m.anexoId} tipo={m.anexoTipo} apagado={t("chat.apagado")} />
                     </div>
                   ))}
                 </div>
-                <ActionForm action={responderDuvidaAction.bind(null, pessoa.id)} submitLabel={t("duvidas.tela.responder")}>
-                  <Textarea name="texto" required maxLength={1000} rows={3} placeholder={t("duvidas.tela.respostaPh")} />
-                </ActionForm>
+                <ChatComposer action={responderDuvidaAction.bind(null, pessoa.id)} name="texto" placeholder={t("duvidas.tela.respostaPh")} />
               </CardContent>
             </Card>
           ) : (

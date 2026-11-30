@@ -64,10 +64,13 @@ export const textoSchema = z.object({
   text: optionalText,
 });
 
-export const comentarioSchema = z.object({
-  id: z.string().min(1),
-  text: z.string().trim().min(1, "Escreva o comentário.").max(1000),
-});
+export const comentarioSchema = z
+  .object({
+    id: z.string().min(1),
+    text: z.string().trim().max(1000).default(""),
+    anexoId: z.string().optional().transform((v) => v || undefined),
+  })
+  .refine((v) => !!v.text || !!v.anexoId, { message: "Escreva a mensagem ou anexe uma foto ou áudio.", path: ["text"] });
 
 export const envioSchema = z.object({
   ids: z.array(z.string().min(1)).min(1, "Bipe ou marque ao menos um pedido.").max(100, "Máximo de 100 pedidos por envio."),

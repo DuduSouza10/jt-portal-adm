@@ -99,7 +99,7 @@ export async function comentarAction(_: FormState, f: FormData): Promise<FormSta
   const user = await requireUser();
   const p = comentarioSchema.safeParse(form(f));
   if (!p.success) return { error: firstIssue(p.error) };
-  const r = await runAction("solicitacao.comentar", () => svc.comentar(user, p.data.id, p.data.text));
+  const r = await runAction("solicitacao.comentar", () => svc.comentar(user, p.data.id, p.data.text, p.data.anexoId));
   if (!r.error) revalidatePath(`/solicitacoes/${p.data.id}`);
   return r;
 }

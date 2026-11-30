@@ -9,19 +9,19 @@ import { AVISO_FOLGA_S, conversa, enviarDuvida, novosAvisosDuvida, responderDuvi
 export async function minhaConversaAction() {
   const user = await requireUser();
   const msgs = await conversa(user.id);
-  return msgs.map((m) => ({ id: m.id, texto: m.texto, daEquipe: m.daEquipe, autor: m.autor?.name ?? null, em: m.createdAt.toISOString() }));
+  return msgs.map((m) => ({ id: m.id, texto: m.texto, daEquipe: m.daEquipe, anexoId: m.anexoId, anexoTipo: m.anexoTipo, autor: m.autor?.name ?? null, em: m.createdAt.toISOString() }));
 }
 
 /** Balão: manda uma dúvida. */
 export async function enviarDuvidaAction(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
-  return runAction("duvida.enviar", () => enviarDuvida(user, String(form.get("texto") ?? "")));
+  return runAction("duvida.enviar", () => enviarDuvida(user, String(form.get("texto") ?? ""), String(form.get("anexoId") ?? "") || undefined));
 }
 
 /** Tela da equipe: responde a conversa de um usuário. */
 export async function responderDuvidaAction(solicitanteId: string, _: FormState, form: FormData): Promise<FormState> {
   const actor = await requirePermission("duvidas.responder");
-  const r = await runAction("duvida.responder", () => responderDuvida(actor, solicitanteId, String(form.get("texto") ?? "")));
+  const r = await runAction("duvida.responder", () => responderDuvida(actor, solicitanteId, String(form.get("texto") ?? ""), String(form.get("anexoId") ?? "") || undefined));
   revalidatePath("/admin/duvidas");
   return r;
 }
