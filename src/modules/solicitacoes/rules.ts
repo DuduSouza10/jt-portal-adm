@@ -21,6 +21,17 @@ export type TipoPedido = "INSUMOS" | "LACRES";
  * S20: o pedido da franquia é de lacres (só lacres) ou de insumos (nenhum lacre). Misturar é recusado (retorna null).
  * Pedido só com itens fora do cadastro (sem produto) conta como insumos.
  */
+/**
+ * S24: os únicos lacres da franquia são o Door-to-Door (DZ) e o First Mile (FB), reconhecidos pelo nome.
+ * Outros lacres (ex.: "Lacres 封条", 2025124) ficam só para as bases.
+ */
+export function lacreDaFranquia(p: { name: string }): "DZ" | "FB" | null {
+  const n = p.name.toLowerCase();
+  if (n.includes("door")) return "DZ";
+  if (n.includes("first mile")) return "FB";
+  return null;
+}
+
 export function tipoPedidoFranquia(produtos: { lacre: boolean; name: string }[]): TipoPedido | null {
   const lacres = produtos.filter(ehLacre).length;
   if (lacres === 0) return "INSUMOS";

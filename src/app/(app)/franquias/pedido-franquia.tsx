@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/page-header";
 import { comSaldo, idsComSaldo, basesParaPedir, disponivelPorRegional, produtosParaPedir, almoxarifadosPorRegional } from "@/modules/solicitacoes/queries";
 import { avisosDoPedido, isExempt } from "@/modules/solicitacoes/limites.service";
-import type { TipoPedido } from "@/modules/solicitacoes/rules";
+import { lacreDaFranquia, type TipoPedido } from "@/modules/solicitacoes/rules";
 import { PedidoForm } from "../solicitacoes/nova/pedido-form";
 import { LacreForm } from "./lacre-form";
 import { FranquiasNav } from "./nav";
@@ -42,7 +42,7 @@ export async function PedidoFranquia({ user, tipo, current }: { user: CurrentUse
         <Card className="max-w-4xl">
           <CardContent>
             {lacres ? (
-              <LacreForm bases={bases} produtos={comSaldo(produtos, disponivel)} disponivel={idsComSaldo(disponivel)} />
+              <LacreForm bases={bases} produtos={comSaldo(produtos, disponivel).filter((p) => !!lacreDaFranquia(p))} disponivel={idsComSaldo(disponivel)} />
             ) : (
               <PedidoForm bases={bases} produtos={comSaldo(produtos, disponivel)} disponivel={idsComSaldo(disponivel)} almoxes={almoxes} />
             )}

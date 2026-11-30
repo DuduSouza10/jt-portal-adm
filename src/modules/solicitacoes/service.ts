@@ -1,4 +1,5 @@
 import "server-only";
+import { lacreDaFranquia } from "./rules";
 import { usarAnexo } from "@/modules/anexos/service";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -126,7 +127,7 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros">
     if (inativo) throw new DomainError(`${inativo.code} não está mais disponível para pedido.`);
     // S24 (decisão do Diogo, 2026-11-30; substitui a parte de insumos da S20): franquia só pede LACRES
     // (Door-to-Door/DZ e First Mile/FB). Nada de insumo, nem item fora do cadastro.
-    if (base.type === "FRANQUIA" && (produtos.some((p) => !p.lacre) || (input.outros?.length ?? 0) > 0))
+    if (base.type === "FRANQUIA" && (produtos.some((p) => !lacreDaFranquia(p)) || (input.outros?.length ?? 0) > 0))
       throw new DomainError("Franquia só pode pedir lacres. Use Solicitar lacres.");
     // S11: só pede o que o almoxarifado da regional da base tem disponível agora.
     const disp = await tx.stockBalance.findMany({

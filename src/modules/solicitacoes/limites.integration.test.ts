@@ -48,9 +48,9 @@ beforeAll(async () => {
   almox = (await db.base.create({ data: { code: `${tag}-A`, name: "A", type: "ALMOXARIFADO", regionalId: r.id } })).id;
   base = (await db.base.create({ data: { code: `${tag}-B`, name: "Base", regionalId: r.id } })).id;
   franquia = (await db.base.create({ data: { code: `${tag}-F`, name: "Franquia", type: "FRANQUIA", regionalId: r.id } })).id;
-  luva = (await db.produto.create({ data: { code: `${tag}-LUVA`, name: "Luva", unit: "cx", limitBase: 10, limitFranquia: 4, limitBlockDays: 60, lacre: true } })).id;
+  luva = (await db.produto.create({ data: { code: `${tag}-LUVA`, name: "Luva Lacre First Mile", unit: "cx", limitBase: 10, limitFranquia: 4, limitBlockDays: 60, lacre: true } })).id;
   // S13: franquia só pede lacre; os produtos destes testes são lacres para a franquia poder pedir.
-  fita = (await db.produto.create({ data: { code: `${tag}-FITA`, name: "Fita", lacre: true } })).id;
+  fita = (await db.produto.create({ data: { code: `${tag}-FITA`, name: "Fita Lacre Door-to-Door", lacre: true } })).id;
   const profile = await db.accessProfile.create({ data: { key: tag.toLowerCase(), name: "T", scope: "GLOBAL", permissions: ["*"] } });
   userId = (await db.user.create({ data: { name: "T", login: tag.toLowerCase(), profileId: profile.id } })).id;
   await lancarEntrada(admin(), { baseId: almox, document: "NF", reason: null, itens: [{ produtoId: luva, quantity: 500 }, { produtoId: fita, quantity: 500 }] });
