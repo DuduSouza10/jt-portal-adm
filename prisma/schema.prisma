@@ -429,6 +429,8 @@ model Solicitacao {
   shippedAt       DateTime?
   receivedAt      DateTime?
   statusChangedAt DateTime  @default(now())
+  /// S16: liberado para a base fazer outro pedido com este ainda em andamento (deixa de travar).
+  novoPedidoLiberadoEm DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

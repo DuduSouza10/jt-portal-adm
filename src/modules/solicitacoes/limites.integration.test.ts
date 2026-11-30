@@ -8,6 +8,7 @@ import type { CurrentUser } from "@/lib/auth/session";
 import { lancarEntrada } from "@/modules/estoque/service";
 import { aprovar, criar, enviarLote, recusar, separar } from "./service";
 import { produtosParaPedir } from "./queries";
+import { liberarNovoPedido } from "./limites.service";
 
 const tag = `L${Date.now().toString(36).toUpperCase()}`;
 let userId: string;
@@ -139,7 +140,13 @@ describe("S16: um pedido por vez", () => {
       await expect(pedir(base, fita, 1)).rejects.toThrow(/ainda está em andamento/);
       await db.solicitacao.updateMany({ where: { id: { in: [b1.id, b2.id] } }, data: { status: "RECEBIDA" } });
       await db.cicloBase.deleteMany({ where: { baseId: base } });
-      await pedir(base, fita, 1);
+      const b3 = await pedir(base, fita, 1);
+      // Botão "Liberar novo pedido" na solicitação: libera agora e continua liberado depois do próximo pedido.
+      await expect(pedir(base, fita, 1)).rejects.toThrow(/ainda está em andamento/);
+      await liberarNovoPedido(admin(), b3.id);
+      const b4 = await pedir(base, fita, 1);
+      await db.solicitacao.update({ where: { id: b4.id }, data: { status: "RECEBIDA" } });
+      await pedir(base, fita, 1); // b3 continua em andamento, mas liberado
     } finally {
       await db.setting.deleteMany({ where: { key: "pedidos" } });
       await fechar(base);

@@ -36,6 +36,9 @@ export async function ajustarCicloAction(_: FormState, f: FormData): Promise<For
         const row = await tx.cicloBase.findUnique({ where: { baseId: id }, include: { base: true } });
         if (!row || !canAccessBase(user, row.base)) throw new DomainError("Registro não encontrado.");
         await tx.cicloBase.update({ where: { baseId: id }, data });
+        // S16: liberar o ciclo também deixa pedir de novo com o pedido anterior em andamento.
+        if (acao === "liberar")
+          await tx.solicitacao.updateMany({ where: { baseId: id, status: { in: ["PENDENTE", "APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA"] }, novoPedidoLiberadoEm: null }, data: { novoPedidoLiberadoEm: new Date() } });
         alvo = `ciclo da base ${row.base.code}`;
       } else {
         const row = await tx.bloqueioProduto.findUnique({ where: { id }, include: { base: true, produto: true } });

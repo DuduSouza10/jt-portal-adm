@@ -1,5 +1,6 @@
 "use server";
 
+import { liberarNovoPedido } from "@/modules/solicitacoes/limites.service";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePermission, requireUser } from "@/lib/auth/session";
@@ -119,4 +120,13 @@ export async function separarAction(_: FormState, f: FormData): Promise<FormStat
   const r = await runAction("solicitacao.separar", () => svc.separar(user, p.data));
   if (!r.error) refresh(p.data.id);
   return r.error ? r : { ok: true, message: "Separada. Já aparece na fila da expedição." };
+}
+
+/** S16: libera um pedido novo para a base (o anterior continua em andamento). */
+export async function liberarNovoPedidoAction(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requirePermission("solicitacoes.liberar");
+  const id = String(f.get("id") ?? "");
+  const r = await runAction("solicitacao.liberar-novo", () => liberarNovoPedido(user, id));
+  if (!r.error) refresh(id);
+  return r.error ? r : { ok: true, message: "Liberado: a base já pode fazer um novo pedido." };
 }

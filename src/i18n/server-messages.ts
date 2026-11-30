@@ -103,6 +103,7 @@ const ZH: [string, string][] = [
   ["Uso registrado.", "已登记使用。"],
   ["Escreva a mensagem.", "请输入消息。"],
   ["Sem permissão.", "没有权限。"],
+  ["Liberado: a base já pode fazer um novo pedido.", "已允许：该网点现在可以提交新申领。"],
   ["Arquivo vazio.", "文件为空。"],
   ["Arquivo muito grande (máx. 4 MB).", "文件太大（最多 4 MB）。"],
   ["Envie uma foto (JPG, PNG ou WebP) ou um áudio.", "请发送图片（JPG、PNG 或 WebP）或语音。"],
