@@ -10,6 +10,7 @@ import { normalizeItems, planShipment, type ItemInput } from "./rules";
  *   aprovar  → reservar()        o disponível cai, o físico não
  *   recusar/cancelar → liberarReserva()
  *   enviar   → baixarReserva()   baixa o enviado (pode ser parcial) e libera o resto
+ *   voltar etapa (S25) → estornarBaixa() / estornarEntradaFranquia()   desfazem o envio e o recebimento
  *
  * Todas recebem o `tx` da transação do chamador: a mudança de status da solicitação e o estoque
  * entram ou falham juntos. Falta de saldo → DomainError com o código do produto na mensagem.
@@ -25,6 +26,7 @@ import { normalizeItems, planShipment, type ItemInput } from "./rules";
 
 type Tx = Prisma.TransactionClient;
 const REF = "solicitacao";
+const ESTORNO_RECEBIMENTO = "recebimento-estorno";
 
 export { STOCK_TX } from "./engine";
 
@@ -152,8 +154,9 @@ export async function baixarReserva(
  */
 export async function entradaFranquia(tx: Tx, p: { solicitacaoId: string; franquiaId: string; actorId: string | null }) {
   await lockSolicitacao(tx, p.solicitacaoId);
-  const ja = await tx.stockMovement.count({ where: { refType: "recebimento", refId: p.solicitacaoId } });
-  if (ja) return; // já entrou (clique duplo)
+  // Já entrou (clique duplo)? Compara os lançamentos de entrada com os estornos (S25): depois de um estorno entra de novo.
+  const lotes = (refType: string) => tx.stockMovement.findMany({ where: { refType, refId: p.solicitacaoId }, select: { batchId: true }, distinct: ["batchId"] });
+  if ((await lotes("recebimento")).length > (await lotes(ESTORNO_RECEBIMENTO)).length) return;
   const enviados = await tx.stockReservation.findMany({
     where: { refType: REF, refId: p.solicitacaoId, status: "BAIXADA", shipped: { gt: 0 } },
     include: { produto: true },
@@ -182,5 +185,60 @@ export async function entradaFranquia(tx: Tx, p: { solicitacaoId: string; franqu
       refType: "recebimento",
       refId: p.solicitacaoId,
     });
+  }
+}
+
+/**
+ * S25 (voltar etapa): desfaz o envio. O que foi baixado volta ao físico do almoxarifado (entrada ao mesmo custo da baixa,
+ * para o custo médio não mudar) e a reserva volta a valer inteira (`manterReserva`), ou fica liberada (quando o pedido
+ * volta para "Aguardando aprovação"). Reservar de novo exige saldo disponível: se outro pedido já ocupou o que sobrou
+ * da reserva, a mensagem diz o produto e o disponível.
+ */
+export async function estornarBaixa(tx: Tx, p: { solicitacaoId: string; actorId: string | null; manterReserva: boolean; motivo: string }) {
+  await lockSolicitacao(tx, p.solicitacaoId);
+  const baixadas = await tx.stockReservation.findMany({
+    where: { refType: REF, refId: p.solicitacaoId, status: "BAIXADA" },
+    include: { produto: true },
+    orderBy: { produtoId: "asc" },
+  });
+  if (!baixadas.length) throw new DomainError("Esta solicitação não tem baixa de estoque para estornar.");
+  const batchId = newBatchId();
+  for (const r of baixadas) {
+    const common = { baseId: r.baseId, produtoId: r.produtoId, label: produtoLabel(r.produto), batchId, actorId: p.actorId, refType: REF, refId: p.solicitacaoId };
+    if (r.shipped > 0) {
+      const baixa = await tx.stockMovement.findFirst({
+        where: { refType: REF, refId: p.solicitacaoId, baseId: r.baseId, produtoId: r.produtoId, type: "BAIXA" },
+        orderBy: { createdAt: "desc" },
+        select: { unitCost: true },
+      });
+      await move(tx, { ...common, op: { type: "ENTRADA", quantity: r.shipped }, unitCost: baixa?.unitCost != null ? Number(baixa.unitCost) : null, reason: p.motivo });
+    }
+    if (p.manterReserva) await move(tx, { ...common, op: { type: "RESERVA", quantity: r.quantity }, reason: p.motivo });
+    await tx.stockReservation.update({ where: { id: r.id }, data: { status: p.manterReserva ? "ATIVA" : "LIBERADA", shipped: 0 } });
+  }
+}
+
+/**
+ * S25 (voltar etapa): desfaz o recebimento numa franquia. O que entrou no estoque dela sai de novo. Se a franquia já
+ * usou parte, o saldo não cobre e o estorno é recusado (nada é alterado).
+ */
+export async function estornarEntradaFranquia(tx: Tx, p: { solicitacaoId: string; actorId: string | null; motivo: string }) {
+  await lockSolicitacao(tx, p.solicitacaoId);
+  const lotes = (refType: string) => tx.stockMovement.findMany({ where: { refType, refId: p.solicitacaoId }, select: { batchId: true }, distinct: ["batchId"] });
+  if ((await lotes("recebimento")).length <= (await lotes(ESTORNO_RECEBIMENTO)).length) return; // nada entrou, ou já foi estornado
+  const ultima = await tx.stockMovement.findFirst({ where: { refType: "recebimento", refId: p.solicitacaoId }, orderBy: { createdAt: "desc" }, select: { batchId: true } });
+  const entradas = await tx.stockMovement.findMany({
+    where: { refType: "recebimento", refId: p.solicitacaoId, batchId: ultima!.batchId, type: "ENTRADA" },
+    include: { produto: true },
+    orderBy: { produtoId: "asc" },
+  });
+  const batchId = newBatchId();
+  for (const e of entradas) {
+    try {
+      await move(tx, { baseId: e.baseId, produtoId: e.produtoId, label: produtoLabel(e.produto), op: { type: "SAIDA", quantity: e.quantity }, batchId, actorId: p.actorId, reason: p.motivo, refType: ESTORNO_RECEBIMENTO, refId: p.solicitacaoId });
+    } catch (err) {
+      if (err instanceof DomainError) throw new DomainError(`${produtoLabel(e.produto)}: A franquia já usou parte do que recebeu, por isso o recebimento não pode ser desfeito.`);
+      throw err;
+    }
   }
 }
