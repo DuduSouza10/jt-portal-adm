@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { can } from "@/lib/permissions/check";
 import { ChatAnexo, ChatComposer } from "@/components/chat-composer";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -23,6 +24,7 @@ import {
   cancelarItemAction,
   editarQuantidadeAction,
   comentarAction,
+  liberarNovoPedidoAction,
   iniciarSeparacaoAction,
   receberAction,
   recusarAction,
@@ -317,6 +319,18 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
         </div>
 
         <div className="space-y-4">
+          {/* S16: quem libera pode deixar a base pedir de novo com este pedido ainda em andamento. */}
+          {can(user, "solicitacoes.liberar") && ["PENDENTE", "APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA"].includes(s.status) && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("solicitacoes.detalhe.liberarNovoTitulo")}</CardTitle>
+                <p className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.liberarNovoTexto", { base: s.base.code })}</p>
+              </CardHeader>
+              <CardContent>
+                <BotaoForm id={s.id} action={liberarNovoPedidoAction} label={t("solicitacoes.detalhe.liberarNovoBotao")} variant="outline" />
+              </CardContent>
+            </Card>
+          )}
           {pode("aprovar") && (
             <Card>
               <CardHeader>

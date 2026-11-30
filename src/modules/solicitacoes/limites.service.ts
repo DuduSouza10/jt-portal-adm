@@ -1,4 +1,7 @@
 import "server-only";
+import { canAccessBase } from "@/lib/permissions/check";
+import { audit } from "@/lib/audit";
+import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/lib/errors";
 import { fmtDateTime } from "@/lib/format";
@@ -58,7 +61,7 @@ export async function pedidoEmAndamento(tx: Pick<Tx, "solicitacao" | "cicloBase"
   // antes da liberação deixam de travar (correção pedida pelo Diogo, 2026-11-30). Os abertos depois voltam a travar.
   const liberadoEm = (await tx.cicloBase.findUnique({ where: { baseId }, select: { revokedAt: true } }))?.revokedAt ?? null;
   const abertos = await tx.solicitacao.findMany({
-    where: { baseId, status: { in: ABERTOS }, ...(liberadoEm && { createdAt: { gt: liberadoEm } }) },
+    where: { baseId, status: { in: ABERTOS }, novoPedidoLiberadoEm: null, ...(liberadoEm && { createdAt: { gt: liberadoEm } }) },
     orderBy: { createdAt: "desc" },
     select: { number: true, itens: { select: { produto: { select: { lacre: true, name: true } } } } },
   });
@@ -209,4 +212,26 @@ export async function onShipped(tx: Tx, solicitacaoId: string, baseId: string, s
 /** Recusado/cancelado: bloqueios automáticos deste pedido caem (o ciclo cai sozinho pelo status). */
 export async function onDropped(tx: Tx, solicitacaoId: string, actorId: string) {
   await tx.bloqueioProduto.updateMany({ where: { sourceSolicitacaoId: solicitacaoId, revokedAt: null }, data: { revokedAt: new Date(), updatedById: actorId } });
+}
+
+/**
+ * S16: liberar um pedido novo para a base mesmo com este ainda em andamento (botão na solicitação, para quem
+ * tem solicitacoes.liberar). Marca o ciclo da base como liberado agora: os pedidos abertos antes deixam de
+ * travar; o próximo pedido volta a seguir a regra normal.
+ */
+export async function liberarNovoPedido(user: CurrentUser, solicitacaoId: string) {
+  if (!can(user, "solicitacoes.liberar")) throw new DomainError("Sem permissão.");
+  const s = await db.solicitacao.findUnique({ where: { id: solicitacaoId }, include: { base: true } });
+  if (!s || !canAccessBase(user, s.base)) throw new DomainError("Solicitação não encontrada.");
+  const agora = new Date();
+  await db.$transaction(async (tx) => {
+    // Grava no(s) pedido(s) em andamento da base: a liberação não se perde quando ela fizer o próximo pedido.
+    await tx.solicitacao.updateMany({ where: { baseId: s.baseId, status: { in: ABERTOS }, novoPedidoLiberadoEm: null }, data: { novoPedidoLiberadoEm: agora } });
+    // E libera o ciclo da base (S1), se houver.
+    await tx.cicloBase.updateMany({ where: { baseId: s.baseId }, data: { revokedAt: agora, updatedById: user.id } });
+    await audit(
+      { actorId: user.id, action: "solicitacao.liberar-novo", entity: "Solicitacao", entityId: s.id, summary: `Liberou novo pedido para ${s.base.code} (com ${formatNumber(s.number)} em andamento)` },
+      tx,
+    );
+  });
 }
