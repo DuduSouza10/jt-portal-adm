@@ -1,0 +1,172 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ImagePlus, Loader2, Mic, Send, Square, X } from "lucide-react";
+import { useKeepForm } from "@/components/use-keep-form";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { useServerMessage, useT } from "@/i18n/client";
+import type { FormState } from "@/lib/action-result";
+
+type Anexo = { id: string; tipo: "foto" | "audio"; url: string };
+
+/**
+ * Caixa de mensagem do chat (pedido e dúvidas, S25): Enter envia, Shift+Enter pula linha; foto e áudio
+ * (gravado no navegador). O anexo sobe antes (rota /api/anexos) e a mensagem leva só o id dele.
+ */
+export function ChatComposer({
+  action,
+  hidden = {},
+  name = "text",
+  placeholder,
+  onSent,
+}: {
+  action: (s: FormState, f: FormData) => Promise<FormState>;
+  hidden?: Record<string, string>;
+  name?: string;
+  placeholder?: string;
+  /** Chamado quando a mensagem foi gravada (ex.: o balão recarrega a conversa). */
+  onSent?: () => void;
+}) {
+  const t = useT();
+  const tm = useServerMessage();
+  const { state, pending, formProps } = useKeepForm(action, {});
+  const [texto, setTexto] = useState("");
+  const [anexo, setAnexo] = useState<Anexo | null>(null);
+  const [subindo, setSubindo] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [gravando, setGravando] = useState(false);
+  const rec = useRef<MediaRecorder | null>(null);
+  const { ref: formRef, onSubmit: enviar } = formProps;
+  useEffect(() => {
+    if (state.ok) onSent?.();
+  }, [state, onSent]);
+
+  async function subir(blob: Blob, nome: string) {
+    setSubindo(true);
+    setErro(null);
+    try {
+      const fd = new FormData();
+      fd.append("arquivo", new File([blob], nome, { type: blob.type }));
+      const r = await fetch("/api/anexos", { method: "POST", body: fd });
+      const j = (await r.json()) as { id?: string; tipo?: "foto" | "audio"; error?: string };
+      if (!r.ok || !j.id) throw new Error(j.error ?? "Erro inesperado. Tente novamente.");
+      setAnexo({ id: j.id, tipo: j.tipo!, url: URL.createObjectURL(blob) });
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Erro inesperado. Tente novamente.");
+    } finally {
+      setSubindo(false);
+    }
+  }
+
+  async function gravar() {
+    if (gravando) {
+      rec.current?.stop();
+      return;
+    }
+    setErro(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const r = new MediaRecorder(stream);
+      const partes: Blob[] = [];
+      r.ondataavailable = (e) => partes.push(e.data);
+      r.onstop = () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        setGravando(false);
+        const blob = new Blob(partes, { type: r.mimeType.split(";")[0] || "audio/webm" });
+        if (blob.size) void subir(blob, "audio");
+      };
+      rec.current = r;
+      r.start();
+      setGravando(true);
+    } catch {
+      setErro(t("chat.semMicrofone"));
+    }
+  }
+
+  const vazio = !texto.trim() && !anexo;
+  return (
+    <form
+      ref={formRef}
+      onSubmit={(e) => {
+        enviar(e);
+        // Mandou: limpa a caixa e o anexo (o texto vai pelo FormData já montado).
+        setTimeout(() => (setTexto(""), setAnexo(null)), 0);
+      }}
+      className="space-y-2"
+    >
+      {Object.entries(hidden).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
+      <input type="hidden" name="anexoId" value={anexo?.id ?? ""} />
+      <Textarea
+        name={name}
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+        rows={2}
+        maxLength={1000}
+        placeholder={placeholder}
+        onKeyDown={(e) => {
+          // Enter envia; Shift+Enter pula linha.
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            if (!vazio && !pending && !subindo) formRef.current?.requestSubmit();
+          }
+        }}
+      />
+      {anexo && (
+        <div className="flex items-center gap-2 rounded-lg border bg-muted/40 p-2">
+          {anexo.tipo === "foto" ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={anexo.url} alt="" className="h-16 rounded-md object-cover" />
+          ) : (
+            <audio src={anexo.url} controls className="h-9 max-w-full flex-1" />
+          )}
+          <Button type="button" variant="ghost" size="icon-sm" onClick={() => setAnexo(null)} aria-label={t("chat.removerAnexo")}>
+            <X />
+          </Button>
+        </div>
+      )}
+      {(erro || state.error) && <p className="text-xs text-destructive">{tm(erro ?? state.error!)}</p>}
+      <div className="flex items-center gap-1">
+        <label className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" title={t("chat.foto")}>
+          <ImagePlus className="size-5" />
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            disabled={subindo || gravando}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void subir(f, f.name);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <Button type="button" variant={gravando ? "destructive" : "ghost"} size="icon" onClick={gravar} disabled={subindo} title={gravando ? t("chat.parar") : t("chat.audio")}>
+          {gravando ? <Square /> : <Mic />}
+        </Button>
+        {gravando && <span className="text-xs text-destructive">{t("chat.gravando")}</span>}
+        {subindo && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+        <Button type="submit" size="sm" className="ml-auto" disabled={vazio || pending || subindo || gravando}>
+          <Send /> {t("chat.enviar")}
+        </Button>
+      </div>
+      <p className="text-[11px] text-muted-foreground">{t("chat.dica")}</p>
+    </form>
+  );
+}
+
+/** Foto ou áudio dentro do balão da mensagem (ou "apagado" depois de 7 dias). */
+export function ChatAnexo({ id, tipo, apagado }: { id: string | null; tipo: string | null; apagado: string }) {
+  if (!tipo) return null;
+  if (!id) return <p className="text-xs italic opacity-75">{apagado}</p>;
+  return tipo === "foto" ? (
+    <a href={`/api/anexos/${id}`} target="_blank" rel="noreferrer" className="mt-1 block">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/api/anexos/${id}`} alt="" className="max-h-60 rounded-lg" />
+    </a>
+  ) : (
+    <audio src={`/api/anexos/${id}`} controls preload="none" className="mt-1 h-9 max-w-full" />
+  );
+}

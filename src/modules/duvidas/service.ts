@@ -1,4 +1,5 @@
 import "server-only";
+import { usarAnexo } from "@/modules/anexos/service";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -19,9 +20,11 @@ const MAX = 1000;
 const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const cut = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
 
-function limpar(texto: string) {
+const rotuloAnexo = (tipo?: string) => (tipo === "audio" ? "🎤 Áudio" : "📷 Foto");
+
+function limpar(texto: string, comAnexo = false) {
   const t = texto.trim();
-  if (!t) throw new DomainError("Escreva a mensagem.");
+  if (!t && !comAnexo) throw new DomainError("Escreva a mensagem ou anexe uma foto ou áudio.");
   if (t.length > MAX) throw new DomainError("Mensagem muito longa (até 1000 caracteres).");
   return t;
 }
@@ -41,24 +44,26 @@ async function avisar(tx: Tx, userIds: string[], titulo: string, corpo: string, 
 }
 
 /** O usuário manda uma dúvida (vai para a equipe). */
-export async function enviarDuvida(user: CurrentUser, texto: string) {
-  const t = limpar(texto);
+export async function enviarDuvida(user: CurrentUser, texto: string, anexoId?: string) {
+  const t = limpar(texto, !!anexoId);
   await db.$transaction(async (tx) => {
-    await tx.duvidaMensagem.create({ data: { solicitanteId: user.id, autorId: user.id, texto: t } });
+    const anexo = await usarAnexo(tx, user, anexoId);
+    await tx.duvidaMensagem.create({ data: { solicitanteId: user.id, autorId: user.id, texto: t, ...anexo } });
     const ids = (await equipe(tx)).map((u) => u.id).filter((id) => id !== user.id);
-    await avisar(tx, ids, `Dúvida de ${user.name}`, t, `/admin/duvidas?u=${user.id}`, "duvida.nova");
+    await avisar(tx, ids, `Dúvida de ${user.name}`, t || rotuloAnexo(anexo?.anexoTipo), `/admin/duvidas?u=${user.id}`, "duvida.nova");
   });
 }
 
 /** A equipe responde a conversa de um usuário. */
-export async function responderDuvida(actor: CurrentUser, solicitanteId: string, texto: string) {
+export async function responderDuvida(actor: CurrentUser, solicitanteId: string, texto: string, anexoId?: string) {
   if (!can(actor, "duvidas.responder")) throw new DomainError("Sem permissão.");
-  const t = limpar(texto);
+  const t = limpar(texto, !!anexoId);
   await db.$transaction(async (tx) => {
     const quem = await tx.user.findUnique({ where: { id: solicitanteId }, select: { id: true, login: true } });
     if (!quem) throw new DomainError("Usuário não encontrado.");
-    await tx.duvidaMensagem.create({ data: { solicitanteId, autorId: actor.id, texto: t, daEquipe: true } });
-    await avisar(tx, [solicitanteId], "Resposta da equipe do Supply Dock", `${actor.name}: ${t}`, "/?duvidas=1", "duvida.resposta");
+    const anexo = await usarAnexo(tx, actor, anexoId);
+    await tx.duvidaMensagem.create({ data: { solicitanteId, autorId: actor.id, texto: t, daEquipe: true, ...anexo } });
+    await avisar(tx, [solicitanteId], "Resposta da equipe do Supply Dock", `${actor.name}: ${t || rotuloAnexo(anexo?.anexoTipo)}`, "/?duvidas=1", "duvida.resposta");
     await audit({ actorId: actor.id, action: "duvida.responder", entity: "User", entityId: solicitanteId, summary: `Respondeu a dúvida de ${quem.login}` }, tx);
   });
 }
@@ -69,7 +74,7 @@ export function conversa(solicitanteId: string) {
     where: { solicitanteId },
     orderBy: { createdAt: "asc" },
     take: 200,
-    select: { id: true, texto: true, daEquipe: true, createdAt: true, autor: { select: { name: true } } },
+    select: { id: true, texto: true, daEquipe: true, anexoId: true, anexoTipo: true, createdAt: true, autor: { select: { name: true } } },
   });
 }
 

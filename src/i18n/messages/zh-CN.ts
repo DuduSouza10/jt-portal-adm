@@ -148,6 +148,17 @@ export const zhCN: Messages = {
       nRegionais: "{n} 个区域",
     },
   },
+  chat: {
+    enviar: "发送",
+    foto: "发送图片",
+    audio: "录音",
+    parar: "停止并附上",
+    gravando: "录音中…",
+    removerAnexo: "移除附件",
+    semMicrofone: "无法使用麦克风，请在浏览器中允许访问。",
+    dica: "Enter 发送 · Shift+Enter 换行 · 图片和语音保留 7 天",
+    apagado: "图片或语音已删除（只保留 7 天）",
+  },
   duvidas: {
     balao: "有疑问？联系我们",
     titulo: "联系团队",

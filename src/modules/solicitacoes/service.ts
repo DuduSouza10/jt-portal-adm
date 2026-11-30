@@ -1,4 +1,5 @@
 import "server-only";
+import { usarAnexo } from "@/modules/anexos/service";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -189,12 +190,15 @@ export async function cancelar(user: CurrentUser, id: string, reason: string) {
   }, STOCK_TX);
 }
 
-export async function comentar(user: CurrentUser, id: string, text: string) {
+export async function comentar(user: CurrentUser, id: string, text: string, anexoId?: string) {
   const s = await db.solicitacao.findUnique({ where: { id }, include: { base: true, almoxarifado: true } });
   if (!s || !canSee(user, s)) throw new DomainError("Solicitação não encontrada.");
   await db.$transaction(async (tx) => {
-    await tx.solicitacaoEvento.create({ data: { solicitacaoId: id, type: "COMENTARIO", note: text, actorId: user.id } });
-    await notificar(tx, id, { tipo: "comentario", texto: text }, user);
+    // S25: foto ou áudio junto (some em 7 dias).
+    const anexo = await usarAnexo(tx, user, anexoId);
+    await tx.solicitacaoEvento.create({ data: { solicitacaoId: id, type: "COMENTARIO", note: text || null, actorId: user.id, ...anexo } });
+    const aviso = text || (anexo?.anexoTipo === "audio" ? "🎤 Áudio" : "📷 Foto");
+    await notificar(tx, id, { tipo: "comentario", texto: aviso }, user);
   });
 }
 

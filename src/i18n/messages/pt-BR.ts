@@ -145,6 +145,17 @@ export const ptBR = {
       nRegionais: "{n} regional(is)",
     },
   },
+  chat: {
+    enviar: "Enviar",
+    foto: "Enviar foto",
+    audio: "Gravar áudio",
+    parar: "Parar e anexar",
+    gravando: "Gravando…",
+    removerAnexo: "Tirar anexo",
+    semMicrofone: "Não deu para usar o microfone. Libere o acesso no navegador.",
+    dica: "Enter envia · Shift+Enter pula linha · fotos e áudios somem em 7 dias",
+    apagado: "Foto ou áudio apagado (fica só 7 dias)",
+  },
   duvidas: {
     balao: "Dúvidas? Fale com a gente",
     titulo: "Fale com a equipe",

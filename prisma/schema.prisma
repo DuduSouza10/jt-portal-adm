@@ -475,10 +475,14 @@ model SolicitacaoEvento {
   toStatus      SolicitacaoStatus?
   note          String?
   actorId       String?
+  /// Foto ou áudio da mensagem (some em 7 dias; anexoTipo fica para mostrar "apagado").
+  anexoId       String?
+  anexoTipo     String?
   createdAt     DateTime              @default(now())
 
   solicitacao Solicitacao @relation(fields: [solicitacaoId], references: [id], onDelete: Cascade)
   actor       User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  anexo       Anexo?      @relation(fields: [anexoId], references: [id], onDelete: SetNull)
 
   @@index([solicitacaoId, createdAt])
 }
@@ -654,11 +658,30 @@ model DuvidaMensagem {
   autorId       String?
   texto         String
   daEquipe      Boolean  @default(false)
+  anexoId       String?
+  anexoTipo     String?
   createdAt     DateTime @default(now())
 
   solicitante User  @relation("DuvidaDe", fields: [solicitanteId], references: [id], onDelete: Cascade)
   autor       User? @relation("DuvidaAutor", fields: [autorId], references: [id], onDelete: SetNull)
+  anexo       Anexo? @relation(fields: [anexoId], references: [id], onDelete: SetNull)
 
   @@index([solicitanteId, createdAt])
+  @@index([createdAt])
+}
+
+/// Foto ou áudio enviado no chat (mensagens do pedido e dúvidas). Apagado depois de 7 dias (S25) para não
+/// lotar o banco; a mensagem fica, com "anexo apagado".
+model Anexo {
+  id        String   @id @default(cuid())
+  donoId    String
+  mime      String
+  tamanho   Int
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  eventos  SolicitacaoEvento[]
+  duvidas  DuvidaMensagem[]
+
   @@index([createdAt])
 }

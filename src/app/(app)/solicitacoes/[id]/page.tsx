@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChatAnexo, ChatComposer } from "@/components/chat-composer";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, Printer, Truck, TriangleAlert } from "lucide-react";
@@ -272,12 +273,13 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                         <p className="text-[11px] font-medium opacity-75">
                           {e.actor?.name ?? t("comum.sistema")} · {fmtDateTime(e.createdAt, t.locale)}
                         </p>
-                        <p className="whitespace-pre-wrap">{e.note}</p>
+                        {e.note && <p className="whitespace-pre-wrap">{e.note}</p>}
+                        <ChatAnexo id={e.anexoId} tipo={e.anexoTipo} apagado={t("chat.apagado")} />
                       </div>
                     );
                   })}
               </div>
-              <TextoForm id={s.id} action={comentarAction} name="text" label="" placeholder={t("solicitacoes.detalhe.mensagemPh")} submitLabel={t("solicitacoes.detalhe.enviarMensagem")} required />
+              <ChatComposer action={comentarAction} hidden={{ id: s.id }} placeholder={t("solicitacoes.detalhe.mensagemPh")} />
             </CardContent>
           </Card>
 
