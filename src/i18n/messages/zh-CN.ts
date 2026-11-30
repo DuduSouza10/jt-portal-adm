@@ -789,6 +789,8 @@ export const zhCN: Messages = {
     lacres: {
       titulo: "申领封签",
       descricao: "申领编号封签。流程相同：审批、拣货、发货。",
+      qualLacre: "选择封签",
+      enviar: "提交封签申领",
       semLacres: "还没有封签产品。管理员在“产品”中标记封签。",
     },
     etiqueta: {
@@ -850,7 +852,7 @@ export const zhCN: Messages = {
     emAndamento: "申领单 {n} 仍在处理中，须等其已签收、被拒绝或取消后才能再次申领。",
     foraDoDia: "网点只能在周一和周二提交申领。今天不开放：请下周一再试。紧急情况请联系管理员或开发人员，仅为今天放开该网点。",
     noCiclo: "该网点处于周期内，{data} 之后才能再次申领。",
-    noCicloFranquia: "该加盟店已完成本周期的两次申领（物料和封签），{data} 之后才能再次申领。",
+    noCicloFranquia: "该加盟店本周期已申领过封签，{data} 之后可以再次申领。",
     jaFezInsumos: "该加盟店已完成本周期的物料申领，只差封签申领。",
     jaFezLacres: "该加盟店已完成本周期的封签申领，只差物料申领。",
       descricao: "填写申领单。批准后，你可以跟踪拣货、发货和运输。",

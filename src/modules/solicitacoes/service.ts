@@ -123,7 +123,10 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros">
     if (produtos.length !== ids.length) throw new DomainError("Produto não encontrado.");
     const inativo = produtos.find((p) => !p.active);
     if (inativo) throw new DomainError(`${inativo.code} não está mais disponível para pedido.`);
-    // S20: a franquia pede insumos (sem lacre) e lacres em pedidos separados; a mistura é barrada em checkBeforeCreate.
+    // S24 (decisão do Diogo, 2026-11-30; substitui a parte de insumos da S20): franquia só pede LACRES
+    // (Door-to-Door/DZ e First Mile/FB). Nada de insumo, nem item fora do cadastro.
+    if (base.type === "FRANQUIA" && (produtos.some((p) => !p.lacre) || (input.outros?.length ?? 0) > 0))
+      throw new DomainError("Franquia só pode pedir lacres. Use Solicitar lacres.");
     // S11: só pede o que o almoxarifado da regional da base tem disponível agora.
     const disp = await tx.stockBalance.findMany({
       where: { produtoId: { in: ids }, base: { type: "ALMOXARIFADO", active: true, regionalId: base.regionalId } },

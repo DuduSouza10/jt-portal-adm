@@ -24,7 +24,7 @@ export default async function NovaSolicitacaoPage() {
   // S19/S20: a base pede insumos e lacres aqui. A franquia pede em Franquias › Solicitar insumos / Solicitar lacres;
   // franquia sem a aba Franquias (conta antiga, tipo Base) pede insumos aqui mesmo, sem cair numa página sem acesso.
   const soFranquia = lista.length > 0 && lista.every((b) => b.type === "FRANQUIA");
-  if (soFranquia && can(user, "franquias.ver")) redirect("/franquias/insumos");
+  if (soFranquia && can(user, "franquias.ver")) redirect("/franquias/lacres");
   const listaBases = soFranquia ? lista : lista.filter((b) => b.type !== "FRANQUIA");
   const [produtos, cfg, disponivel, almoxes] = await Promise.all([produtosParaPedir({ lacres: soFranquia ? false : "todos" }), getPedidoSettings(), disponivelPorRegional(), almoxarifadosPorRegional()]);
   // S1/S20: mostra antes de montar o pedido se a base está no ciclo (quem aprova não entra no ciclo).

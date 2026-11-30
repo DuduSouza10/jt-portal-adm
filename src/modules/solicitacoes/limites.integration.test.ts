@@ -182,8 +182,8 @@ describe("S3: limite por produto", () => {
   });
 });
 
-describe("S20: franquia, duas solicitações por ciclo (insumos e lacres)", () => {
-  it("pede insumos e lacres (um de cada); só depois dos dois é bloqueada; recusa libera a vaga; o ciclo vence", async () => {
+describe("S24: franquia só pede lacres; o pedido de lacres fecha o ciclo", () => {
+  it("insumo e item fora do cadastro barrados; lacre fecha o ciclo; cancelar devolve; liberar e vencer reabrem", async () => {
     const papel = (await db.produto.create({ data: { code: `${tag}-PAPEL`, name: "Papel" } })).id;
     await lancarEntrada(admin(), { baseId: almox, document: "NF", reason: null, itens: [{ produtoId: papel, quantity: 100 }] });
     await fechar(franquia);
@@ -191,57 +191,32 @@ describe("S20: franquia, duas solicitações por ciclo (insumos e lacres)", () =
     await db.setting.deleteMany({ where: { key: "pedidos" } });
     const pedirF = (produtoId: string) => pedir(franquia, produtoId, 1, null);
 
-    // Lacre e insumo no mesmo pedido: barrado. Insumo sozinho e lacre sozinho: aceitos, mesmo com o outro em andamento.
-    await expect(criar(admin(), { baseId: franquia, priority: "NORMAL", notes: null, itens: [{ produtoId: papel, quantity: 1 }, { produtoId: fita, quantity: 1 }] })).rejects.toThrow("Lacre e insumo não vão no mesmo pedido");
-    const ins = await pedirF(papel);
-    // Primeiro pedido: ainda não bloqueia (falta o de lacres) e não trava o de lacres.
-    expect((await db.cicloBase.findUniqueOrThrow({ where: { baseId: franquia } })).sourceSolicitacaoId).toBeNull();
-    await expect(pedirF(papel)).rejects.toThrow(/já fez a solicitação de insumos deste ciclo/);
-    const lac = await pedirF(fita);
+    // Insumo: barrado para a franquia (até para quem aprova), e item fora do cadastro também.
+    await expect(pedirF(papel)).rejects.toThrow("Franquia só pode pedir lacres");
+    await expect(criar(admin(), { baseId: franquia, priority: "NORMAL", notes: null, itens: [{ produtoId: papel, quantity: 1 }] })).rejects.toThrow("Franquia só pode pedir lacres");
+    await expect(criar(basePerfil(), { baseId: franquia, priority: "NORMAL", notes: null, itens: [{ produtoId: fita, quantity: 1 }], outros: [{ nome: "Caneta", quantity: 1 }] })).rejects.toThrow("Franquia só pode pedir lacres");
 
-    // Os dois feitos: bloqueada por 1 mês (padrão), nos dois tipos.
+    // Lacre: fecha o ciclo na hora (1 mês, padrão).
+    const lac = await pedirF(fita);
     const ciclo = await db.cicloBase.findUniqueOrThrow({ where: { baseId: franquia } });
     expect(ciclo.sourceSolicitacaoId).toBe(lac.id);
     expect(ciclo.blockedUntil.getTime()).toBeGreaterThan(Date.now() + 27 * 86_400_000);
-    expect(ciclo.blockedUntil.getTime()).toBeLessThan(Date.now() + 32 * 86_400_000);
-    await db.solicitacao.updateMany({ where: { baseId: franquia }, data: { status: "RECEBIDA" } });
-    await expect(pedirF(papel)).rejects.toThrow(/já fez as duas solicitações do ciclo/);
-    await expect(pedirF(fita)).rejects.toThrow(/já fez as duas solicitações do ciclo/);
-    // Quem aprova não entra no ciclo.
-    await criar(admin(), { baseId: franquia, priority: "NORMAL", notes: null, itens: [{ produtoId: papel, quantity: 1 }] });
-    await db.solicitacao.updateMany({ where: { baseId: franquia, status: "PENDENTE" }, data: { status: "RECEBIDA" } });
+    await db.solicitacao.update({ where: { id: lac.id }, data: { status: "RECEBIDA" } });
+    await expect(pedirF(fita)).rejects.toThrow(/já fez a solicitação de lacres do ciclo/);
 
-    // Pedido de lacres cancelado: a vaga de lacres volta e o bloqueio cai; a de insumos continua usada.
+    // Cancelado: a vaga volta.
     await db.solicitacao.update({ where: { id: lac.id }, data: { status: "CANCELADA" } });
-    await expect(pedirF(papel)).rejects.toThrow(/já fez a solicitação de insumos deste ciclo/);
     const lac2 = await pedirF(fita);
-    expect(lac2.id).not.toBe(lac.id);
     await db.solicitacao.update({ where: { id: lac2.id }, data: { status: "RECEBIDA" } });
-    await expect(pedirF(fita)).rejects.toThrow(/já fez as duas solicitações do ciclo/);
+    await expect(pedirF(fita)).rejects.toThrow(/já fez a solicitação de lacres do ciclo/);
 
-    // Liberado pelo admin ou ciclo vencido: as duas vagas voltam.
-    await db.cicloBase.update({ where: { baseId: franquia }, data: { blockedUntil: new Date(Date.now() - 1000) } });
-    const novo = await pedirF(papel);
-    expect((await db.cicloBase.findUniqueOrThrow({ where: { baseId: franquia } })).lacresSolicitacaoId).toBeNull();
-    await db.solicitacao.update({ where: { id: novo.id }, data: { status: "RECEBIDA" } });
-    await expect(pedirF(papel)).rejects.toThrow(/já fez a solicitação de insumos deste ciclo/);
+    // Liberado pelo admin ou ciclo vencido: pode pedir de novo.
     await db.cicloBase.update({ where: { baseId: franquia }, data: { revokedAt: new Date() } });
-    await pedirF(papel);
-
-    // Ciclo desligado em Configurações: sem vagas nem bloqueio, só um por vez de cada tipo (S16).
+    const lac3 = await pedirF(fita);
+    await db.solicitacao.update({ where: { id: lac3.id }, data: { status: "RECEBIDA" } });
+    await db.cicloBase.update({ where: { baseId: franquia }, data: { blockedUntil: new Date(Date.now() - 1000) } });
+    await pedirF(fita);
     await fechar(franquia);
-    await db.setting.upsert({ where: { key: "pedidos" }, update: { value: { cicloAtivo: false, cicloMeses: 1 } }, create: { key: "pedidos", value: { cicloAtivo: false, cicloMeses: 1 } } });
-    try {
-      await pedirF(papel);
-      await expect(pedirF(papel)).rejects.toThrow(/ainda está em andamento/); // um por vez, por tipo
-      await pedirF(fita); // o outro tipo anda junto
-      await fechar(franquia);
-      await pedirF(papel);
-      await fechar(franquia);
-    } finally {
-      await db.setting.deleteMany({ where: { key: "pedidos" } });
-    }
-    expect(ins.id).toBeTruthy();
   });
 });
 

@@ -786,6 +786,8 @@ export const ptBR = {
     lacres: {
       titulo: "Solicitar lacres",
       descricao: "Peça os lacres numerados. O pedido segue o mesmo caminho: aprovação, separação e envio.",
+      qualLacre: "Qual lacre?",
+      enviar: "Enviar pedido de lacres",
       semLacres: "Nenhum lacre cadastrado ainda. O administrador marca os lacres em Produtos.",
     },
     etiqueta: {
@@ -847,7 +849,7 @@ export const ptBR = {
     emAndamento: "A solicitação {n} ainda está em andamento. Só dá para fazer outra depois que ela for recebida, recusada ou cancelada.",
     foraDoDia: "As bases só podem fazer solicitações às segundas e terças-feiras. Hoje o pedido está fechado: tente de novo na próxima segunda. Em caso de urgência, peça ao Admin ou ao Dev para liberar a base por hoje.",
     noCiclo: "Esta base está no ciclo e poderá fazer uma nova solicitação após {data}.",
-    noCicloFranquia: "Esta franquia já fez as duas solicitações do ciclo (insumos e lacres) e poderá fazer novas após {data}.",
+    noCicloFranquia: "Esta franquia já fez a solicitação de lacres do ciclo e poderá fazer outra após {data}.",
     jaFezInsumos: "Esta franquia já fez a solicitação de insumos deste ciclo. Falta só a de lacres.",
     jaFezLacres: "Esta franquia já fez a solicitação de lacres deste ciclo. Falta só a de insumos.",
       descricao: "Monte o pedido. Depois de aprovado, você acompanha a separação, a expedição e o envio.",
