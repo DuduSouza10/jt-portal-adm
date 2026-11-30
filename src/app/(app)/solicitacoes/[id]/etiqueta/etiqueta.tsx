@@ -5,6 +5,7 @@ import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LogoImpressao } from "@/components/logo-impressao";
 import { useT } from "@/i18n/client";
 
 type Campos = { deNome: string; deLocal: string; paraNome: string; paraLocal: string };
@@ -41,9 +42,12 @@ export function EtiquetaEnvio({ inicial }: { inicial: Campos }) {
           Na tela, a folha é uma miniatura proporcional do A4 (unidades cqw); na impressão, tamanhos reais. */}
       <div className="mx-auto max-w-[297mm] [container-type:inline-size] print:max-w-none print:[container-type:normal]">
         <article
-          className="flex aspect-[297/210] flex-col items-center gap-[10.4cqw] overflow-hidden border bg-white px-[8.4cqw] py-[10.1cqw] text-center text-[5.7cqw] leading-tight font-bold text-black print:aspect-auto print:gap-[31mm] print:border-0 print:p-0 print:text-[48pt]"
+          className="flex aspect-[297/210] flex-col items-center gap-[7.4cqw] overflow-hidden border bg-white px-[8.4cqw] py-[10.1cqw] text-center text-[5.7cqw] leading-tight font-bold text-black print:aspect-auto print:gap-[22mm] print:border-0 print:p-0 print:text-[48pt]"
           style={{ fontFamily: "Aptos, 'Segoe UI', Arial, sans-serif" }}
         >
+          {/* Logo pequena no topo, centralizada. Ocupa o lugar que sobrou de uma folga de 9 mm entre os blocos
+              (a margem de cima não aceita conteúdo na impressão), então a folha continua do mesmo tamanho. */}
+          <LogoImpressao className="-mb-[5cqw] h-[3.4cqw] print:-mb-[15mm] print:h-[10mm]" />
           <p>
             {t("solicitacoes.etiqueta.de")}: {linha(c.deNome, c.deLocal)}
           </p>
