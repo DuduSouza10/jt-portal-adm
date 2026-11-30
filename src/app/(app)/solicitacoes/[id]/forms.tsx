@@ -274,3 +274,41 @@ export function CancelarItemForm({
     </form>
   );
 }
+
+/** S25: Admin/Dev volta o pedido para uma etapa anterior (escolhe a etapa; o motivo é opcional). */
+export function VoltarEtapaForm({
+  id,
+  action,
+  etapas,
+}: {
+  id: string;
+  action: (s: FormState, f: FormData) => Promise<FormState>;
+  etapas: { value: string; label: string }[];
+}) {
+  const t = useT();
+  const { state, pending, formProps } = useKeepForm(action, {});
+  return (
+    <form {...formProps} className="space-y-3">
+      <input type="hidden" name="id" value={id} />
+      <Field label={t("solicitacoes.detalhe.voltarPara")} htmlFor="para">
+        <SelectBox id="para" name="para" required defaultValue="">
+          <option value="" disabled>
+            {t("solicitacoes.detalhe.voltarEscolha")}
+          </option>
+          {etapas.map((e) => (
+            <option key={e.value} value={e.value}>
+              {e.label}
+            </option>
+          ))}
+        </SelectBox>
+      </Field>
+      <Field label={t("solicitacoes.detalhe.voltarMotivo")} htmlFor="note">
+        <Input id="note" name="note" maxLength={300} placeholder={t("solicitacoes.detalhe.voltarMotivoDica")} />
+      </Field>
+      <Feedback state={state} />
+      <Button type="submit" variant="outline" disabled={pending}>
+        {pending ? t("comum.salvando") : t("solicitacoes.detalhe.voltarBotao")}
+      </Button>
+    </form>
+  );
+}

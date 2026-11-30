@@ -32,6 +32,20 @@ describe("quem é avisado", () => {
     expect(a[1].titulo).toMatch(/Pronto para envio/);
   });
 
+  it("S25: voltar etapa avisa a base e quem precisa refazer ou parar", () => {
+    // De separada para em separação: a separação refaz e a expedição não envia.
+    const a = avisos({ tipo: "voltou", from: "SEPARADA", to: "EM_SEPARACAO", nota: "item errado" }, ctx());
+    expect(publicos(a)).toEqual(["base", "separacao", "expedicao"]);
+    expect(a[0].corpo).toMatch(/Ana voltou de "Separada · na expedição" para "Em separação"\. Motivo: item errado/);
+    expect(a[2].titulo).toMatch(/não enviar/);
+    // Depois de enviada, voltando para a expedição: enviar de novo.
+    const b = avisos({ tipo: "voltou", from: "ENVIADA", to: "SEPARADA" }, ctx());
+    expect(publicos(b)).toEqual(["base", "expedicao"]);
+    expect(b[1]).toMatchObject({ link: "expedicao" });
+    // Para aguardando aprovação: quem aprova decide de novo.
+    expect(publicos(avisos({ tipo: "voltou", from: "APROVADA", to: "PENDENTE" }, ctx({ temAlmoxarifado: false })))).toEqual(["base", "aprovadores"]);
+  });
+
   it("enviada e recusada: só a base; recebida: o almoxarifado", () => {
     expect(publicos(avisos({ tipo: "status", from: "SEPARADA", to: "ENVIADA", nota: "Viagem: V1" }, ctx()))).toEqual(["base"]);
     expect(publicos(avisos({ tipo: "status", from: "PENDENTE", to: "RECUSADA", nota: "sem verba" }, ctx({ temAlmoxarifado: false })))).toEqual(["base"]);

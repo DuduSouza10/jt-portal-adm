@@ -14,6 +14,7 @@ import {
   motivoSchema,
   separarSchema,
   textoSchema,
+  voltarSchema,
 } from "@/modules/solicitacoes/schemas";
 import * as svc from "@/modules/solicitacoes/service";
 import { flushFeishuSoon } from "@/lib/feishu/flush";
@@ -129,4 +130,16 @@ export async function liberarNovoPedidoAction(_: FormState, f: FormData): Promis
   const r = await runAction("solicitacao.liberar-novo", () => liberarNovoPedido(user, id));
   if (!r.error) refresh(id);
   return r.error ? r : { ok: true, message: "Liberado: a base já pode fazer um novo pedido." };
+}
+
+/** S25: volta o pedido para uma etapa anterior (Admin/Dev). */
+export async function voltarEtapaAction(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requirePermission("solicitacoes.liberar");
+  const p = voltarSchema.safeParse(form(f));
+  if (!p.success) return { error: firstIssue(p.error) };
+  const r = await runAction("solicitacao.voltar", async () => {
+    await svc.voltarEtapa(user, p.data);
+  });
+  if (!r.error) refresh(p.data.id);
+  return r.error ? r : { ok: true, message: "Etapa desfeita. Quem precisa refazer foi avisado." };
 }

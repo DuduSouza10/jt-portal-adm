@@ -7,9 +7,9 @@ import { audit } from "@/lib/audit";
 import { DomainError } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import { can, canAccessAlmoxarifado, canAccessBase, canAny } from "@/lib/permissions/check";
-import { baixarReserva, entradaFranquia, liberarReserva, reservar, STOCK_TX } from "@/modules/estoque/api";
-import { cancelarItemError, editarQuantidadeError, formatNumber, planQuantities, TO, transitionError, type Acao, type OutroItem } from "./rules";
-import type { AprovarInput, CancelarItemInput, CriarInput, EditarQuantidadeInput, EnvioInput, SepararInput } from "./schemas";
+import { baixarReserva, entradaFranquia, estornarBaixa, estornarEntradaFranquia, liberarReserva, reservar, STOCK_TX } from "@/modules/estoque/api";
+import { cancelarItemError, editarQuantidadeError, ETAPAS, formatNumber, planQuantities, STATUS_LABEL, TO, transitionError, voltarError, type Acao, type OutroItem } from "./rules";
+import type { AprovarInput, CancelarItemInput, CriarInput, EditarQuantidadeInput, EnvioInput, SepararInput, VoltarInput } from "./schemas";
 import { notificar } from "./notify";
 import * as limites from "./limites.service";
 import { getPedidoSettings } from "@/lib/settings";
@@ -417,12 +417,67 @@ async function enviarUm(user: CurrentUser, id: string, data: EnvioInput & { phot
     const baixas = await tx.stockMovement.findMany({
       where: { refType: "solicitacao", refId: s.id, type: "BAIXA" },
       select: { produtoId: true, unitCost: true },
+      orderBy: { createdAt: "desc" }, // S25: depois de um estorno há mais de uma baixa; vale a mais recente
     });
     for (const b of baixas) {
       const item = s.itens.find((i) => i.produtoId === b.produtoId);
       if (item && b.unitCost != null) await tx.solicitacaoItem.update({ where: { id: item.id }, data: { unitCost: b.unitCost } });
     }
     return formatNumber(s.number);
+  }, STOCK_TX);
+}
+
+// ------------------------------------------------------------------ Voltar etapa (S25)
+
+/**
+ * S25: Admin/Dev (`solicitacoes.liberar`) volta o pedido para uma etapa anterior, para refazer o que foi feito errado.
+ * Desfaz o que cada etapa deixou: recebimento (estoque da franquia), envio (baixa do estoque, viagem e foto), separação
+ * (quantidades separadas) e aprovação (reserva do estoque, almoxarifado e quantidades aprovadas). Tudo na mesma
+ * transação: se o estoque não permitir (ex.: a franquia já usou o que recebeu), nada muda.
+ */
+export async function voltarEtapa(user: CurrentUser, input: VoltarInput) {
+  return db.$transaction(async (tx) => {
+    if (!can(user, "solicitacoes.liberar")) throw new DomainError("Você não tem permissão para isso.");
+    const s = await tx.solicitacao.findUnique({ where: { id: input.id }, include: withBases });
+    if (!s || !canAccessBase(user, s.base)) throw new DomainError("Solicitação não encontrada.");
+    const numero = formatNumber(s.number);
+    const err = voltarError(s.status, input.para, numero);
+    if (err) throw new DomainError(err);
+
+    const de = ETAPAS.indexOf(s.status);
+    const para = ETAPAS.indexOf(input.para);
+    const resumo = `Voltou de "${STATUS_LABEL[s.status]}" para "${STATUS_LABEL[input.para]}"`;
+    const motivoEstoque = `${resumo} (${numero})`;
+    const temReserva = s.itens.some((i) => (i.approved ?? 0) > 0); // pedido só com texto livre não mexe em estoque
+
+    // Estoque, do fim para o começo: primeiro o recebimento, depois o envio, por fim a reserva.
+    if (de >= 5 && para < 5 && s.base.type === "FRANQUIA") await estornarEntradaFranquia(tx, { solicitacaoId: s.id, actorId: user.id, motivo: motivoEstoque });
+    if (de >= 4 && para < 4 && temReserva) await estornarBaixa(tx, { solicitacaoId: s.id, actorId: user.id, manterReserva: para > 0, motivo: motivoEstoque });
+    if (de < 4 && para === 0) await liberarReserva(tx, { solicitacaoId: s.id, actorId: user.id });
+
+    // O que cada etapa que ficou para trás tinha gravado no pedido.
+    const data: Prisma.SolicitacaoUncheckedUpdateManyInput = { status: input.para, statusChangedAt: new Date() };
+    if (de >= 5) data.receivedAt = null;
+    if (de >= 4 && para < 4) Object.assign(data, { shippedAt: null, tripId: null, shipmentPhotoId: null, volumes: null, shippingNotes: null });
+    if (de >= 3 && para < 3) Object.assign(data, { separatedAt: null, partial: false });
+    if (de >= 2 && para < 2) data.separationAt = null;
+    if (para === 0) Object.assign(data, { approvedAt: null, almoxarifadoId: null, decisionNote: null });
+    const r = await tx.solicitacao.updateMany({ where: { id: s.id, status: s.status }, data });
+    if (r.count !== 1) throw new DomainError(`${numero} acabou de ser alterada por outra pessoa. Recarregue a página.`);
+
+    if (de >= 4 && para < 4) await tx.solicitacaoItem.updateMany({ where: { solicitacaoId: s.id }, data: { unitCost: null } });
+    if (de >= 3 && para < 3) await tx.solicitacaoItem.updateMany({ where: { solicitacaoId: s.id }, data: { separated: null } });
+    if (para === 0) await tx.solicitacaoItem.updateMany({ where: { solicitacaoId: s.id }, data: { approved: null } });
+
+    await tx.solicitacaoEvento.create({
+      data: { solicitacaoId: s.id, type: "STATUS", fromStatus: s.status, toStatus: input.para, note: [resumo, input.note].filter(Boolean).join(" · "), actorId: user.id },
+    });
+    await audit(
+      { actorId: user.id, action: "solicitacao.voltar", entity: "Solicitacao", entityId: s.id, summary: `${numero} (${s.base.code}): ${s.status} → ${input.para} (voltou etapa)${input.note ? ` · ${input.note}` : ""}` },
+      tx,
+    );
+    await notificar(tx, s.id, { tipo: "voltou", from: s.status, to: input.para, nota: input.note }, user);
+    return numero;
   }, STOCK_TX);
 }
 

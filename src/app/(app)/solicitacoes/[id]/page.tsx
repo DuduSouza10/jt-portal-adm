@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { can } from "@/lib/permissions/check";
+import { can, canAccessBase } from "@/lib/permissions/check";
 import { ChatAnexo, ChatComposer } from "@/components/chat-composer";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,7 +9,7 @@ import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 import { prioridadeText, statusText } from "@/i18n/labels";
-import { ETAPAS, formatNumber, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
+import { ETAPAS, etapasParaVoltar, formatNumber, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
 import { almoxarifadosAtivos, disponivelPorAlmox, getSolicitacao } from "@/modules/solicitacoes/queries";
 import { allowed, canSee } from "@/modules/solicitacoes/service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -29,8 +29,9 @@ import {
   receberAction,
   recusarAction,
   separarAction,
+  voltarEtapaAction,
 } from "../actions";
-import { BotaoForm, CancelarItemForm, EditarQuantidadeForm, QuantidadesForm, TextoForm } from "./forms";
+import { BotaoForm, CancelarItemForm, EditarQuantidadeForm, QuantidadesForm, TextoForm, VoltarEtapaForm } from "./forms";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -328,6 +329,18 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
               </CardHeader>
               <CardContent>
                 <BotaoForm id={s.id} action={liberarNovoPedidoAction} label={t("solicitacoes.detalhe.liberarNovoBotao")} variant="outline" />
+              </CardContent>
+            </Card>
+          )}
+          {/* S25: quem libera (Admin/Dev) pode voltar o pedido para uma etapa anterior e refazer. */}
+          {can(user, "solicitacoes.liberar") && canAccessBase(user, s.base) && etapasParaVoltar(s.status).length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("solicitacoes.detalhe.voltarTitulo")}</CardTitle>
+                <p className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.voltarTexto")}</p>
+              </CardHeader>
+              <CardContent>
+                <VoltarEtapaForm id={s.id} action={voltarEtapaAction} etapas={etapasParaVoltar(s.status).map((e) => ({ value: e, label: statusText(t, e) }))} />
               </CardContent>
             </Card>
           )}
