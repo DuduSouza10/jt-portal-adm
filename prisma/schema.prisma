@@ -660,6 +660,8 @@ model DuvidaMensagem {
   autorId       String?
   texto         String
   daEquipe      Boolean  @default(false)
+  /// Mensagem do assistente (E26): "resposta" (resolveu) ou "chamou" (passou para a equipe). Null = pessoa.
+  bot           String?
   anexoId       String?
   anexoTipo     String?
   createdAt     DateTime @default(now())

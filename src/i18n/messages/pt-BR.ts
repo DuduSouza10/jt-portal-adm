@@ -160,12 +160,14 @@ export const ptBR = {
   duvidas: {
     balao: "Dúvidas? Fale com a gente",
     titulo: "Fale com a equipe",
-    ajuda: "Mande sua dúvida. A equipe do Supply Dock responde aqui e avisa no sino e no Feishu.",
+    ajuda: "Mande sua dúvida. O assistente responde na hora o que sabe; o resto vai para a equipe, que responde aqui e avisa no sino e no Feishu.",
     vazio: "Nenhuma mensagem ainda.",
     placeholder: "Escreva sua dúvida…",
     enviar: "Enviar",
     voce: "Você",
     equipe: "Equipe",
+    assistente: "🤖 Assistente",
+    chamouEquipe: "chamou a equipe",
     avisos: {
       ativar: "Ativar avisos no navegador",
       ligado: "Avisos no navegador ligados",

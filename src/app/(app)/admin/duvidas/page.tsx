@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AtivarAvisos } from "@/components/duvidas-avisos";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { param } from "@/components/pagination";
+import { TextoComLinks } from "@/components/texto-com-links";
 import { responderDuvidaAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -43,8 +44,8 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
                   <Link href={`/admin/duvidas?u=${c.solicitanteId}`} className={cn("block px-4 py-3 hover:bg-muted/50", c.solicitanteId === u && "bg-muted")}>
                     <p className="flex items-center justify-between gap-2">
                       <span className="truncate font-medium">{c.solicitante.name}</span>
-                      <span className={cn("shrink-0 text-xs", c.daEquipe ? "text-muted-foreground" : "font-medium text-primary")}>
-                        {c.daEquipe ? t("duvidas.tela.respondida") : t("duvidas.tela.pendente")}
+                      <span className={cn("shrink-0 text-xs", c.pendente ? "font-medium text-primary" : "text-muted-foreground")}>
+                        {c.pendente ? t("duvidas.tela.pendente") : t("duvidas.tela.respondida")}
                       </span>
                     </p>
                     <p className="truncate text-sm text-muted-foreground">{c.texto}</p>
@@ -68,11 +69,22 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
               <CardContent className="space-y-4">
                 <div className="space-y-2">
                   {msgs.map((m) => (
-                    <div key={m.id} className={cn("max-w-[80%] rounded-2xl px-3 py-2 text-sm", m.daEquipe ? "ml-auto bg-primary text-primary-foreground" : "bg-muted")}>
+                    <div
+                      key={m.id}
+                      className={cn(
+                        "max-w-[80%] rounded-2xl px-3 py-2 text-sm",
+                        m.bot ? "ml-auto border border-dashed bg-background" : m.daEquipe ? "ml-auto bg-primary text-primary-foreground" : "bg-muted",
+                      )}
+                    >
                       <p className="text-[11px] font-medium opacity-75">
-                        {m.daEquipe ? `${t("duvidas.equipe")} · ${m.autor?.name ?? ""}` : pessoa.name} · {fmtDateTime(m.createdAt, t.locale)}
+                        {m.bot
+                          ? `${t("duvidas.assistente")}${m.bot === "chamou" ? ` · ${t("duvidas.chamouEquipe")}` : ""}`
+                          : m.daEquipe
+                            ? `${t("duvidas.equipe")} · ${m.autor?.name ?? ""}`
+                            : pessoa.name}{" "}
+                        · {fmtDateTime(m.createdAt, t.locale)}
                       </p>
-                      {m.texto && <p className="whitespace-pre-wrap">{m.texto}</p>}
+                      {m.texto && <p className="whitespace-pre-wrap">{m.bot ? <TextoComLinks texto={m.texto} /> : m.texto}</p>}
                       <ChatAnexo id={m.anexoId} tipo={m.anexoTipo} apagado={t("chat.apagado")} />
                     </div>
                   ))}

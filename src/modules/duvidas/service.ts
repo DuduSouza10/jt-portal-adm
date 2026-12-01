@@ -8,11 +8,14 @@ import type { CurrentUser } from "@/lib/auth/session";
 import { can } from "@/lib/permissions/check";
 import { card } from "@/lib/feishu/cards";
 import { destinations, enqueue } from "@/lib/feishu/outbox";
+import { respostaDoAssistente } from "./bot.service";
 
 /**
  * Dúvidas (balão de ajuda, E15): cada usuário tem UMA conversa com a equipe do portal. Quem tem
  * `duvidas.responder` (Dev, Administrador) recebe o aviso no sino e no Feishu (mensagem direta) e responde
  * em Administração → Dúvidas; a resposta chega ao usuário no sino, no Feishu e no próprio balão.
+ * Antes, o assistente (E26, bot.ts) tenta responder: se resolve, a equipe não é chamada; se não sabe, ele avisa
+ * a pessoa que chamou a equipe e o aviso segue como sempre.
  */
 
 type Tx = Prisma.TransactionClient;
@@ -43,12 +46,21 @@ async function avisar(tx: Tx, userIds: string[], titulo: string, corpo: string, 
   await enqueue(tx, evento, await destinations(tx, "base", userIds), card(titulo, "blue", [cut(corpo)], `${appUrl()}${link}`));
 }
 
-/** O usuário manda uma dúvida (vai para a equipe). */
+/** O usuário manda uma dúvida: o assistente responde o que sabe; o resto vai para a equipe. */
 export async function enviarDuvida(user: CurrentUser, texto: string, anexoId?: string) {
   const t = limpar(texto, !!anexoId);
   await db.$transaction(async (tx) => {
     const anexo = await usarAnexo(tx, user, anexoId);
-    await tx.duvidaMensagem.create({ data: { solicitanteId: user.id, autorId: user.id, texto: t, ...anexo } });
+    const msg = await tx.duvidaMensagem.create({ data: { solicitanteId: user.id, autorId: user.id, texto: t, ...anexo } });
+    // Só foto/áudio: o assistente não entende; chama a equipe (a não ser que ela já esteja na conversa).
+    const r = await respostaDoAssistente(tx, user, t, msg.createdAt);
+    if (r) {
+      await tx.duvidaMensagem.create({
+        // 1 ms depois da pergunta: no mesmo instante a ordem da conversa ficaria indefinida.
+        data: { solicitanteId: user.id, texto: r.texto, daEquipe: true, bot: r.chamarEquipe ? "chamou" : "resposta", createdAt: new Date(msg.createdAt.getTime() + 1) },
+      });
+      if (!r.chamarEquipe) return;
+    }
     const ids = (await equipe(tx)).map((u) => u.id).filter((id) => id !== user.id);
     await avisar(tx, ids, `Dúvida de ${user.name}`, t || rotuloAnexo(anexo?.anexoTipo), `/admin/duvidas?u=${user.id}`, "duvida.nova");
   });
@@ -74,18 +86,22 @@ export function conversa(solicitanteId: string) {
     where: { solicitanteId },
     orderBy: { createdAt: "asc" },
     take: 200,
-    select: { id: true, texto: true, daEquipe: true, anexoId: true, anexoTipo: true, createdAt: true, autor: { select: { name: true } } },
+    select: { id: true, texto: true, daEquipe: true, bot: true, anexoId: true, anexoTipo: true, createdAt: true, autor: { select: { name: true } } },
   });
 }
 
-/** Conversas para a equipe: uma linha por usuário, a mais recente primeiro; "pendente" = última mensagem é do usuário. */
+/**
+ * Conversas para a equipe: uma linha por usuário, pendentes primeiro e depois a mais recente. "Pendente" = a última
+ * mensagem é do usuário ou o assistente chamou a equipe; o que o assistente resolveu conta como respondida.
+ */
 export async function conversas() {
   const ultimas = await db.duvidaMensagem.findMany({
     distinct: ["solicitanteId"],
     orderBy: [{ solicitanteId: "asc" }, { createdAt: "desc" }],
-    select: { solicitanteId: true, texto: true, daEquipe: true, createdAt: true, solicitante: { select: { name: true, login: true } } },
+    select: { solicitanteId: true, texto: true, daEquipe: true, bot: true, createdAt: true, solicitante: { select: { name: true, login: true } } },
   });
-  return ultimas.sort((a, b) => Number(!b.daEquipe) - Number(!a.daEquipe) || b.createdAt.getTime() - a.createdAt.getTime());
+  const lista = ultimas.map((c) => ({ ...c, pendente: !c.daEquipe || c.bot === "chamou" }));
+  return lista.sort((a, b) => Number(b.pendente) - Number(a.pendente) || b.createdAt.getTime() - a.createdAt.getTime());
 }
 
 /** Janela em que o navegador ainda avisa o que chegou enquanto estava parado (aba dormindo, notebook fechado). */

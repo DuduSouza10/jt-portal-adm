@@ -9,7 +9,7 @@ import { AVISO_FOLGA_S, conversa, enviarDuvida, novosAvisosDuvida, responderDuvi
 export async function minhaConversaAction() {
   const user = await requireUser();
   const msgs = await conversa(user.id);
-  return msgs.map((m) => ({ id: m.id, texto: m.texto, daEquipe: m.daEquipe, anexoId: m.anexoId, anexoTipo: m.anexoTipo, autor: m.autor?.name ?? null, em: m.createdAt.toISOString() }));
+  return msgs.map((m) => ({ id: m.id, texto: m.texto, daEquipe: m.daEquipe, bot: m.bot, anexoId: m.anexoId, anexoTipo: m.anexoTipo, autor: m.autor?.name ?? null, em: m.createdAt.toISOString() }));
 }
 
 /** Balão: manda uma dúvida. */

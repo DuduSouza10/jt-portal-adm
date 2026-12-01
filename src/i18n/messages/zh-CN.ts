@@ -163,12 +163,14 @@ export const zhCN: Messages = {
   duvidas: {
     balao: "有疑问？联系我们",
     titulo: "联系团队",
-    ajuda: "请留下你的问题。Supply Dock 团队会在这里回复，并通过通知和飞书提醒你。",
+    ajuda: "请留下你的问题。助手会立即回答它知道的问题；其余问题交给 Supply Dock 团队，团队会在这里回复，并通过通知和飞书提醒你。",
     vazio: "还没有消息。",
     placeholder: "写下你的问题…",
     enviar: "发送",
     voce: "你",
     equipe: "团队",
+    assistente: "🤖 助手",
+    chamouEquipe: "已通知团队",
     avisos: {
       ativar: "开启浏览器通知",
       ligado: "浏览器通知已开启",
