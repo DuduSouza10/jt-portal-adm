@@ -28,8 +28,9 @@ export function EtiquetaEnvio({ inicial }: { inicial: Omit<Campos, "dataHora"> }
 
   return (
     <div className="space-y-4">
-      {/* A4 deitado com as margens do modelo (3 cm em cima/embaixo, 2,5 cm dos lados). */}
-      <style>{`@page { size: A4 landscape; margin: 30mm 25mm; }`}</style>
+      {/* A4 deitado sem margem de página: assim o navegador não imprime título, endereço e data no papel. As margens
+          do modelo (3 cm em cima/embaixo, 2,5 cm dos lados) ficam no próprio papel (24 mm + o espaço da página). */}
+      <style>{`@page { size: A4 landscape; margin: 0; }`}</style>
       <div className="space-y-4 print:hidden">
         <p className="text-sm text-muted-foreground">{t("solicitacoes.etiqueta.ajuda")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -47,7 +48,7 @@ export function EtiquetaEnvio({ inicial }: { inicial: Omit<Campos, "dataHora"> }
           Na tela, a folha é uma miniatura proporcional do A4 (unidades cqw); na impressão, tamanhos reais. */}
       <div className="mx-auto max-w-[297mm] [container-type:inline-size] print:max-w-none print:[container-type:normal]">
         <article
-          className="flex aspect-[297/210] flex-col items-center gap-[7.4cqw] overflow-hidden border bg-white px-[8.4cqw] py-[10.1cqw] text-center text-[5.7cqw] leading-tight font-bold text-black print:aspect-auto print:gap-[22mm] print:border-0 print:p-0 print:text-[48pt]"
+          className="flex aspect-[297/210] flex-col items-center gap-[7.4cqw] overflow-hidden border bg-white px-[8.4cqw] py-[10.1cqw] text-center text-[5.7cqw] leading-tight font-bold text-black print:aspect-auto print:gap-[22mm] print:border-0 print:px-[25mm] print:py-[24mm] print:text-[48pt]"
           style={{ fontFamily: "Aptos, 'Segoe UI', Arial, sans-serif" }}
         >
           {/* Logo no canto de cima, à esquerda. A margem negativa devolve a folga entre os blocos (a folha não cresce). */}
