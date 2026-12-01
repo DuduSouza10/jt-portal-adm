@@ -843,7 +843,7 @@ export const zhCN: Messages = {
     total: "共 {n} 个申领单",
     todasRegionais: "所有大区",
     todasBases: "所有网点",
-    numPh: "编号（例：SOL-000123）",
+    numPh: "编号或网点名称",
     todosTipos: "网点和加盟商",
     soBases: "仅网点",
     soFranquias: "仅加盟商",

@@ -54,9 +54,12 @@ export async function SolicitacoesLista({
   const tp = param(sp, "tipo");
   const tipo: "BASE" | "FRANQUIA" | undefined = !soFranquias && (tp === "BASE" || tp === "FRANQUIA") ? tp : undefined;
   const qRaw = param(sp, "q");
-  const q = Number(qRaw?.replace(/\D/g, "")) || undefined;
+  // Número (SOL-000123, 123) ou nome/código da base ou franquia.
+  const ehNumero = !!qRaw && /^\s*(sol)?[\s-]*\d+\s*$/i.test(qRaw);
+  const q = ehNumero ? Number(qRaw.replace(/\D/g, "")) || undefined : undefined;
+  const texto = !ehNumero && qRaw?.trim() ? qRaw.trim().slice(0, 60) : undefined;
   const page = pageParam(sp);
-  const filtro = { baseId, regionalId, q, soFranquias, tipo };
+  const filtro = { baseId, regionalId, q, texto, soFranquias, tipo };
   const [bases, porStatus, { rows, total, agora }] = await Promise.all([
     basesParaPedir(user).then((l) => (soFranquias ? l.filter((b) => b.type === "FRANQUIA") : l)),
     contagemPorStatus(user, filtro),
