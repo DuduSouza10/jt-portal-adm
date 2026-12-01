@@ -2,8 +2,8 @@
  * Seed: cria os tipos de acesso padrão e, em desenvolvimento, dados de exemplo.
  * Rodar: npm run db:seed  (é idempotente: pode rodar de novo sem duplicar)
  *
- * Os perfis padrão ficam em src/lib/permissions/default-profiles.ts e são atualizados
- * a cada seed (nome, alcance, permissões).
+ * Os perfis padrão ficam em src/lib/permissions/default-profiles.ts. O seed só CRIA os que não existem: o que o Dev
+ * editar em "Tipos de acesso" nunca é regravado (ver sync-profiles.ts).
  */
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -11,20 +11,15 @@ import bcrypt from "bcryptjs";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { dbSchema } from "../src/lib/db-schema";
 import { DEFAULT_PROFILES } from "../src/lib/permissions/default-profiles";
+import { sincronizarPerfisPadrao } from "../src/lib/permissions/sync-profiles";
 
 const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }, { schema: dbSchema() }),
 });
 
 async function main() {
-  for (const p of DEFAULT_PROFILES) {
-    await db.accessProfile.upsert({
-      where: { key: p.key },
-      update: { name: p.name, description: p.description, scope: p.scope, permissions: p.permissions, system: true },
-      create: { ...p, system: true },
-    });
-  }
-  console.log(`✓ ${DEFAULT_PROFILES.length} tipos de acesso padrão`);
+  const criados = await sincronizarPerfisPadrao(db);
+  console.log(`✓ tipos de acesso padrão: ${DEFAULT_PROFILES.length - criados.length} já existiam (não alterados), ${criados.length} criados${criados.length ? ` (${criados.join(", ")})` : ""}`);
 
   if (process.env.NODE_ENV === "production") return;
 

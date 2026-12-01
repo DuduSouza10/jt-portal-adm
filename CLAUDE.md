@@ -42,7 +42,7 @@ e a entrada do próprio módulo em `navigation.ts`.
 - Camadas: `app/` (tela e action, só orquestram) → `modules/<m>/service.ts` (banco e regra) → `modules/<m>/rules.ts` (regra pura, com teste).
 - **Toda** page, server action e route handler protegido chama `requirePermission("modulo.acao")`. Esconder o botão não basta.
 - Listas de dados ligados a uma base usam `baseScopeWhere(user)`. Para um registro já carregado, use `canAccessBase(user, base)`.
-- Permissão nova só entra em `src/lib/permissions/catalog.ts`. Perfil padrão novo ou alterado: `src/lib/permissions/default-profiles.ts`.
+- Permissão nova só entra em `src/lib/permissions/catalog.ts`. Perfil padrão novo ou alterado: `src/lib/permissions/default-profiles.ts` (vale só para banco novo: o seed nunca regrava tipo de acesso que já existe em produção; o Dev ajusta na tela).
 - Toda alteração de dado grava `audit(..., tx)` dentro de `db.$transaction`.
 - Erro que o usuário deve ver: `throw new DomainError("...")`. As actions usam `runAction` e devolvem `FormState`.
 - Formulários: `<ActionForm>` + `Field` + validação Zod no servidor (`formToObject` para checkboxes múltiplos).
