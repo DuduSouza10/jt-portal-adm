@@ -1,3 +1,4 @@
+import { RastreioNavegacao } from "@/components/back-link";
 import { Suspense } from "react";
 import { AppSidebar, AppSidebarSkeleton, AppTopbar } from "@/components/app-header";
 import { AutoAtualizarAguardando } from "@/components/auto-atualizar-aguardando";
@@ -20,6 +21,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <AppTopbar />
           </Suspense>
         </header>
+        <RastreioNavegacao />
         <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-6 px-4 py-6 sm:px-7 sm:py-7">{children}</main>
       </div>
       <Suspense>
