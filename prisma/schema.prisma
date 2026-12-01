@@ -143,6 +143,8 @@ model User {
   solicitacaoEventos  SolicitacaoEvento[]
 
   // dúvidas (balão de ajuda)
+  /// Dúvidas (E27): conversa arquivada pela equipe nesta hora. Mensagem nova depois disso desarquiva sozinha.
+  duvidasArquivadasEm DateTime?
   duvidas         DuvidaMensagem[] @relation("DuvidaDe")
   duvidasEscritas DuvidaMensagem[] @relation("DuvidaAutor")
 
