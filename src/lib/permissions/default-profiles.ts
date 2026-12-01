@@ -2,8 +2,9 @@ import type { Permission } from "./catalog";
 import type { Scope } from "./check";
 
 /**
- * Tipos de acesso padrão (criados/atualizados pelo seed).
- * Mudar as permissões padrão: edite aqui → `npm run db:seed`.
+ * Tipos de acesso padrão (criados pelo seed quando ainda não existem; ver sync-profiles.ts).
+ * Estes valores valem para banco NOVO. Em produção o seed não regrava tipo de acesso que já existe, para não desfazer o
+ * que o Dev marcou em "Tipos de acesso": mudou o padrão aqui? Avise o Dev para ajustar a permissão na tela.
  * O teste default-profiles.test.ts garante que o Administrador consegue conceder todos os outros (exceto Dev)
  * e que os perfis operacionais (Base, Franquia, Expedição) ficam só na sua parte (regra E9).
  */
