@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission, requireUser } from "@/lib/auth/session";
 import { runAction, type FormState } from "@/lib/action-result";
-import { AVISO_FOLGA_S, conversa, enviarDuvida, novosAvisosDuvida, responderDuvida } from "@/modules/duvidas/service";
+import { arquivarDuvida, AVISO_FOLGA_S, conversa, enviarDuvida, novosAvisosDuvida, responderDuvida } from "@/modules/duvidas/service";
 
 /** Balão: a conversa do próprio usuário. */
 export async function minhaConversaAction() {
@@ -24,6 +24,13 @@ export async function responderDuvidaAction(solicitanteId: string, _: FormState,
   const r = await runAction("duvida.responder", () => responderDuvida(actor, solicitanteId, String(form.get("texto") ?? ""), String(form.get("anexoId") ?? "") || undefined));
   revalidatePath("/admin/duvidas");
   return r;
+}
+
+/** Tela da equipe: arquiva ou desarquiva a conversa (E27). */
+export async function arquivarDuvidaAction(solicitanteId: string, arquivar: boolean) {
+  const actor = await requirePermission("duvidas.responder");
+  await runAction("duvida.arquivar", () => arquivarDuvida(actor, solicitanteId, arquivar));
+  revalidatePath("/admin/duvidas");
 }
 
 /**

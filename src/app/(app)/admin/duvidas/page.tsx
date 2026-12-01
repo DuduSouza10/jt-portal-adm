@@ -12,7 +12,9 @@ import { AtivarAvisos } from "@/components/duvidas-avisos";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { param } from "@/components/pagination";
 import { TextoComLinks } from "@/components/texto-com-links";
-import { responderDuvidaAction } from "./actions";
+import { Archive, ArchiveRestore } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { arquivarDuvidaAction, responderDuvidaAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -24,8 +26,14 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
   await requirePermission("duvidas.responder");
   const t = await getT();
   const sp = await props.searchParams;
-  const lista = await conversas();
+  const todas = await conversas();
+  // E27: abas Conversas / Arquivadas.
+  const verArquivadas = param(sp, "arq") === "1";
+  const lista = todas.filter((c) => c.arquivada === verArquivadas);
+  const nArquivadas = todas.filter((c) => c.arquivada).length;
   const u = param(sp, "u") ?? lista[0]?.solicitanteId;
+  const atual = todas.find((c) => c.solicitanteId === u);
+  const qs = (id?: string) => { const q = new URLSearchParams(); if (verArquivadas) q.set("arq", "1"); if (id) q.set("u", id); return q.size ? `/admin/duvidas?${q}` : "/admin/duvidas"; };
   const [msgs, pessoa] = u
     ? await Promise.all([conversa(u), db.user.findUnique({ where: { id: u }, select: { id: true, name: true, login: true, bases: { select: { base: { select: { code: true } } } } } })])
     : [[], null];
@@ -33,7 +41,17 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
   return (
     <>
       <PageHeader title={t("duvidas.tela.titulo")} description={t("duvidas.tela.descricao")} actions={<AtivarAvisos />} />
-      {lista.length === 0 ? (
+      <div className="flex gap-2">
+        <Button asChild size="sm" variant={verArquivadas ? "outline" : "default"}>
+          <Link href="/admin/duvidas">{t("duvidas.tela.abaConversas")}</Link>
+        </Button>
+        <Button asChild size="sm" variant={verArquivadas ? "default" : "outline"}>
+          <Link href="/admin/duvidas?arq=1">
+            <Archive /> {t("duvidas.tela.abaArquivadas")} ({nArquivadas})
+          </Link>
+        </Button>
+      </div>
+      {lista.length === 0 && !atual ? (
         <EmptyState>{t("duvidas.tela.vazio")}</EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
@@ -41,7 +59,7 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
             <ul className="divide-y">
               {lista.map((c) => (
                 <li key={c.solicitanteId}>
-                  <Link href={`/admin/duvidas?u=${c.solicitanteId}`} className={cn("block px-4 py-3 hover:bg-muted/50", c.solicitanteId === u && "bg-muted")}>
+                  <Link href={qs(c.solicitanteId)} className={cn("block px-4 py-3 hover:bg-muted/50", c.solicitanteId === u && "bg-muted")}>
                     <p className="flex items-center justify-between gap-2">
                       <span className="truncate font-medium">{c.solicitante.name}</span>
                       <span className={cn("shrink-0 text-xs", c.pendente ? "font-medium text-primary" : "text-muted-foreground")}>
@@ -57,7 +75,7 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
           </Card>
           {pessoa ? (
             <Card>
-              <CardHeader>
+              <CardHeader className="flex flex-row items-start justify-between gap-2">
                 <CardTitle>
                   {pessoa.name}{" "}
                   <span className="text-sm font-normal text-muted-foreground">
@@ -65,6 +83,13 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
                     {pessoa.bases.length > 0 && ` · ${pessoa.bases.map((b) => b.base.code).join(", ")}`}
                   </span>
                 </CardTitle>
+                {atual && (
+                  <form action={arquivarDuvidaAction.bind(null, pessoa.id, !atual.arquivada)}>
+                    <Button type="submit" size="sm" variant="outline">
+                      {atual.arquivada ? <ArchiveRestore /> : <Archive />} {atual.arquivada ? t("duvidas.tela.desarquivar") : t("duvidas.tela.arquivar")}
+                    </Button>
+                  </form>
+                )}
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">

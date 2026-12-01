@@ -186,7 +186,7 @@ export const zhCN: Messages = {
       respondida: "已回复",
       escolha: "请在左侧选择一个对话。",
       responder: "回复",
-      respostaPh: "写下回复…",
+      abaConversas: "会话", abaArquivadas: "已归档", arquivar: "归档", desarquivar: "取消归档", respostaPh: "写下回复…",
     },
   },
   inicio: {

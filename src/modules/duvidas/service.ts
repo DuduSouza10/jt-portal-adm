@@ -80,6 +80,17 @@ export async function responderDuvida(actor: CurrentUser, solicitanteId: string,
   });
 }
 
+/** E27: a equipe arquiva (some da lista principal) ou desarquiva a conversa de um usuário. */
+export async function arquivarDuvida(actor: CurrentUser, solicitanteId: string, arquivar: boolean) {
+  if (!can(actor, "duvidas.responder")) throw new DomainError("Sem permissão.");
+  await db.$transaction(async (tx) => {
+    const quem = await tx.user.findUnique({ where: { id: solicitanteId }, select: { login: true } });
+    if (!quem) throw new DomainError("Usuário não encontrado.");
+    await tx.user.update({ where: { id: solicitanteId }, data: { duvidasArquivadasEm: arquivar ? new Date() : null } });
+    await audit({ actorId: actor.id, action: arquivar ? "duvida.arquivar" : "duvida.desarquivar", entity: "User", entityId: solicitanteId, summary: `${arquivar ? "Arquivou" : "Desarquivou"} a conversa de dúvidas de ${quem.login}` }, tx);
+  });
+}
+
 /** Conversa de um usuário (para o balão e para a tela da equipe). */
 export function conversa(solicitanteId: string) {
   return db.duvidaMensagem.findMany({
@@ -98,9 +109,13 @@ export async function conversas() {
   const ultimas = await db.duvidaMensagem.findMany({
     distinct: ["solicitanteId"],
     orderBy: [{ solicitanteId: "asc" }, { createdAt: "desc" }],
-    select: { solicitanteId: true, texto: true, daEquipe: true, bot: true, createdAt: true, solicitante: { select: { name: true, login: true } } },
+    select: { solicitanteId: true, texto: true, daEquipe: true, bot: true, createdAt: true, solicitante: { select: { name: true, login: true, duvidasArquivadasEm: true } } },
   });
-  const lista = ultimas.map((c) => ({ ...c, pendente: !c.daEquipe || c.bot === "chamou" }));
+  // E27: arquivada = a equipe arquivou depois da última mensagem (mensagem nova desarquiva sozinha).
+  const lista = ultimas.map((c) => {
+    const arquivada = !!c.solicitante.duvidasArquivadasEm && c.solicitante.duvidasArquivadasEm >= c.createdAt;
+    return { ...c, arquivada, pendente: !arquivada && (!c.daEquipe || c.bot === "chamou") };
+  });
   return lista.sort((a, b) => Number(b.pendente) - Number(a.pendente) || b.createdAt.getTime() - a.createdAt.getTime());
 }
 

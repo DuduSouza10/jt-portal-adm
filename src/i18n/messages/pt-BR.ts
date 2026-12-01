@@ -183,7 +183,7 @@ export const ptBR = {
       respondida: "respondida",
       escolha: "Escolha uma conversa à esquerda.",
       responder: "Responder",
-      respostaPh: "Escreva a resposta…",
+      abaConversas: "Conversas", abaArquivadas: "Arquivadas", arquivar: "Arquivar", desarquivar: "Desarquivar", respostaPh: "Escreva a resposta…",
     },
   },
   inicio: {
