@@ -51,10 +51,12 @@ export async function SolicitacoesLista({
   const aba = abaDe(param(sp, "status"));
   const baseId = param(sp, "base");
   const regionalId = param(sp, "regional");
+  const tp = param(sp, "tipo");
+  const tipo: "BASE" | "FRANQUIA" | undefined = !soFranquias && (tp === "BASE" || tp === "FRANQUIA") ? tp : undefined;
   const qRaw = param(sp, "q");
   const q = Number(qRaw?.replace(/\D/g, "")) || undefined;
   const page = pageParam(sp);
-  const filtro = { baseId, regionalId, q, soFranquias };
+  const filtro = { baseId, regionalId, q, soFranquias, tipo };
   const [bases, porStatus, { rows, total, agora }] = await Promise.all([
     basesParaPedir(user).then((l) => (soFranquias ? l.filter((b) => b.type === "FRANQUIA") : l)),
     contagemPorStatus(user, filtro),
@@ -62,7 +64,7 @@ export async function SolicitacoesLista({
   ]);
   // Regionais do alcance de quem vê (vêm das bases que ele enxerga).
   const regionais = [...new Map(bases.map((b) => [b.regional.id, b.regional])).values()].sort((a, b) => a.code.localeCompare(b.code));
-  const filtrando = !!(baseId || regionalId || qRaw);
+  const filtrando = !!(baseId || regionalId || tipo || qRaw);
 
   // Cada aba é um link com a sua URL e leva junto os filtros de regional, base e número.
   const href = (key: AbaKey, comFiltros = true) => {
@@ -70,6 +72,7 @@ export async function SolicitacoesLista({
     if (key !== "abertas") qs.set("status", key);
     if (comFiltros) {
       if (regionalId) qs.set("regional", regionalId);
+      if (tipo) qs.set("tipo", tipo);
       if (baseId) qs.set("base", baseId);
       if (qRaw) qs.set("q", qRaw);
     }
@@ -135,10 +138,17 @@ export async function SolicitacoesLista({
               ))}
             </SelectBox>
           )}
+          {!soFranquias && bases.some((b) => b.type === "FRANQUIA") && (
+            <SelectBox name="tipo" defaultValue={tipo} className="max-w-44">
+              <option value="">{t("solicitacoes.todosTipos")}</option>
+              <option value="BASE">{t("solicitacoes.soBases")}</option>
+              <option value="FRANQUIA">{t("solicitacoes.soFranquias")}</option>
+            </SelectBox>
+          )}
           {bases.length > 1 && (
             <SelectBox name="base" defaultValue={baseId} className="max-w-56">
               <option value="">{t("solicitacoes.todasBases")}</option>
-              {bases.filter((b) => !regionalId || b.regionalId === regionalId).map((b) => (
+              {bases.filter((b) => (!regionalId || b.regionalId === regionalId) && (!tipo || b.type === tipo)).map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.code} · {b.name}
                 </option>
@@ -211,7 +221,7 @@ export async function SolicitacoesLista({
         total={total}
         pageSize={PAGE_SIZE}
         basePath={basePath}
-        params={{ status: aba.key === "abertas" ? undefined : aba.key, regional: regionalId, base: baseId, q: qRaw }}
+        params={{ status: aba.key === "abertas" ? undefined : aba.key, regional: regionalId, tipo, base: baseId, q: qRaw }}
       />
     </>
   );
