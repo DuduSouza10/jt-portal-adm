@@ -81,13 +81,13 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
           allowed(user, "separar", s) && (
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline">
-                <Link href={`/solicitacoes/${s.id}/guia`} target="_blank">
+                <Link href={`/solicitacoes/${s.id}/guia`}>
                   <Printer /> {t("solicitacoes.detalhe.imprimirGuia")}
                 </Link>
               </Button>
               {(s.status === "SEPARADA" || s.status === "ENVIADA" || s.status === "RECEBIDA") && (
                 <Button asChild variant="outline">
-                  <Link href={`/solicitacoes/${s.id}/etiqueta`} target="_blank">
+                  <Link href={`/solicitacoes/${s.id}/etiqueta`}>
                     <Printer /> {t("solicitacoes.etiqueta.botao")}
                   </Link>
                 </Button>
