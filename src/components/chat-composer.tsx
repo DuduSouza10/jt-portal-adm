@@ -202,7 +202,7 @@ export function ChatAnexo({ id, tipo, apagado }: { id: string | null; tipo: stri
   if (!tipo) return null;
   if (!id) return <p className="text-xs italic opacity-75">{apagado}</p>;
   return tipo === "foto" ? (
-    <a href={`/api/anexos/${id}`} target="_blank" rel="noreferrer" className="mt-1 block">
+    <a href={`/api/anexos/${id}`} className="mt-1 block"
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`/api/anexos/${id}`} alt="" className="max-h-60 rounded-lg" />
     </a>
