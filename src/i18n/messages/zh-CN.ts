@@ -814,7 +814,7 @@ export const zhCN: Messages = {
       deNome: "发件人",
       deLocal: "发件人所在地",
       paraNome: "收件人（申领人）",
-      paraLocal: "申领人网点",
+      dataHora: "日期和时间", paraLocal: "申领人网点",
       de: "DE",
       para: "PARA",
       imprimir: "打印",

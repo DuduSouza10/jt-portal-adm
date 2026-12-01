@@ -811,7 +811,7 @@ export const ptBR = {
       deNome: "De (quem envia)",
       deLocal: "Local de quem envia",
       paraNome: "Para (quem pediu)",
-      paraLocal: "Base de quem pediu",
+      dataHora: "Data e hora", paraLocal: "Base de quem pediu",
       de: "DE",
       para: "PARA",
       imprimir: "Imprimir",

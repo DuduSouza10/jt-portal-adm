@@ -8,12 +8,16 @@ import { Label } from "@/components/ui/label";
 import { LogoImpressao } from "@/components/logo-impressao";
 import { useT } from "@/i18n/client";
 
-type Campos = { deNome: string; deLocal: string; paraNome: string; paraLocal: string };
+type Campos = { deNome: string; deLocal: string; paraNome: string; paraLocal: string; dataHora: string };
+
+/** Data e hora de agora no horário de Brasília (dd/mm/aaaa hh:mm). */
+const agora = () =>
+  new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date()).replace(",", "");
 
 /** Formulário (só na tela) + a folha, que é a única coisa que sai na impressão. */
-export function EtiquetaEnvio({ inicial }: { inicial: Campos }) {
+export function EtiquetaEnvio({ inicial }: { inicial: Omit<Campos, "dataHora"> }) {
   const t = useT();
-  const [c, setC] = useState(inicial);
+  const [c, setC] = useState<Campos>(() => ({ ...inicial, dataHora: agora() }));
   const campo = (k: keyof Campos) => (
     <div className="space-y-1.5">
       <Label htmlFor={k}>{t(`solicitacoes.etiqueta.${k}`)}</Label>
@@ -33,6 +37,7 @@ export function EtiquetaEnvio({ inicial }: { inicial: Campos }) {
           {campo("deLocal")}
           {campo("paraNome")}
           {campo("paraLocal")}
+          {campo("dataHora")}
         </div>
         <Button size="lg" onClick={() => window.print()}>
           <Printer /> {t("solicitacoes.etiqueta.imprimir")}
@@ -53,6 +58,7 @@ export function EtiquetaEnvio({ inicial }: { inicial: Campos }) {
           </p>
           <p>{t("solicitacoes.etiqueta.para")}</p>
           <p>{linha(c.paraNome, c.paraLocal)}</p>
+          {c.dataHora.trim() && <p className="-mt-[4cqw] text-[2.2cqw] font-semibold print:-mt-[12mm] print:text-[20pt]">{c.dataHora.trim()}</p>}
         </article>
       </div>
     </div>
