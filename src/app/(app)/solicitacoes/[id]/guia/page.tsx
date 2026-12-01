@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { requirePermission } from "@/lib/auth/session";
 import { fmtDateTime } from "@/lib/format";
 import { LogoImpressao } from "@/components/logo-impressao";
+import { BackLink } from "@/components/back-link";
 import { getT } from "@/i18n/server";
 import { formatNumber } from "@/modules/solicitacoes/rules";
 import { getSolicitacao } from "@/modules/solicitacoes/queries";
@@ -34,7 +35,10 @@ export default async function GuiaPage(props: PageProps<"/solicitacoes/[id]/guia
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between print:hidden">
-        <p className="text-sm text-muted-foreground">{t("solicitacoes.guia.pronta")}</p>
+        <div className="space-y-1">
+          <BackLink href={`/solicitacoes/${s.id}`} label={formatNumber(s.number)} />
+          <p className="text-sm text-muted-foreground">{t("solicitacoes.guia.pronta")}</p>
+        </div>
         <PrintButton />
       </div>
       {/* O papel é sempre branco com tinta preta (impressão), por isso não usa os tokens do tema. */}
