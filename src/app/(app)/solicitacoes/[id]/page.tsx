@@ -248,7 +248,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                 {s.volumes && <p>{t("solicitacoes.detalhe.volumes", { n: s.volumes })}</p>}
                 {s.shippingNotes && <p>{s.shippingNotes}</p>}
                 {s.shipmentPhotoId && (
-                  <a href={`/api/fotos-envio/${s.shipmentPhotoId}`} className="inline-block pt-2"
+                  <a href={`/api/fotos-envio/${s.shipmentPhotoId}`} className="inline-block pt-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={`/api/fotos-envio/${s.shipmentPhotoId}`} alt={t("solicitacoes.detalhe.fotoCarregamento")} className="h-40 rounded-md border object-cover" />
                   </a>

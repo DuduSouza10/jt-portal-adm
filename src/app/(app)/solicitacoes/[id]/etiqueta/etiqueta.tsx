@@ -47,21 +47,18 @@ export function EtiquetaEnvio({ inicial }: { inicial: Omit<Campos, "dataHora"> }
           Na tela, a folha é uma miniatura proporcional do A4 (unidades cqw); na impressão, tamanhos reais. */}
       <div className="mx-auto max-w-[297mm] [container-type:inline-size] print:max-w-none print:[container-type:normal]">
         <article
-          className="relative flex aspect-[297/210] flex-col items-center gap-[7.4cqw] overflow-hidden border bg-white px-[8.4cqw] py-[10.1cqw] text-center text-[5.7cqw] leading-tight font-bold text-black print:aspect-auto print:gap-[22mm] print:border-0 print:p-0 print:text-[48pt]"
+          className="flex aspect-[297/210] flex-col items-center gap-[7.4cqw] overflow-hidden border bg-white px-[8.4cqw] py-[10.1cqw] text-center text-[5.7cqw] leading-tight font-bold text-black print:aspect-auto print:gap-[22mm] print:border-0 print:p-0 print:text-[48pt]"
           style={{ fontFamily: "Aptos, 'Segoe UI', Arial, sans-serif" }}
         >
-          {/* Logo pequena no topo, centralizada. Ocupa o lugar que sobrou de uma folga de 9 mm entre os blocos
-              (a margem de cima não aceita conteúdo na impressão), então a folha continua do mesmo tamanho. */}
-          {/* Data e hora no canto, grande, para aparecer nas fotos das mercadorias. */}
-          {c.dataHora.trim() && (
-            <p className="absolute top-[2.5cqw] right-[3cqw] text-[4cqw] font-bold print:top-0 print:right-0 print:text-[36pt]">{c.dataHora.trim()}</p>
-          )}
-          <LogoImpressao className="-mb-[5cqw] h-[3.4cqw] print:-mb-[15mm] print:h-[10mm]" />
+          {/* Logo no canto de cima, à esquerda. A margem negativa devolve a folga entre os blocos (a folha não cresce). */}
+          <LogoImpressao className="-mb-[5cqw] h-[3.4cqw] self-start print:-mb-[15mm] print:h-[10mm]" />
           <p>
             {t("solicitacoes.etiqueta.de")}: {linha(c.deNome, c.deLocal)}
           </p>
           <p>{t("solicitacoes.etiqueta.para")}</p>
           <p>{linha(c.paraNome, c.paraLocal)}</p>
+          {/* Data e hora grande no canto de baixo, à direita, para aparecer nas fotos das mercadorias. */}
+          {c.dataHora.trim() && <p className="-mt-[4.5cqw] self-end text-[3.6cqw] print:-mt-[14mm] print:text-[30pt]">{c.dataHora.trim()}</p>}
         </article>
       </div>
     </div>
