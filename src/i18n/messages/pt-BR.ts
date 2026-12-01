@@ -840,7 +840,7 @@ export const ptBR = {
     total: "{n} pedido(s)",
     todasRegionais: "Todas as regionais",
     todasBases: "Todas as bases",
-    numPh: "Nº (ex.: SOL-000123)",
+    numPh: "Nº ou nome da base",
     todosTipos: "Bases e franquias",
     soBases: "Só bases",
     soFranquias: "Só franquias",

@@ -84,7 +84,7 @@ export function almoxarifadosAtivos() {
   });
 }
 
-export type ListFilter = { status?: SolicitacaoStatus[]; baseId?: string; regionalId?: string; q?: number; page: number; soFranquias?: boolean; tipo?: "BASE" | "FRANQUIA" };
+export type ListFilter = { status?: SolicitacaoStatus[]; baseId?: string; regionalId?: string; q?: number; texto?: string; page: number; soFranquias?: boolean; tipo?: "BASE" | "FRANQUIA" };
 
 /** Alcance + filtros da lista (menos a situação, que muda de aba para aba). */
 function whereLista(actor: Actor, f: Omit<ListFilter, "status" | "page">): Prisma.SolicitacaoWhereInput {
@@ -94,7 +94,11 @@ function whereLista(actor: Actor, f: Omit<ListFilter, "status" | "page">): Prism
     ...((scope || tipo) && { base: { AND: [...(scope ? [scope] : []), ...(tipo ? [{ type: tipo }] : [])] } }),
     ...(f.baseId && { baseId: f.baseId }),
     // Filtro por regional (SP/MG): soma-se ao alcance (o AND do alcance continua valendo).
-    ...(f.regionalId && { AND: [{ base: { regionalId: f.regionalId } }] }),
+    // Regional e busca por nome/código da base somam-se ao alcance (o AND do alcance continua valendo).
+    AND: [
+      ...(f.regionalId ? [{ base: { regionalId: f.regionalId } }] : []),
+      ...(f.texto ? [{ base: { OR: [{ code: { contains: f.texto, mode: "insensitive" as const } }, { name: { contains: f.texto, mode: "insensitive" as const } }] } }] : []),
+    ],
     ...(f.q && { number: f.q }),
   };
 }
