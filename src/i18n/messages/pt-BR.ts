@@ -154,7 +154,7 @@ export const ptBR = {
     gravando: "Gravando…",
     removerAnexo: "Tirar anexo",
     semMicrofone: "Não deu para usar o microfone. Libere o acesso no navegador.",
-    dica: "Enter envia · Shift+Enter pula linha · fotos e áudios somem em 7 dias",
+    dica: "Enter envia · Shift+Enter pula linha · Ctrl+V cola imagem · fotos e áudios somem em 7 dias",
     apagado: "Foto ou áudio apagado (fica só 7 dias)",
   },
   duvidas: {
