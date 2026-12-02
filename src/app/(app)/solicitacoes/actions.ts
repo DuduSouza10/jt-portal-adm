@@ -151,8 +151,8 @@ export async function transferirAction(_: FormState, f: FormData): Promise<FormS
   const p = transferirSchema.safeParse(form(f));
   if (!p.success) return { error: firstIssue(p.error) };
   const r = await runAction("solicitacao.transferir", async () => {
-    await svc.transferirBase(user, p.data);
+    await svc.transferirAlmoxarifado(user, p.data);
   });
   if (!r.error) refresh(p.data.id);
-  return r.error ? r : { ok: true, message: "Pedido transferido para a outra base." };
+  return r.error ? r : { ok: true, message: "Pedido transferido: agora é atendido pelo outro almoxarifado." };
 }

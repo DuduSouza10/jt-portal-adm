@@ -96,7 +96,8 @@ function whereLista(actor: Actor, f: Omit<ListFilter, "status" | "page">): Prism
     // Filtro por regional (SP/MG): soma-se ao alcance (o AND do alcance continua valendo).
     // Regional e busca por nome/código da base somam-se ao alcance (o AND do alcance continua valendo).
     AND: [
-      ...(f.regionalId ? [{ base: { regionalId: f.regionalId } }] : []),
+      // S26: a regional do pedido é a do almoxarifado que atende; sem almoxarifado ainda, a da base.
+      ...(f.regionalId ? [{ OR: [{ almoxarifado: { regionalId: f.regionalId } }, { almoxarifadoId: null, base: { regionalId: f.regionalId } }] }] : []),
       ...(f.texto ? [{ base: { OR: [{ code: { contains: f.texto, mode: "insensitive" as const } }, { name: { contains: f.texto, mode: "insensitive" as const } }] } }] : []),
     ],
     ...(f.q && { number: f.q }),
@@ -126,7 +127,7 @@ export async function listSolicitacoes(actor: Actor, f: ListFilter) {
         createdAt: true,
         statusChangedAt: true,
         base: { select: { code: true, name: true, regional: { select: { code: true } } } },
-        almoxarifado: { select: { code: true } },
+        almoxarifado: { select: { code: true, regional: { select: { code: true } } } },
         _count: { select: { itens: true } },
       },
     }),

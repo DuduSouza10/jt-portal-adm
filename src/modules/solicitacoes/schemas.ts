@@ -110,10 +110,10 @@ export const voltarSchema = z.object({
 });
 export type VoltarInput = z.infer<typeof voltarSchema>;
 
-/** S26: Admin/Dev passa o pedido (ainda aguardando aprovação) para outra base, de qualquer regional. */
+/** S26: Admin/Dev passa o pedido (ainda aguardando aprovação) para o almoxarifado de outra regional atender. */
 export const transferirSchema = z.object({
   id: z.string().min(1),
-  baseId: z.string().min(1, "Escolha a base."),
+  almoxarifadoId: z.string().min(1, "Escolha o almoxarifado que vai atender."),
   note: z.string().trim().max(300).optional().transform((v) => v || null),
 });
 export type TransferirInput = z.infer<typeof transferirSchema>;

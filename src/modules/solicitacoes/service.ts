@@ -517,33 +517,29 @@ export async function loadPhoto(user: CurrentUser, id: string) {
   return { mime: photo.mime, data: photo.data };
 }
 
-// ------------------------------------------------------------------ Transferir de base (S26)
+// ------------------------------------------------------------------ Transferir para outra regional (S26)
 
 /**
- * S26: Admin/Dev (`solicitacoes.liberar`) passa um pedido que ainda está aguardando aprovação para outra base, de
- * qualquer regional (ex.: caiu em MG, mas a pessoa é de SPN). Como ainda não há reserva de estoque nem almoxarifado,
- * só a base muda; a regional vem junto com ela. Fica no histórico e na auditoria.
+ * S26: Admin/Dev (`solicitacoes.liberar`) passa um pedido que ainda aguarda aprovação para o almoxarifado de outra
+ * regional atender (ex.: a base é de MG, mas quem atende é SPN). A base continua a mesma; o pedido passa a aparecer na
+ * regional do almoxarifado (selo e filtro da lista) e a aprovação já vem com esse almoxarifado escolhido.
  */
-export async function transferirBase(user: CurrentUser, input: TransferirInput) {
+export async function transferirAlmoxarifado(user: CurrentUser, input: TransferirInput) {
   return db.$transaction(async (tx) => {
     if (!can(user, "solicitacoes.liberar")) throw new DomainError("Você não tem permissão para isso.");
-    const s = await tx.solicitacao.findUnique({ where: { id: input.id }, include: withBases });
+    const s = await tx.solicitacao.findUnique({ where: { id: input.id }, include: { ...withBases, base: { include: { regional: { select: { code: true } } } }, almoxarifado: { include: { regional: { select: { code: true } } } } } });
     if (!s || !canAccessBase(user, s.base)) throw new DomainError("Solicitação não encontrada.");
     const numero = formatNumber(s.number);
     if (s.status !== "PENDENTE") throw new DomainError(`${numero} já saiu de "Aguardando aprovação". Use Voltar etapa antes de transferir.`);
-    const nova = await tx.base.findFirst({ where: { id: input.baseId, active: true, type: { in: ["BASE", "FRANQUIA"] } }, include: { regional: { select: { code: true } } } });
-    if (!nova) throw new DomainError("Escolha a base.");
-    if (nova.id === s.baseId) throw new DomainError("O pedido já é desta base.");
-    const r = await tx.solicitacao.updateMany({ where: { id: s.id, status: "PENDENTE", baseId: s.baseId }, data: { baseId: nova.id } });
+    const novo = await tx.base.findFirst({ where: { id: input.almoxarifadoId, active: true, type: "ALMOXARIFADO" }, include: { regional: { select: { code: true } } } });
+    if (!novo) throw new DomainError("Escolha o almoxarifado que vai atender.");
+    if (novo.id === s.almoxarifadoId) throw new DomainError("O pedido já está com este almoxarifado.");
+    const r = await tx.solicitacao.updateMany({ where: { id: s.id, status: "PENDENTE" }, data: { almoxarifadoId: novo.id } });
     if (r.count !== 1) throw new DomainError(`${numero} acabou de ser alterada por outra pessoa. Recarregue a página.`);
-    const resumo = `De ${s.base.code} para ${nova.code} (${nova.regional.code})`;
+    const de = s.almoxarifado?.regional.code ?? s.base.regional.code;
+    const resumo = `Atendimento passou de ${de} para ${novo.regional.code} (${novo.code})`;
     await tx.solicitacaoEvento.create({ data: { solicitacaoId: s.id, type: "TRANSFERIDA", note: [resumo, input.note].filter(Boolean).join(" · "), actorId: user.id } });
-    await audit({ actorId: user.id, action: "solicitacao.transferir", entity: "Solicitacao", entityId: s.id, summary: `${numero}: transferida ${resumo}${input.note ? ` · ${input.note}` : ""}` }, tx);
+    await audit({ actorId: user.id, action: "solicitacao.transferir", entity: "Solicitacao", entityId: s.id, summary: `${numero} (${s.base.code}): ${resumo}${input.note ? ` · ${input.note}` : ""}` }, tx);
     return numero;
   });
-}
-
-/** S26: bases para onde o pedido pode ir (ativas, base ou franquia, todas as regionais). */
-export function basesParaTransferir() {
-  return db.base.findMany({ where: { active: true, type: { in: ["BASE", "FRANQUIA"] } }, orderBy: [{ regional: { code: "asc" } }, { code: "asc" }], select: { id: true, code: true, name: true, regional: { select: { code: true } } } });
 }

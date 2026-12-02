@@ -11,7 +11,7 @@ import { getT } from "@/i18n/server";
 import { prioridadeText, statusText } from "@/i18n/labels";
 import { ETAPAS, etapasParaVoltar, formatNumber, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
 import { almoxarifadosAtivos, disponivelPorAlmox, getSolicitacao } from "@/modules/solicitacoes/queries";
-import { allowed, basesParaTransferir, canSee } from "@/modules/solicitacoes/service";
+import { allowed, canSee } from "@/modules/solicitacoes/service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -64,7 +64,8 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
     : [[], {}];
   // Almoxarifado da mesma regional da base vem primeiro e já escolhido.
   const almoxOrdenados = [...almoxarifados].sort((a, b) => Number(b.regionalId === s.base.regionalId) - Number(a.regionalId === s.base.regionalId));
-  const almoxDefault = almoxOrdenados.find((a) => a.regionalId === s.base.regionalId)?.id;
+  // S26: transferido para outro almoxarifado antes da aprovação: ele já vem escolhido.
+  const almoxDefault = s.almoxarifadoId ?? almoxOrdenados.find((a) => a.regionalId === s.base.regionalId)?.id;
 
   const etapaAtual = ETAPAS.indexOf(s.status);
   const encerrada = s.status === "RECUSADA" || s.status === "CANCELADA";
@@ -335,7 +336,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
               </CardContent>
             </Card>
           )}
-          {/* S26: Admin/Dev passa o pedido (aguardando aprovação) para outra base, de qualquer regional. */}
+          {/* S26: Admin/Dev passa o pedido (aguardando aprovação) para o almoxarifado de outra regional. */}
           {can(user, "solicitacoes.liberar") && canAccessBase(user, s.base) && s.status === "PENDENTE" && (
             <Card>
               <CardHeader>
@@ -343,7 +344,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                 <p className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.transferirTexto")}</p>
               </CardHeader>
               <CardContent>
-                <TransferirForm id={s.id} action={transferirAction} bases={(await basesParaTransferir()).filter((b) => b.id !== s.baseId).map((b) => ({ value: b.id, label: `${b.regional.code} · ${b.code} · ${b.name}` }))} />
+                <TransferirForm id={s.id} action={transferirAction} almoxarifados={(await almoxarifadosAtivos()).filter((a) => a.id !== s.almoxarifadoId).map((a) => ({ value: a.id, label: `${a.code} · ${a.name}` }))} />
               </CardContent>
             </Card>
           )}

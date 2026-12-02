@@ -313,23 +313,23 @@ export function VoltarEtapaForm({
   );
 }
 
-/** S26: Admin/Dev passa o pedido para outra base (de qualquer regional) enquanto aguarda aprovação. */
+/** S26: Admin/Dev passa o pedido para o almoxarifado de outra regional atender, enquanto aguarda aprovação. */
 export function TransferirForm({
   id,
   action,
-  bases,
+  almoxarifados,
 }: {
   id: string;
   action: (s: FormState, f: FormData) => Promise<FormState>;
-  bases: { value: string; label: string }[];
+  almoxarifados: { value: string; label: string }[];
 }) {
   const t = useT();
   const { state, pending, formProps } = useKeepForm(action, {});
   return (
     <form {...formProps} className="space-y-3">
       <input type="hidden" name="id" value={id} />
-      <Field label={t("solicitacoes.detalhe.transferirPara")} htmlFor="baseId">
-        <SelectBox id="baseId" name="baseId" required defaultValue="" searchable options={bases} placeholder={t("solicitacoes.detalhe.transferirEscolha")} />
+      <Field label={t("solicitacoes.detalhe.transferirPara")} htmlFor="almoxarifadoId-t">
+        <SelectBox id="almoxarifadoId-t" name="almoxarifadoId" required defaultValue="" options={almoxarifados} placeholder={t("solicitacoes.detalhe.transferirEscolha")} />
       </Field>
       <Field label={t("solicitacoes.detalhe.voltarMotivo")} htmlFor="tnote">
         <Input id="tnote" name="note" maxLength={300} placeholder={t("solicitacoes.detalhe.transferirMotivoDica")} />
