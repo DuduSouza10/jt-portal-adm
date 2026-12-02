@@ -154,19 +154,37 @@ function descreverPedido(p: Pedido) {
   return `${linha}${motivo}\nVer: ${link(p)}`;
 }
 
-/** Por que cada base não pode pedir agora (vazio = pode). */
-function bloqueios(b: SituacaoBase, agora: Date) {
-  const r: string[] = [];
-  if (b.emAndamento)
-    r.push(`A solicitação ${b.emAndamento} de ${b.code} ainda está em andamento. Só dá para fazer outra depois que ela for recebida, recusada ou cancelada (quando chegar, confirme o recebimento nela).`);
-  if (b.tipo === "BASE" && b.foraDoDia)
-    r.push(`As bases só fazem solicitações às segundas e terças-feiras (horário de Brasília). A próxima é ${fmtDate(proximaSegunda(agora))}. Em urgência, o Admin pode liberar a base por hoje: escreva "urgente" que eu chamo a equipe.`);
-  if (b.cicloAte && b.cicloAte > agora)
-    r.push(b.tipo === "FRANQUIA"
-      ? `${b.code} já fez a solicitação de lacres deste ciclo e pode pedir de novo a partir de ${fmtDateTime(b.cicloAte)}.`
-      : `${b.code} está no ciclo de pedidos e pode fazer uma nova solicitação a partir de ${fmtDateTime(b.cicloAte)}.`);
-  else if (b.jaFez) r.push(`${b.code} já fez a solicitação deste ciclo.`);
-  return r;
+/**
+ * Por que a pessoa não consegue pedir agora (null = nada travando). Com várias bases, cada base vira uma linha com o
+ * que trava ela, e as explicações que valem para todas (um pedido por vez, dias de pedido) aparecem uma vez só.
+ */
+function bloqueios(bases: SituacaoBase[], agora: Date): string | null {
+  const linhas: string[] = [];
+  let andamento = false;
+  let foraDoDia = false;
+  for (const b of bases) {
+    const partes: string[] = [];
+    if (b.emAndamento) {
+      partes.push(`a solicitação ${b.emAndamento} ainda está em andamento`);
+      andamento = true;
+    }
+    if (b.cicloAte && b.cicloAte > agora)
+      partes.push(
+        b.tipo === "FRANQUIA"
+          ? `já fez o pedido de lacres deste ciclo e pode pedir de novo a partir de ${fmtDateTime(b.cicloAte)}`
+          : `está no ciclo de pedidos e pode fazer uma nova solicitação a partir de ${fmtDateTime(b.cicloAte)}`,
+      );
+    else if (b.jaFez) partes.push("já fez a solicitação deste ciclo");
+    if (b.tipo === "BASE" && b.foraDoDia) foraDoDia = true;
+    if (partes.length) linhas.push(`${b.code}: ${partes.join("; ")}.`);
+  }
+  if (!linhas.length && !foraDoDia) return null;
+  const blocos: string[] = [];
+  if (linhas.length) blocos.push(linhas.length === 1 ? linhas[0] : linhas.map((l) => `• ${l}`).join("\n"));
+  if (andamento) blocos.push("Só dá para fazer outra solicitação depois que a anterior for recebida, recusada ou cancelada. Quando ela chegar, confirme o recebimento nela.");
+  if (foraDoDia)
+    blocos.push(`As bases só fazem solicitações às segundas e terças-feiras (horário de Brasília). A próxima é ${fmtDate(proximaSegunda(agora))}. Em urgência, o Admin pode liberar a base por hoje: escreva "urgente" que eu chamo a equipe.`);
+  return blocos.join("\n\n");
 }
 
 const ok = (texto: string): Resposta => ({ texto: texto + RODAPE, chamarEquipe: false });
@@ -219,8 +237,8 @@ export function responder(intencao: Intencao | null, c: Contexto): Resposta {
     case "naoConsigoPedir": {
       if (!c.tipo) return chamar("O seu cadastro ainda não tem uma base vinculada, por isso não dá para pedir.");
       if (c.isento) return chamar("O seu tipo de acesso não tem ciclo nem dia de pedido, então não achei um bloqueio.");
-      const motivos = c.bases.flatMap((b) => bloqueios(b, c.agora));
-      if (motivos.length) return ok(motivos.join("\n\n"));
+      const motivos = bloqueios(c.bases, c.agora);
+      if (motivos) return ok(motivos);
       return chamar(`Pelo que vejo, ${c.bases.map((b) => b.code).join(", ")} pode fazer uma solicitação agora (/solicitacoes/nova). Se aparece algum erro na tela, mande aqui o que ele diz (ou um print) para a equipe ver.`);
     }
     case "statusPedido": {
