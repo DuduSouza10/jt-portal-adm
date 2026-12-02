@@ -46,7 +46,7 @@ export const DEFAULT_PROFILES: DefaultProfile[] = [
     description: "Acompanha e aprova as solicitações das bases da sua regional.",
     scope: "REGIONAL",
     // produtos.precos: vê os valores (R$) nos relatórios (decisão do Diogo, 2026-11-13; igual ao protótipo).
-    permissions: ["estrutura.ver", "produtos.ver", "produtos.precos", "solicitacoes.ver", "solicitacoes.aprovar", "estoque.ver", "relatorios.ver"],
+    permissions: ["estrutura.ver", "produtos.ver", "produtos.precos", "solicitacoes.ver", "estoque.ver", "relatorios.ver"],
   },
   {
     key: "almoxarifado",
@@ -81,7 +81,7 @@ export const DEFAULT_PROFILES: DefaultProfile[] = [
     name: "RM",
     description: "Escolhe as próprias bases e franquias (todas aparecem), vê os relatórios delas e aprova os pedidos.",
     scope: "BASE",
-    permissions: ["bases.escolher", "solicitacoes.ver", "solicitacoes.aprovar", "relatorios.ver", "franquias.ver", "produtos.precos"],
+    permissions: ["bases.escolher", "solicitacoes.ver", "relatorios.ver", "franquias.ver", "produtos.precos"],
   },
   {
     // Supervisor: igual ao RM, mas a base que um supervisor salva em "Minhas bases" some para os outros
@@ -90,7 +90,7 @@ export const DEFAULT_PROFILES: DefaultProfile[] = [
     name: "Supervisor",
     description: "Escolhe as próprias bases e franquias (cada uma só com um supervisor), vê os relatórios delas e aprova os pedidos.",
     scope: "BASE",
-    permissions: ["bases.escolher", "solicitacoes.ver", "solicitacoes.aprovar", "relatorios.ver", "franquias.ver", "produtos.precos"],
+    permissions: ["bases.escolher", "solicitacoes.ver", "relatorios.ver", "franquias.ver", "produtos.precos"],
   },
   {
     key: "base",
