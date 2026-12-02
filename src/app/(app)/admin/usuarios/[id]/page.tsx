@@ -15,6 +15,9 @@ import { profileText } from "@/i18n/labels";
 import { resetPasswordAction, saveUserAction } from "../actions";
 import { AcessoFields } from "./acesso-fields";
 import { DesativarExcluir } from "./desativar-excluir";
+import { SuporteCard } from "./suporte-card";
+import { pedidoAberto, podeVerComo } from "@/modules/acessos/suporte-rules";
+import { ultimoSuporte } from "@/modules/acessos/suporte.service";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -54,6 +57,12 @@ export default async function UserEditPage(props: PageProps<"/admin/usuarios/[id
   const grantable = profiles.filter(
     (p) => (isSubsetOf(p.permissions, me.permissions) && scopeWithin(p.scope, me.scope)) || p.id === user?.profileId,
   );
+  // E31: modo suporte (ver o sistema como a pessoa, com a liberação dela).
+  const suporte =
+    user && can(me, "suporte.ver_como") && !me.suporte && podeVerComo(me, { id: user.id, active: user.active, permissions: user.profile.permissions })
+      ? await ultimoSuporte(me.id, user.id)
+      : undefined;
+  const agora = new Date();
   const userBases = new Set(user?.bases.map((b) => b.baseId));
   const userRegionals = new Set(user?.regionals.map((r) => r.regionalId));
 
@@ -118,6 +127,14 @@ export default async function UserEditPage(props: PageProps<"/admin/usuarios/[id
             />
           </CardContent>
         </Card>
+      )}
+
+      {suporte !== undefined && (
+        <SuporteCard
+          alvoId={user!.id}
+          nome={user!.name}
+          ultimo={suporte && { id: suporte.id, status: suporte.status, expiraEm: suporte.expiraEm?.toISOString() ?? null, aberto: suporte.status === "LIBERADO" ? !!suporte.expiraEm && suporte.expiraEm > agora : pedidoAberto(suporte, agora) }}
+        />
       )}
 
       {!isNew && editable && user!.id !== me.id && (

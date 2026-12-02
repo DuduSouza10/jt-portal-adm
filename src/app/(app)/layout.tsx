@@ -5,6 +5,7 @@ import { AppSidebar, AppSidebarSkeleton, AppTopbar } from "@/components/app-head
 import { AutoAtualizarAguardando } from "@/components/auto-atualizar-aguardando";
 import { DuvidasAvisos } from "@/components/duvidas-avisos";
 import { DuvidasBalao } from "@/components/duvidas-balao";
+import { SuporteFaixa } from "@/components/suporte-faixa";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -17,6 +18,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </aside>
       </div>
       <div className="flex min-w-0 flex-col">
+        <Suspense>
+          <SuporteFaixa />
+        </Suspense>
         <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-md print:hidden">
           <Suspense fallback={<div className="h-15" />}>
             <AppTopbar />

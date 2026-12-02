@@ -23,6 +23,7 @@ export const PERMISSION_GROUPS = [
       { key: "usuarios.editar", label: "Criar e editar usuários", description: "Inclui redefinir senha e desativar." },
       { key: "usuarios.excluir", label: "Excluir usuários", description: "Apaga de vez quem não tem histórico." },
       { key: "perfis.gerenciar", label: "Gerenciar tipos de acesso", description: "Criar perfis e mudar permissões." },
+      { key: "suporte.ver_como", label: "Modo suporte: ver o sistema como a pessoa", description: "Só com a pessoa liberando, por 30 minutos e sem alterar nada. Só Admin e Dev." },
     ],
   },
   {
