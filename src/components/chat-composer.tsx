@@ -14,8 +14,8 @@ const EMOJIS = ["😀", "😂", "😊", "😍", "🙏", "👍", "👎", "👏", 
 type Anexo = { id: string; tipo: "foto" | "audio"; url: string };
 
 /**
- * Caixa de mensagem do chat (pedido e dúvidas, S25): Enter envia, Shift+Enter pula linha; foto e áudio
- * (gravado no navegador). O anexo sobe antes (rota /api/anexos) e a mensagem leva só o id dele.
+ * Caixa de mensagem do chat (pedido e dúvidas, S25): Enter envia, Shift+Enter pula linha; foto (escolhida
+ * ou colada com Ctrl+V) e áudio (gravado no navegador). O anexo sobe antes (rota /api/anexos) e a mensagem leva só o id dele.
  */
 export function ChatComposer({
   action,
@@ -124,6 +124,13 @@ export function ChatComposer({
         rows={2}
         maxLength={1000}
         placeholder={placeholder}
+        onPaste={(e) => {
+          // Colou uma imagem (print, foto copiada): vira o anexo, como se tivesse escolhido o arquivo.
+          const img = [...e.clipboardData.items].find((i) => i.kind === "file" && /^image\/(jpeg|png|webp)$/.test(i.type))?.getAsFile();
+          if (!img || subindo || gravando) return;
+          e.preventDefault();
+          void subir(img, img.name || `imagem.${img.type.split("/")[1]}`);
+        }}
         onKeyDown={(e) => {
           // Enter envia; Shift+Enter pula linha.
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

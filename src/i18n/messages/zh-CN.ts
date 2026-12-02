@@ -157,7 +157,7 @@ export const zhCN: Messages = {
     gravando: "录音中…",
     removerAnexo: "移除附件",
     semMicrofone: "无法使用麦克风，请在浏览器中允许访问。",
-    dica: "Enter 发送 · Shift+Enter 换行 · 图片和语音保留 7 天",
+    dica: "Enter 发送 · Shift+Enter 换行 · Ctrl+V 粘贴图片 · 图片和语音保留 7 天",
     apagado: "图片或语音已删除（只保留 7 天）",
   },
   duvidas: {
