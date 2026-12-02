@@ -109,3 +109,11 @@ export const voltarSchema = z.object({
   note: z.string().trim().max(300).optional().transform((v) => v || null),
 });
 export type VoltarInput = z.infer<typeof voltarSchema>;
+
+/** S26: Admin/Dev passa o pedido (ainda aguardando aprovação) para outra base, de qualquer regional. */
+export const transferirSchema = z.object({
+  id: z.string().min(1),
+  baseId: z.string().min(1, "Escolha a base."),
+  note: z.string().trim().max(300).optional().transform((v) => v || null),
+});
+export type TransferirInput = z.infer<typeof transferirSchema>;

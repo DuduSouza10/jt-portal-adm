@@ -9,7 +9,7 @@ import type { CurrentUser } from "@/lib/auth/session";
 import { can, canAccessAlmoxarifado, canAccessBase, canAny } from "@/lib/permissions/check";
 import { baixarReserva, entradaFranquia, estornarBaixa, estornarEntradaFranquia, liberarReserva, reservar, STOCK_TX } from "@/modules/estoque/api";
 import { cancelarItemError, editarQuantidadeError, ETAPAS, formatNumber, planQuantities, STATUS_LABEL, TO, transitionError, voltarError, type Acao, type OutroItem } from "./rules";
-import type { AprovarInput, CancelarItemInput, CriarInput, EditarQuantidadeInput, EnvioInput, SepararInput, VoltarInput } from "./schemas";
+import type { AprovarInput, CancelarItemInput, CriarInput, EditarQuantidadeInput, EnvioInput, SepararInput, TransferirInput, VoltarInput } from "./schemas";
 import { notificar } from "./notify";
 import * as limites from "./limites.service";
 import { getPedidoSettings } from "@/lib/settings";
@@ -515,4 +515,35 @@ export async function loadPhoto(user: CurrentUser, id: string) {
   });
   if (!photo || !photo.solicitacoes.some((s) => canSee(user, s))) return null;
   return { mime: photo.mime, data: photo.data };
+}
+
+// ------------------------------------------------------------------ Transferir de base (S26)
+
+/**
+ * S26: Admin/Dev (`solicitacoes.liberar`) passa um pedido que ainda está aguardando aprovação para outra base, de
+ * qualquer regional (ex.: caiu em MG, mas a pessoa é de SPN). Como ainda não há reserva de estoque nem almoxarifado,
+ * só a base muda; a regional vem junto com ela. Fica no histórico e na auditoria.
+ */
+export async function transferirBase(user: CurrentUser, input: TransferirInput) {
+  return db.$transaction(async (tx) => {
+    if (!can(user, "solicitacoes.liberar")) throw new DomainError("Você não tem permissão para isso.");
+    const s = await tx.solicitacao.findUnique({ where: { id: input.id }, include: withBases });
+    if (!s || !canAccessBase(user, s.base)) throw new DomainError("Solicitação não encontrada.");
+    const numero = formatNumber(s.number);
+    if (s.status !== "PENDENTE") throw new DomainError(`${numero} já saiu de "Aguardando aprovação". Use Voltar etapa antes de transferir.`);
+    const nova = await tx.base.findFirst({ where: { id: input.baseId, active: true, type: { in: ["BASE", "FRANQUIA"] } }, include: { regional: { select: { code: true } } } });
+    if (!nova) throw new DomainError("Escolha a base.");
+    if (nova.id === s.baseId) throw new DomainError("O pedido já é desta base.");
+    const r = await tx.solicitacao.updateMany({ where: { id: s.id, status: "PENDENTE", baseId: s.baseId }, data: { baseId: nova.id } });
+    if (r.count !== 1) throw new DomainError(`${numero} acabou de ser alterada por outra pessoa. Recarregue a página.`);
+    const resumo = `De ${s.base.code} para ${nova.code} (${nova.regional.code})`;
+    await tx.solicitacaoEvento.create({ data: { solicitacaoId: s.id, type: "TRANSFERIDA", note: [resumo, input.note].filter(Boolean).join(" · "), actorId: user.id } });
+    await audit({ actorId: user.id, action: "solicitacao.transferir", entity: "Solicitacao", entityId: s.id, summary: `${numero}: transferida ${resumo}${input.note ? ` · ${input.note}` : ""}` }, tx);
+    return numero;
+  });
+}
+
+/** S26: bases para onde o pedido pode ir (ativas, base ou franquia, todas as regionais). */
+export function basesParaTransferir() {
+  return db.base.findMany({ where: { active: true, type: { in: ["BASE", "FRANQUIA"] } }, orderBy: [{ regional: { code: "asc" } }, { code: "asc" }], select: { id: true, code: true, name: true, regional: { select: { code: true } } } });
 }

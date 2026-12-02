@@ -312,3 +312,32 @@ export function VoltarEtapaForm({
     </form>
   );
 }
+
+/** S26: Admin/Dev passa o pedido para outra base (de qualquer regional) enquanto aguarda aprovação. */
+export function TransferirForm({
+  id,
+  action,
+  bases,
+}: {
+  id: string;
+  action: (s: FormState, f: FormData) => Promise<FormState>;
+  bases: { value: string; label: string }[];
+}) {
+  const t = useT();
+  const { state, pending, formProps } = useKeepForm(action, {});
+  return (
+    <form {...formProps} className="space-y-3">
+      <input type="hidden" name="id" value={id} />
+      <Field label={t("solicitacoes.detalhe.transferirPara")} htmlFor="baseId">
+        <SelectBox id="baseId" name="baseId" required defaultValue="" searchable options={bases} placeholder={t("solicitacoes.detalhe.transferirEscolha")} />
+      </Field>
+      <Field label={t("solicitacoes.detalhe.voltarMotivo")} htmlFor="tnote">
+        <Input id="tnote" name="note" maxLength={300} placeholder={t("solicitacoes.detalhe.transferirMotivoDica")} />
+      </Field>
+      <Feedback state={state} />
+      <Button type="submit" variant="outline" disabled={pending}>
+        {pending ? t("comum.salvando") : t("solicitacoes.detalhe.transferirBotao")}
+      </Button>
+    </form>
+  );
+}
