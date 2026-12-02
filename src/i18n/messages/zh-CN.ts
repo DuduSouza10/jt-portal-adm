@@ -925,6 +925,7 @@ export const zhCN: Messages = {
       foraCadastro: "不在目录中：订单将带着此名称提交，由审批人确认库存。",
       semInsumos: "该网点没有库存物料。",
       semEstoqueRegional: "你所在区域的仓库（{almox}）目前没有可用库存。",
+      semSaldoRegional: "该物料存在，但你所在区域的仓库目前没有可用库存：订单将带着此名称提交，由审批人确认。",
       semAlmoxRegional: "该网点所属区域没有启用的仓库，请联系管理员在“区域与网点”中添加或启用。",
       qtd: "数量",
       quantidadeN: "数量 {n}",

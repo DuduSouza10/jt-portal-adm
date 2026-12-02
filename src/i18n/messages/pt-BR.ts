@@ -922,6 +922,7 @@ export const ptBR = {
       foraCadastro: "Fora do cadastro: o pedido segue com este nome e quem aprova confere a disponibilidade.",
       semInsumos: "Nenhum insumo com saldo nesta base.",
       semEstoqueRegional: "O almoxarifado da sua regional ({almox}) não tem nada disponível agora.",
+      semSaldoRegional: "Esse insumo existe, mas não tem saldo livre no almoxarifado da sua regional agora: o pedido segue com este nome e quem aprova confere.",
       semAlmoxRegional: "A regional desta base não tem almoxarifado ativo. Peça ao administrador para cadastrar ou reativar um em Regionais e bases.",
       qtd: "Qtd.",
       quantidadeN: "Quantidade {n}",

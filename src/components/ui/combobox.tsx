@@ -164,6 +164,8 @@ export type ComboboxProps = {
    */
   freeText?: string;
   onFreeTextChange?: (text: string) => void;
+  /** Texto da linha "Usar “texto”" quando o padrão ("Não está no cadastro") não explica o caso (ex.: produto sem saldo na regional). */
+  freeDescription?: string;
   /** Texto quando não há o que mostrar (ex.: "Escolha a base primeiro"). */
   emptyText?: string;
   className?: string;
@@ -186,6 +188,7 @@ export function Combobox({
   allowCustom,
   freeText,
   onFreeTextChange,
+  freeDescription,
   emptyText,
   className,
   maxLength,
@@ -212,8 +215,8 @@ export function Combobox({
   // Modo texto livre: a última linha oferece usar o que foi digitado, mesmo sem sugestão correspondente.
   const typed = (query ?? "").trim();
   const list = React.useMemo(
-    () => (free && typed ? [...base, { value: FREE_VALUE, label: t("comum.seletor.usarTexto", { q: typed }), description: t("comum.seletor.foraCadastro") }] : base),
-    [free, typed, base, t],
+    () => (free && typed ? [...base, { value: FREE_VALUE, label: t("comum.seletor.usarTexto", { q: typed }), description: freeDescription ?? t("comum.seletor.foraCadastro") }] : base),
+    [free, typed, base, t, freeDescription],
   );
   const isOpen = open && !disabled && (list.length > 0 || !allowCustom);
 

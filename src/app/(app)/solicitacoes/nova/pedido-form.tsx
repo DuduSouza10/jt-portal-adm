@@ -6,7 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox, SelectBox } from "@/components/ui/combobox";
-import type { ComboOption } from "@/components/ui/combobox-rules";
+import { normalize, type ComboOption } from "@/components/ui/combobox-rules";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/form-field";
@@ -146,6 +146,10 @@ export function PedidoForm({
         <p className="text-sm font-medium">{t("solicitacoes.nova.insumos")}</p>
         {linhas.map((l, i) => {
           const p = byId.get(l.produtoId);
+          // O que foi digitado existe no cadastro e tem saldo em outro almoxarifado, mas não no da regional desta base (S11).
+          const q = normalize(l.livre.trim());
+          const semSaldoAqui = !!base && !l.produtoId && q.length > 0 && todos.some((x) => !temSaldo.has(x.id) && normalize(`${x.code} ${x.name}`).includes(q));
+          const textoLivre = t(semSaldoAqui ? "solicitacoes.nova.semSaldoRegional" : "solicitacoes.nova.foraCadastro");
           return (
             <div key={l.key} className="flex items-start gap-2">
               <div className="flex-1">
@@ -155,11 +159,12 @@ export function PedidoForm({
                   onValueChange={(v) => update(l.key, { produtoId: v, ...(v && { livre: "" }) })}
                   freeText={l.livre}
                   onFreeTextChange={(txt) => update(l.key, { livre: txt })}
+                  freeDescription={semSaldoAqui ? t("solicitacoes.nova.semSaldoRegional") : undefined}
                   placeholder={t("solicitacoes.nova.buscaPh")}
                   aria-label={t("solicitacoes.nova.produtoN", { n: i + 1 })}
                   emptyText={base ? t("solicitacoes.nova.semInsumos") : t("solicitacoes.nova.escolhaBaseInsumos")}
                 />
-                {!l.produtoId && l.livre && <p className="mt-1 text-xs text-muted-foreground">{t("solicitacoes.nova.foraCadastro")}</p>}
+                {!l.produtoId && l.livre && <p className="mt-1 text-xs text-muted-foreground">{textoLivre}</p>}
               </div>
               <Input
                 type="number"
