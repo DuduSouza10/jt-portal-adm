@@ -9,7 +9,7 @@ const ator = (u: { id: string; name: string; login: string }, permissions: strin
 let adm: never, pessoa: never, outroAdm: never, devAlvoId: string, pessoaId: string;
 
 beforeAll(async () => {
-  const pAdm = await db.accessProfile.create({ data: { key: `${tag}-adm`, name: "Adm", scope: "GLOBAL", permissions: ["suporte.ver_como", "usuarios.ver"] } });
+  const pAdm = await db.accessProfile.create({ data: { key: `${tag}-adm`, name: "Adm", scope: "GLOBAL", permissions: ["suporte.ver_como", "usuarios.ver", "solicitacoes.ver"] } });
   const pBase = await db.accessProfile.create({ data: { key: `${tag}-b`, name: "Base", scope: "BASE", permissions: ["solicitacoes.ver"] } });
   const pDev = await db.accessProfile.create({ data: { key: `${tag}-dev`, name: "Dev", scope: "GLOBAL", permissions: ["*"] } });
   const a = await db.user.create({ data: { name: "Suporte", login: `${tag}a`, profileId: pAdm.id } });
