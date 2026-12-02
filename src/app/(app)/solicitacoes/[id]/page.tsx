@@ -85,7 +85,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                   <Printer /> {t("solicitacoes.detalhe.imprimirGuia")}
                 </Link>
               </Button>
-              {(s.status === "SEPARADA" || s.status === "ENVIADA" || s.status === "RECEBIDA") && (
+              {s.status === "EM_SEPARACAO" && (
                 <Button asChild variant="outline">
                   <Link href={`/solicitacoes/${s.id}/etiqueta`}>
                     <Printer /> {t("solicitacoes.etiqueta.botao")}
