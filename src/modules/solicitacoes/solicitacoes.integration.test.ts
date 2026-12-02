@@ -36,7 +36,8 @@ const actor = (over: Partial<CurrentUser>): CurrentUser => ({
 });
 // Perfis padrão (default-profiles.ts), com alcance da regional/base de teste.
 const basePerfil = () => actor({ scope: "BASE", baseIds: [base], permissions: ["produtos.ver", "solicitacoes.criar", "solicitacoes.ver"] });
-const gestor = () => actor({ scope: "REGIONAL", regionalIds: [regionalId], permissions: ["solicitacoes.ver", "solicitacoes.aprovar"] });
+// E30: só alcance GLOBAL (Admin) aprova.
+const gestor = () => actor({ scope: "GLOBAL", regionalIds: [regionalId], permissions: ["solicitacoes.ver", "solicitacoes.aprovar"] });
 const almoxPerfil = () =>
   actor({ scope: "REGIONAL", regionalIds: [regionalId], permissions: ["solicitacoes.ver", "expedicao.separar", "expedicao.enviar", "estoque.ver", "estoque.movimentar"] });
 const expedicao = () => actor({ scope: "REGIONAL", regionalIds: [regionalId], permissions: ["expedicao.enviar"] });

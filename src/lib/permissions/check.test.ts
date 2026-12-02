@@ -23,6 +23,13 @@ describe("can", () => {
     expect(ALL_PERMISSIONS.every((p) => can(a, p))).toBe(true);
   });
 
+  it("aprovar pedido: só Admin (alcance GLOBAL) e Dev, mesmo com a permissão marcada em outro tipo", () => {
+    for (const scope of ["REGIONAL", "BASE", "FRANQUIAS", "FRANQUIA"] as const)
+      expect(can(actor({ scope, permissions: ["solicitacoes.aprovar", "solicitacoes.ver"] }), "solicitacoes.aprovar")).toBe(false);
+    expect(can(actor({ scope: "GLOBAL", permissions: ["solicitacoes.aprovar"] }), "solicitacoes.aprovar")).toBe(true);
+    expect(can(actor({ scope: "BASE", permissions: ["solicitacoes.aprovar", "solicitacoes.ver"] }), "solicitacoes.ver")).toBe(true);
+  });
+
   it("canAny", () => {
     const a = actor({ permissions: ["estoque.ver"] });
     expect(canAny(a, ["usuarios.ver", "estoque.ver"])).toBe(true);

@@ -109,7 +109,7 @@ describe("avisos das solicitações", () => {
   });
 
   it("aprovada: a base (quem pediu e o colega) e o almoxarifado", async () => {
-    await aprovar(u.gestor, { id, almoxarifadoId: almox, quantidades: {}, note: null });
+    await aprovar(u.dev, /* E30: só Admin/Dev aprovam */ { id, almoxarifadoId: almox, quantidades: {}, note: null });
     expect(await notifs("base")).toEqual([expect.stringMatching(/: Aprovada$/)]);
     expect(await notifs("colega")).toEqual([expect.stringMatching(/: Aprovada$/)]);
     expect(await notifs("almox")).toEqual([expect.stringMatching(/^Nova para separar/)]);
