@@ -31,16 +31,19 @@ export async function informarBase(user: CurrentUser, baseId: string) {
 }
 
 /** Bases que a pessoa pode escolher (ativas, base ou franquia). */
-export function basesParaInformar() {
-  return db.base.findMany({ where: { active: true, type: { in: ["BASE", "FRANQUIA"] } }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } });
+export function basesParaInformar(tipo?: "BASE") {
+  return db.base.findMany({ where: { active: true, type: tipo ? tipo : { in: ["BASE", "FRANQUIA"] } }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } });
 }
 
-/** E29: o aviso "Sua base está certa?" aparece para quem é de base/franquia, já liberado, e ainda não respondeu. */
+/**
+ * E29: o aviso "Sua base está certa?" aparece para quem é de **base interna** (alcance Base e bases do tipo Base), já
+ * liberado e com a senha trocada, que ainda não respondeu. Franquia não vê: ela já escolhe a própria base no cadastro.
+ * É checado a cada página (ou recarga), então quem já estava com o sistema aberto vê no próximo carregamento.
+ */
 export async function precisaConfirmarBase(user: CurrentUser) {
-  // Quem ainda tem que trocar a senha vê o aviso depois (senão ele cobre a tela de trocar senha e a resposta não grava).
-  if (user.mustChangePassword || user.profile.key === "aguardando" || !["BASE", "FRANQUIA"].includes(user.scope) || user.bases.length === 0) return false;
-  const u = await db.user.findUnique({ where: { id: user.id }, select: { baseConfirmadaEm: true } });
-  return !!u && !u.baseConfirmadaEm;
+  if (user.mustChangePassword || user.profile.key === "aguardando" || user.scope !== "BASE" || user.bases.length === 0) return false;
+  const u = await db.user.findUnique({ where: { id: user.id }, select: { baseConfirmadaEm: true, bases: { select: { base: { select: { type: true } } } } } });
+  return !!u && !u.baseConfirmadaEm && u.bases.every((b) => b.base.type === "BASE");
 }
 
 /**
