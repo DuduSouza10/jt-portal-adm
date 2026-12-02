@@ -5,6 +5,7 @@ import { ImagePlus, Loader2, Mic, Send, Smile, Square, X } from "lucide-react";
 import { useKeepForm } from "@/components/use-keep-form";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useServerMessage, useT } from "@/i18n/client";
 import type { FormState } from "@/lib/action-result";
 
@@ -204,16 +205,31 @@ export function ChatComposer({
   );
 }
 
-/** Foto ou áudio dentro do balão da mensagem (ou "apagado" depois de 7 dias). */
+/** Foto ou áudio dentro do balão da mensagem (ou "apagado" depois de 7 dias). A foto abre ampliada numa janela com X (e Esc). */
 export function ChatAnexo({ id, tipo, apagado }: { id: string | null; tipo: string | null; apagado: string }) {
+  const t = useT();
+  const [aberta, setAberta] = useState(false);
   if (!tipo) return null;
   if (!id) return <p className="text-xs italic opacity-75">{apagado}</p>;
+  const src = `/api/anexos/${id}`;
   return tipo === "foto" ? (
-    <a href={`/api/anexos/${id}`} className="mt-1 block">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/api/anexos/${id}`} alt="" className="max-h-60 rounded-lg" />
-    </a>
+    <>
+      <button type="button" onClick={() => setAberta(true)} className="mt-1 block cursor-zoom-in" aria-label={t("chat.ampliar")}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="" className="max-h-60 rounded-lg" />
+      </button>
+      <Dialog open={aberta} onOpenChange={setAberta}>
+        <DialogContent className="flex max-h-[95dvh] w-auto max-w-[95vw] items-center justify-center border-0 bg-transparent p-0 shadow-none sm:max-w-[95vw]" showCloseButton={false}>
+          <DialogTitle className="sr-only">{t("chat.foto")}</DialogTitle>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt="" className="max-h-[90dvh] max-w-[95vw] rounded-lg object-contain" />
+          <DialogClose className="absolute top-2 right-2 grid size-10 place-items-center rounded-full bg-black/70 text-white hover:bg-black/90" aria-label={t("chat.fechar")}>
+            <X className="size-5" />
+          </DialogClose>
+        </DialogContent>
+      </Dialog>
+    </>
   ) : (
-    <audio src={`/api/anexos/${id}`} controls preload="none" className="mt-1 h-9 max-w-full" />
+    <audio src={src} controls preload="none" className="mt-1 h-9 max-w-full" />
   );
 }

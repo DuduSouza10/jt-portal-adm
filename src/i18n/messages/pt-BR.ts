@@ -146,6 +146,8 @@ export const ptBR = {
     },
   },
   chat: {
+    ampliar: "Ampliar a foto",
+    fechar: "Fechar",
     enviar: "Enviar",
     foto: "Enviar foto",
     emoji: "Emoji",
