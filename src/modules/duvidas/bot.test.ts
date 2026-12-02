@@ -87,10 +87,34 @@ describe("responder", () => {
       ctxBase({ bases: [{ code: "AMC-SP", tipo: "BASE", emAndamento: "SOL-000042", cicloAte: new Date("2026-12-30T12:00:00Z"), foraDoDia: true, jaFez: false }] }),
     );
     expect(r.chamarEquipe).toBe(false);
-    expect(r.texto).toContain("SOL-000042 de AMC-SP ainda está em andamento");
+    expect(r.texto).toContain("AMC-SP: a solicitação SOL-000042 ainda está em andamento");
     expect(r.texto).toContain("segundas e terças");
     expect(r.texto).toContain("07/12/2026"); // próxima segunda depois de quarta 02/12
     expect(r.texto).toContain("30/12/2026");
+  });
+
+  it("várias bases: uma linha por base e os avisos gerais uma vez só (caso real BAU-SP / BAU-04)", () => {
+    const r = responder(
+      "naoConsigoPedir",
+      ctxBase({
+        bases: [
+          { code: "BAU-04", tipo: "BASE", emAndamento: "SOL-000012", cicloAte: new Date("2027-02-25T16:02:00Z"), foraDoDia: true, jaFez: false },
+          { code: "BAU-SP", tipo: "BASE", emAndamento: "SOL-000037", cicloAte: new Date("2026-12-27T09:44:00Z"), foraDoDia: true, jaFez: false },
+        ],
+      }),
+    );
+    const vezes = (s: string) => r.texto.split(s).length - 1;
+    expect(r.texto).toContain("• BAU-04: a solicitação SOL-000012 ainda está em andamento");
+    expect(r.texto).toContain("• BAU-SP: a solicitação SOL-000037 ainda está em andamento");
+    expect(vezes("segundas e terças")).toBe(1);
+    expect(vezes("recebida, recusada ou cancelada")).toBe(1);
+  });
+
+  it("só fora do dia, sem pedido nem ciclo: explica o dia", () => {
+    const r = responder("naoConsigoPedir", ctxBase({ bases: [{ code: "AMC-SP", tipo: "BASE", emAndamento: null, cicloAte: null, foraDoDia: true, jaFez: false }] }));
+    expect(r.chamarEquipe).toBe(false);
+    expect(r.texto).toContain("segundas e terças");
+    expect(r.texto).not.toContain("recebida, recusada ou cancelada");
   });
 
   it("não consigo pedir sem nenhum bloqueio: chama a equipe para ver o erro", () => {
@@ -105,7 +129,7 @@ describe("responder", () => {
 
   it("franquia no ciclo: fala do pedido de lacres do ciclo", () => {
     const r = responder("naoConsigoPedir", ctxFranquia({ bases: [{ code: "F-PDP-SP", tipo: "FRANQUIA", emAndamento: null, cicloAte: new Date("2026-12-28T12:00:00Z"), foraDoDia: false, jaFez: true }] }));
-    expect(r.texto).toContain("já fez a solicitação de lacres deste ciclo");
+    expect(r.texto).toContain("F-PDP-SP: já fez o pedido de lacres deste ciclo");
     expect(r.texto).not.toContain("segundas e terças");
   });
 
