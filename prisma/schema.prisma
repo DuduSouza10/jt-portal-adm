@@ -145,6 +145,8 @@ model User {
   // dúvidas (balão de ajuda)
   /// Dúvidas (E27): conversa arquivada pela equipe nesta hora. Mensagem nova depois disso desarquiva sozinha.
   duvidasArquivadasEm DateTime?
+  /// E29: a pessoa respondeu o aviso "Sua base está certa?" (sim, ou não e chamou a equipe). Null = aviso aparece.
+  baseConfirmadaEm DateTime?
   duvidas         DuvidaMensagem[] @relation("DuvidaDe")
   duvidasEscritas DuvidaMensagem[] @relation("DuvidaAutor")
 

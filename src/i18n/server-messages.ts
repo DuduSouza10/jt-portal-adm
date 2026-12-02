@@ -13,6 +13,10 @@ import type { Locale } from "./config";
  * traduzidas pela parte depois de ": ".
  */
 const ZH: [string, string][] = [
+  ["Seu acesso já foi liberado.", "你的权限已开通。"],
+  ["Escolha a sua base.", "请选择你的网点。"],
+  ["Informe qual é a sua base.", "请填写你的网点。"],
+  ["Base informada. Agora é só aguardar a liberação.", "已提交网点，请等待开通。"],
   // ------------------------------------------------------------- Gerais
   ["Erro inesperado. Tente novamente.", "发生意外错误，请重试。"],
   ["O sistema está ocupado agora. Nada foi alterado; tente de novo em alguns segundos.", "系统繁忙，未做任何更改，请几秒后重试。"],
