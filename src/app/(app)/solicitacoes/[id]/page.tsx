@@ -63,9 +63,11 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
     ? await Promise.all([almoxarifadosAtivos(), disponivelPorAlmox(s.itens.filter((i) => !i.cancelledAt).map((i) => i.produtoId))])
     : [[], {}];
   // Almoxarifado da mesma regional da base vem primeiro e já escolhido.
-  const almoxOrdenados = [...almoxarifados].sort((a, b) => Number(b.regionalId === s.base.regionalId) - Number(a.regionalId === s.base.regionalId));
+  // S27: almoxarifado que pediu ao outro: o dele não aparece e o da outra regional vem escolhido.
+  const regionalFonte = s.base.type === "ALMOXARIFADO" ? almoxarifados.find((a) => a.regionalId !== s.base.regionalId)?.regionalId : s.base.regionalId;
+  const almoxOrdenados = [...almoxarifados].filter((a) => a.id !== s.baseId).sort((a, b) => Number(b.regionalId === regionalFonte) - Number(a.regionalId === regionalFonte));
   // S26: transferido para outro almoxarifado antes da aprovação: ele já vem escolhido.
-  const almoxDefault = s.almoxarifadoId ?? almoxOrdenados.find((a) => a.regionalId === s.base.regionalId)?.id;
+  const almoxDefault = s.almoxarifadoId ?? almoxOrdenados.find((a) => a.regionalId === regionalFonte)?.id;
 
   const etapaAtual = ETAPAS.indexOf(s.status);
   const encerrada = s.status === "RECUSADA" || s.status === "CANCELADA";

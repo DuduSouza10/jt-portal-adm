@@ -20,6 +20,16 @@ export function basesParaPedir(actor: Actor) {
   });
 }
 
+/** S27: almoxarifados do alcance de quem pede (pedem ao almoxarifado da outra regional). */
+export function almoxarifadosParaPedir(actor: Actor) {
+  const scope = baseScopeWhere(actor);
+  return db.base.findMany({
+    where: { active: true, type: "ALMOXARIFADO", ...(scope && { AND: [scope] }) },
+    select: { id: true, code: true, name: true, type: true, regionalId: true, regional: { select: { id: true, code: true, name: true } } },
+    orderBy: { code: "asc" },
+  });
+}
+
 /**
  * S11: disponível (físico − reservado) de cada produto nos almoxarifados ATIVOS de cada regional.
  * A base só pede o que o almoxarifado da regional dela tem: SPN pede do estoque de SPN, MG do de MG.

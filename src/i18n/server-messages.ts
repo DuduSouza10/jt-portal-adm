@@ -15,6 +15,9 @@ import type { Locale } from "./config";
 const ZH: [string, string][] = [
   ["Seu acesso já foi liberado.", "你的权限已开通。"],
   ["Escolha a sua base.", "请选择你的网点。"],
+  ["{x}: quantidade acima do disponível no almoxarifado da outra regional.", "{x}：超过另一大区仓库的可用数量。"],
+  ["{x}: sem estoque no almoxarifado da outra regional.", "{x}：另一大区仓库没有库存。"],
+  ["O almoxarifado não pode atender o próprio pedido: escolha o da outra regional.", "仓库不能处理自己的申请：请选择另一大区的仓库。"],
   ["O pedido já está com este almoxarifado.", "申请已由这个仓库处理。"],
   ["Pedido transferido: agora é atendido pelo outro almoxarifado.", "申请已转移：现由其他仓库处理。"],
   ["{x} já saiu de \"Aguardando aprovação\". Use Voltar etapa antes de transferir.", "{x} 已不在“待审批”。请先使用“退回步骤”再转移。"],

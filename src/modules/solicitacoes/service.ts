@@ -117,7 +117,8 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros">
     if (!base || !canAccessBase(user, base)) throw new DomainError("Base não encontrada.");
     await limites.lockBase(tx, base.id);
     if (!base.active) throw new DomainError(`A base ${base.code} está inativa.`);
-    if (base.type === "ALMOXARIFADO") throw new DomainError("Almoxarifado não faz pedido de insumos.");
+    // S27: almoxarifado pede ao almoxarifado da OUTRA regional (SPN ↔ MG); o que chega entra no estoque dele.
+    const entreAlmox = base.type === "ALMOXARIFADO";
 
     const ids = [...new Set(input.itens.map((i) => i.produtoId))];
     if (ids.length !== input.itens.length) throw new DomainError("O mesmo produto aparece duas vezes. Junte as quantidades numa linha só.");
@@ -131,7 +132,7 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros">
       throw new DomainError("Franquia só pode pedir lacres. Use Solicitar lacres.");
     // S11: só pede o que o almoxarifado da regional da base tem disponível agora.
     const disp = await tx.stockBalance.findMany({
-      where: { produtoId: { in: ids }, base: { type: "ALMOXARIFADO", active: true, regionalId: base.regionalId } },
+      where: { produtoId: { in: ids }, base: entreAlmox ? { type: "ALMOXARIFADO", active: true, id: { not: base.id }, regionalId: { not: base.regionalId } } : { type: "ALMOXARIFADO", active: true, regionalId: base.regionalId } },
       select: { produtoId: true, quantity: true, reserved: true },
     });
     for (const it of input.itens) {
@@ -139,11 +140,13 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros">
       if (it.quantity > tem) {
         const p = produtos.find((x) => x.id === it.produtoId)!;
         // Não diz quanto há: base e franquia não veem a quantidade em estoque.
+        if (entreAlmox) throw new DomainError(tem > 0 ? `${p.code}: quantidade acima do disponível no almoxarifado da outra regional.` : `${p.code}: sem estoque no almoxarifado da outra regional.`);
         throw new DomainError(tem > 0 ? `${p.code}: quantidade acima do disponível no almoxarifado da sua regional.` : `${p.code}: sem estoque no almoxarifado da sua regional.`);
       }
     }
     // S1–S3 (regras do portal do Eduardo) e S20: ciclo, nº de pessoas e limite por produto.
-    await limites.checkBeforeCreate(tx, user, base, input.itens, produtos, input.peopleCount, cfg);
+    // Entre almoxarifados não há ciclo, dia de pedir nem limite por produto (S27).
+    if (!entreAlmox) await limites.checkBeforeCreate(tx, user, base, input.itens, produtos, input.peopleCount, cfg);
 
     const s = await tx.solicitacao.create({
       data: {
@@ -167,7 +170,7 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros">
       },
       tx,
     );
-    await limites.afterCreate(tx, user, base, s.id, produtos, cfg);
+    if (!entreAlmox) await limites.afterCreate(tx, user, base, s.id, produtos, cfg);
     await notificar(tx, s.id, { tipo: "criada" }, user);
     return s;
   });
@@ -178,7 +181,8 @@ export async function receber(user: CurrentUser, id: string, note: string | null
     const s = await load(tx, user, id, "receber");
     await transition(tx, user, s, "receber", { receivedAt: new Date() }, note);
     // Franquia controla o estoque dela (K7): o que recebeu entra no estoque da franquia.
-    if (s.base.type === "FRANQUIA") await entradaFranquia(tx, { solicitacaoId: s.id, franquiaId: s.baseId, actorId: user.id });
+    // Franquia (estoque dela) e almoxarifado que pediu ao outro (S27): o que chegou entra no estoque de quem pediu.
+    if (s.base.type === "FRANQUIA" || s.base.type === "ALMOXARIFADO") await entradaFranquia(tx, { solicitacaoId: s.id, franquiaId: s.baseId, actorId: user.id });
   }, STOCK_TX);
 }
 
@@ -210,6 +214,7 @@ export async function aprovar(user: CurrentUser, input: AprovarInput) {
     const s = await load(tx, user, input.id, "aprovar");
     const almox = await tx.base.findUnique({ where: { id: input.almoxarifadoId } });
     if (!almox || almox.type !== "ALMOXARIFADO" || !almox.active) throw new DomainError("Almoxarifado inválido.");
+    if (almox.id === s.baseId) throw new DomainError("O almoxarifado não pode atender o próprio pedido: escolha o da outra regional.");
 
     // S17: item cancelado não entra na aprovação (fica com 0 aprovado).
     const ativos = s.itens.filter((i) => !i.cancelledAt);
@@ -451,7 +456,7 @@ export async function voltarEtapa(user: CurrentUser, input: VoltarInput) {
     const temReserva = s.itens.some((i) => (i.approved ?? 0) > 0); // pedido só com texto livre não mexe em estoque
 
     // Estoque, do fim para o começo: primeiro o recebimento, depois o envio, por fim a reserva.
-    if (de >= 5 && para < 5 && s.base.type === "FRANQUIA") await estornarEntradaFranquia(tx, { solicitacaoId: s.id, actorId: user.id, motivo: motivoEstoque });
+    if (de >= 5 && para < 5 && (s.base.type === "FRANQUIA" || s.base.type === "ALMOXARIFADO")) await estornarEntradaFranquia(tx, { solicitacaoId: s.id, actorId: user.id, motivo: motivoEstoque });
     if (de >= 4 && para < 4 && temReserva) await estornarBaixa(tx, { solicitacaoId: s.id, actorId: user.id, manterReserva: para > 0, motivo: motivoEstoque });
     if (de < 4 && para === 0) await liberarReserva(tx, { solicitacaoId: s.id, actorId: user.id });
 
