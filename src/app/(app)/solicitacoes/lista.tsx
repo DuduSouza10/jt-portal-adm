@@ -199,7 +199,7 @@ export async function SolicitacoesLista({
                   <TableCell>
                     <span className="font-medium">{r.base.code}</span>
                     {r.base.name !== r.base.code && <span className="ml-1.5 hidden text-muted-foreground sm:inline">{r.base.name}</span>}
-                    {regionais.length > 1 && <span className="ml-2 hidden rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground sm:inline">{r.base.regional.code}</span>}
+                    {regionais.length > 1 && <span className="ml-2 hidden rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground sm:inline">{r.almoxarifado?.regional.code ?? r.base.regional.code}</span>}
                   </TableCell>
                   {misto && (
                     <TableCell>
