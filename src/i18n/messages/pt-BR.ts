@@ -186,6 +186,23 @@ export const ptBR = {
       abaConversas: "Conversas", abaArquivadas: "Arquivadas", arquivar: "Arquivar", desarquivar: "Desarquivar", respostaPh: "Escreva a resposta…",
     },
   },
+  informarBase: {
+    titulo: "Qual é a sua base?",
+    texto: "O departamento do Feishu pode estar errado. Escolha a base onde você trabalha e envie: o administrador confere e libera o seu acesso.",
+    escolha: "Escolha a sua base",
+    enviar: "Enviar base",
+  },
+  confirmarBase: {
+    titulo: "Sua base está certa?",
+    texto: "Confira a base cadastrada para você no portal. Os seus pedidos vão para ela.",
+    sim: "Sim, está certa",
+    nao: "Não, está errada",
+    qual: "Qual é a sua base?",
+    qualPh: "Ex.: BAU-SP Bauru",
+    qualAjuda: "Sua mensagem vai para a equipe nas Dúvidas, e a gente troca a base para você.",
+    voltar: "Voltar",
+    enviar: "Chamar a equipe",
+  },
   inicio: {
     aguardandoLiberacao: "Seu acesso está aguardando liberação. Assim que o administrador aprovar, você já pode pedir insumos para a sua base.",
     bomDia: "Bom dia, {nome}",

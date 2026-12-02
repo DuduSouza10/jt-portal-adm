@@ -189,6 +189,23 @@ export const zhCN: Messages = {
       abaConversas: "会话", abaArquivadas: "已归档", arquivar: "归档", desarquivar: "取消归档", respostaPh: "写下回复…",
     },
   },
+  informarBase: {
+    titulo: "你属于哪个网点？",
+    texto: "飞书部门可能有误。请选择你工作的网点并提交，管理员核对后开通权限。",
+    escolha: "选择你的网点",
+    enviar: "提交网点",
+  },
+  confirmarBase: {
+    titulo: "你的网点正确吗？",
+    texto: "请核对系统里为你登记的网点。你的申请会发往这个网点。",
+    sim: "是，正确",
+    nao: "不，错误",
+    qual: "你属于哪个网点？",
+    qualPh: "例：BAU-SP Bauru",
+    qualAjuda: "你的消息会发送到「疑问」给团队，我们会为你更改网点。",
+    voltar: "返回",
+    enviar: "联系团队",
+  },
   inicio: {
     aguardandoLiberacao: "您的访问正在等待开通。管理员批准后，您即可为所在网点申领物料。",
     bomDia: "早上好，{nome}",
