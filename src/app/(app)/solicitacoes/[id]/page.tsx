@@ -11,7 +11,7 @@ import { getT } from "@/i18n/server";
 import { prioridadeText, statusText } from "@/i18n/labels";
 import { ETAPAS, etapasParaVoltar, formatNumber, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
 import { almoxarifadosAtivos, disponivelPorAlmox, getSolicitacao } from "@/modules/solicitacoes/queries";
-import { allowed, canSee } from "@/modules/solicitacoes/service";
+import { allowed, basesParaTransferir, canSee } from "@/modules/solicitacoes/service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,8 +30,9 @@ import {
   recusarAction,
   separarAction,
   voltarEtapaAction,
+  transferirAction,
 } from "../actions";
-import { BotaoForm, CancelarItemForm, EditarQuantidadeForm, QuantidadesForm, TextoForm, VoltarEtapaForm } from "./forms";
+import { BotaoForm, CancelarItemForm, EditarQuantidadeForm, QuantidadesForm, TextoForm, TransferirForm, VoltarEtapaForm } from "./forms";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -302,6 +303,8 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                             ? t("solicitacoes.detalhe.comentario")
                             : e.type === "ITEM_CANCELADO"
                               ? t("solicitacoes.detalhe.itemCanceladoEvento")
+                              : e.type === "TRANSFERIDA"
+                                ? t("solicitacoes.detalhe.transferidaEvento")
                               : e.type === "QUANTIDADE_ALTERADA"
                                 ? t("solicitacoes.detalhe.quantidadeAlteradaEvento")
                                 : statusText(t, e.toStatus!)}
@@ -329,6 +332,18 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
               </CardHeader>
               <CardContent>
                 <BotaoForm id={s.id} action={liberarNovoPedidoAction} label={t("solicitacoes.detalhe.liberarNovoBotao")} variant="outline" />
+              </CardContent>
+            </Card>
+          )}
+          {/* S26: Admin/Dev passa o pedido (aguardando aprovação) para outra base, de qualquer regional. */}
+          {can(user, "solicitacoes.liberar") && canAccessBase(user, s.base) && s.status === "PENDENTE" && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("solicitacoes.detalhe.transferirTitulo")}</CardTitle>
+                <p className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.transferirTexto")}</p>
+              </CardHeader>
+              <CardContent>
+                <TransferirForm id={s.id} action={transferirAction} bases={(await basesParaTransferir()).filter((b) => b.id !== s.baseId).map((b) => ({ value: b.id, label: `${b.regional.code} · ${b.code} · ${b.name}` }))} />
               </CardContent>
             </Card>
           )}

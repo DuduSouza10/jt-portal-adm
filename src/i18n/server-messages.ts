@@ -15,6 +15,9 @@ import type { Locale } from "./config";
 const ZH: [string, string][] = [
   ["Seu acesso já foi liberado.", "你的权限已开通。"],
   ["Escolha a sua base.", "请选择你的网点。"],
+  ["O pedido já é desta base.", "申请已属于这个网点。"],
+  ["Pedido transferido para a outra base.", "申请已转到其他网点。"],
+  ["{x} já saiu de \"Aguardando aprovação\". Use Voltar etapa antes de transferir.", "{x} 已不在“待审批”。请先使用“退回步骤”再转移。"],
   ["Escolha a sua base na lista ou digite o nome dela.", "请在列表中选择你的网点，或输入网点名称。"],
   ["Não achei a sua regional. Fale com a equipe nas Dúvidas.", "找不到你的大区，请在「疑问」联系团队。"],
   ["Base informada. Agora é só aguardar a liberação.", "已提交网点，请等待开通。"],

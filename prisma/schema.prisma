@@ -402,6 +402,7 @@ enum SolicitacaoEventoTipo {
   STATUS
   COMENTARIO
   ITEM_CANCELADO // quem aprova tirou um item do pedido (S17); o motivo vai na nota
+  TRANSFERIDA // Admin/Dev passou o pedido para outra base (S26); a nota traz de → para
   QUANTIDADE_ALTERADA // quem aprova mudou a quantidade pedida de um item (S21); a nota traz de → para
 }
 

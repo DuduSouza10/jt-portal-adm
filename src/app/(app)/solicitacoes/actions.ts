@@ -15,6 +15,7 @@ import {
   separarSchema,
   textoSchema,
   voltarSchema,
+  transferirSchema,
 } from "@/modules/solicitacoes/schemas";
 import * as svc from "@/modules/solicitacoes/service";
 import { flushFeishuSoon } from "@/lib/feishu/flush";
@@ -142,4 +143,16 @@ export async function voltarEtapaAction(_: FormState, f: FormData): Promise<Form
   });
   if (!r.error) refresh(p.data.id);
   return r.error ? r : { ok: true, message: "Etapa desfeita. Quem precisa refazer foi avisado." };
+}
+
+/** S26: passa o pedido (aguardando aprovação) para outra base, de qualquer regional (Admin/Dev). */
+export async function transferirAction(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requirePermission("solicitacoes.liberar");
+  const p = transferirSchema.safeParse(form(f));
+  if (!p.success) return { error: firstIssue(p.error) };
+  const r = await runAction("solicitacao.transferir", async () => {
+    await svc.transferirBase(user, p.data);
+  });
+  if (!r.error) refresh(p.data.id);
+  return r.error ? r : { ok: true, message: "Pedido transferido para a outra base." };
 }
