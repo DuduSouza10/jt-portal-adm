@@ -43,17 +43,40 @@ export async function precisaConfirmarBase(user: CurrentUser) {
   return !!u && !u.baseConfirmadaEm;
 }
 
-/** E29: a pessoa respondeu o aviso. Base certa: só grava. Base errada: a mensagem vai para a equipe nas Dúvidas. */
-export async function responderConfirmacaoBase(user: CurrentUser, certa: boolean, correta: string) {
-  const bases = user.bases.map((b) => `${b.code} · ${b.name}`).join(", ");
-  if (!certa) {
-    const qual = correta.trim().slice(0, 200);
-    if (qual.length < 2) throw new DomainError("Informe qual é a sua base.");
-    const { enviarDuvida } = await import("@/modules/duvidas/service");
-    await enviarDuvida(user, `Minha base está errada no portal. Está cadastrada: ${bases}. A minha base é: ${qual}.`);
-  }
+/**
+ * E29: a pessoa respondeu o aviso. Base certa: só grava. Base errada: o sistema troca sozinho para a base escolhida
+ * na lista; se ela não está na lista, cria a base com o nome digitado (na regional da base atual, marcada "criada
+ * sozinha" para o admin conferir). Os administradores são avisados no sino.
+ */
+export async function responderConfirmacaoBase(user: CurrentUser, certa: boolean, escolha: { baseId?: string; nova?: string }) {
+  const antes = user.bases.map((b) => `${b.code} · ${b.name}`).join(", ");
   await db.$transaction(async (tx) => {
+    let resumo = `${user.login} confirmou a base (${antes})`;
+    if (!certa) {
+      let base = escolha.baseId ? await tx.base.findFirst({ where: { id: escolha.baseId, active: true, type: { in: ["BASE", "FRANQUIA"] } }, select: { id: true, code: true, name: true } }) : null;
+      let criada = false;
+      if (!base) {
+        const nome = (escolha.nova ?? "").trim().replace(/s+/g, " ").toUpperCase().slice(0, 60);
+        if (nome.length < 2) throw new DomainError("Escolha a sua base na lista ou digite o nome dela.");
+        const code = nome.replace(/[^A-Z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20) || nome.slice(0, 20);
+        base = await tx.base.findFirst({ where: { OR: [{ code }, { name: { equals: nome, mode: "insensitive" } }] }, select: { id: true, code: true, name: true } });
+        if (!base) {
+          const atual = user.bases[0] && (await tx.base.findUnique({ where: { id: user.bases[0].id }, select: { regionalId: true, type: true } }));
+          if (!atual) throw new DomainError("Não achei a sua regional. Fale com a equipe nas Dúvidas.");
+          base = await tx.base.create({ data: { code, name: nome, type: atual.type === "FRANQUIA" ? "FRANQUIA" : "BASE", regionalId: atual.regionalId, autoCreated: true }, select: { id: true, code: true, name: true } });
+          criada = true;
+        }
+      }
+      await tx.userBase.deleteMany({ where: { userId: user.id } });
+      await tx.userBase.create({ data: { userId: user.id, baseId: base.id } });
+      resumo = `${user.login} trocou a base sozinho: ${antes} → ${base.code} · ${base.name}${criada ? " (base criada agora)" : ""}`;
+      const admins = await tx.user.findMany({ where: { active: true, profile: { scope: "GLOBAL", permissions: { has: "usuarios.editar" } } }, select: { id: true } });
+      if (admins.length)
+        await tx.notification.createMany({
+          data: admins.map((a) => ({ userId: a.id, title: `${user.name} trocou de base`, body: `De ${antes} para ${base.code} · ${base.name}${criada ? " (base criada agora: confira em Regionais e bases)" : ""}.`.slice(0, 300), link: `/admin/usuarios/${user.id}`, refType: "usuario", refId: user.id })),
+        });
+    }
     await tx.user.update({ where: { id: user.id }, data: { baseConfirmadaEm: new Date() } });
-    await audit({ actorId: user.id, action: "usuario.confirmarBase", entity: "User", entityId: user.id, summary: certa ? `${user.login} confirmou a base (${bases})` : `${user.login} disse que a base está errada (${bases}): "${correta.trim().slice(0, 100)}"` }, tx);
+    await audit({ actorId: user.id, action: "usuario.confirmarBase", entity: "User", entityId: user.id, summary: resumo }, tx);
   });
 }

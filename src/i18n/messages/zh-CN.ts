@@ -202,9 +202,11 @@ export const zhCN: Messages = {
     nao: "不，错误",
     qual: "你属于哪个网点？",
     qualPh: "例：BAU-SP Bauru",
-    qualAjuda: "你的消息会发送到「疑问」给团队，我们会为你更改网点。",
+    qualAjuda: "系统会立即更改你的网点；如果网点不存在，会自动创建。团队会收到通知。",
+    escolha: "搜索你的网点",
+    naoTem: "列表里没有？输入网点名称",
     voltar: "返回",
-    enviar: "联系团队",
+    enviar: "更改我的网点",
   },
   inicio: {
     aguardandoLiberacao: "您的访问正在等待开通。管理员批准后，您即可为所在网点申领物料。",

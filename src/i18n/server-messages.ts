@@ -15,7 +15,8 @@ import type { Locale } from "./config";
 const ZH: [string, string][] = [
   ["Seu acesso já foi liberado.", "你的权限已开通。"],
   ["Escolha a sua base.", "请选择你的网点。"],
-  ["Informe qual é a sua base.", "请填写你的网点。"],
+  ["Escolha a sua base na lista ou digite o nome dela.", "请在列表中选择你的网点，或输入网点名称。"],
+  ["Não achei a sua regional. Fale com a equipe nas Dúvidas.", "找不到你的大区，请在「疑问」联系团队。"],
   ["Base informada. Agora é só aguardar a liberação.", "已提交网点，请等待开通。"],
   // ------------------------------------------------------------- Gerais
   ["Erro inesperado. Tente novamente.", "发生意外错误，请重试。"],
