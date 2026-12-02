@@ -198,7 +198,7 @@ export function responder(intencao: Intencao | null, c: Contexto): Resposta {
       return { texto: "Por nada! Se precisar, é só escrever aqui. 🙂", chamarEquipe: false };
     case "senha":
       return chamar(
-        "Dá para entrar sem senha pelo botão \"Entrar com Feishu\" na tela de login. Para trocar a senha, já dentro do portal: Minha conta → Senha (/conta/senha).",
+        "Dá para entrar sem senha pelo botão \"Login Feishu - Bases Próprias\" na tela de login. Para trocar a senha, já dentro do portal: Minha conta → Senha (/conta/senha).",
       );
     case "anexo":
       return ok("Aqui no balão, e nas mensagens de cada solicitação, dá para mandar foto (botão de imagem) e áudio (botão do microfone), de até 4 MB. Fotos e áudios ficam guardados por 7 dias e depois são apagados; a mensagem continua.");
