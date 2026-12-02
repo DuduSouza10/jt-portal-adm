@@ -37,7 +37,8 @@ export function basesParaInformar() {
 
 /** E29: o aviso "Sua base está certa?" aparece para quem é de base/franquia, já liberado, e ainda não respondeu. */
 export async function precisaConfirmarBase(user: CurrentUser) {
-  if (user.profile.key === "aguardando" || !["BASE", "FRANQUIA"].includes(user.scope) || user.bases.length === 0) return false;
+  // Quem ainda tem que trocar a senha vê o aviso depois (senão ele cobre a tela de trocar senha e a resposta não grava).
+  if (user.mustChangePassword || user.profile.key === "aguardando" || !["BASE", "FRANQUIA"].includes(user.scope) || user.bases.length === 0) return false;
   const u = await db.user.findUnique({ where: { id: user.id }, select: { baseConfirmadaEm: true } });
   return !!u && !u.baseConfirmadaEm;
 }
