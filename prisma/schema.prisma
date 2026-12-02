@@ -22,15 +22,15 @@ datasource db {
 
 /// Regional da J&T (ex.: MG, SPN). Agrupa bases.
 model Regional {
-  id                 String   @id @default(cuid())
-  code               String   @unique // sigla, sempre maiúscula
-  name               String
-  feishuDepartmentId String?  @unique // "Subsidiária X" no Feishu (login pelo Feishu, E11)
+  id                   String   @id @default(cuid())
+  code                 String   @unique // sigla, sempre maiúscula
+  name                 String
+  feishuDepartmentId   String?  @unique // "Subsidiária X" no Feishu (login pelo Feishu, E11)
   feishuStaffChatId    String? // oc_... grupo da EQUIPE desta regional (aprovação, separação, lembretes, resumo)
   feishuShippingChatId String? // oc_... grupo da EXPEDIÇÃO desta regional (pronto para envio, separados parados)
-  active             Boolean  @default(true)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  active               Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   bases Base[]
   users UserRegional[]
@@ -146,9 +146,13 @@ model User {
   /// Dúvidas (E27): conversa arquivada pela equipe nesta hora. Mensagem nova depois disso desarquiva sozinha.
   duvidasArquivadasEm DateTime?
   /// E29: a pessoa respondeu o aviso "Sua base está certa?" (sim, ou não e chamou a equipe). Null = aviso aparece.
-  baseConfirmadaEm DateTime?
-  duvidas         DuvidaMensagem[] @relation("DuvidaDe")
-  duvidasEscritas DuvidaMensagem[] @relation("DuvidaAutor")
+  baseConfirmadaEm    DateTime?
+  duvidas             DuvidaMensagem[] @relation("DuvidaDe")
+  duvidasEscritas     DuvidaMensagem[] @relation("DuvidaAutor")
+
+  // modo suporte (E31)
+  suportesPedidos   SuporteAcesso[] @relation("SuporteQuemVe")
+  suportesRecebidos SuporteAcesso[] @relation("SuporteAlvo")
 
   @@index([profileId])
   @@index([active, name])
@@ -172,6 +176,30 @@ model UserRegional {
 
   @@id([userId, regionalId])
   @@index([regionalId])
+}
+
+enum SuporteStatus {
+  PEDIDO
+  LIBERADO
+  RECUSADO
+  ENCERRADO
+}
+
+/// E31: Admin/Dev pede para ver o sistema como a pessoa vê; ela libera por um tempo. Só visualização.
+model SuporteAcesso {
+  id           String        @id @default(cuid())
+  suporteId    String
+  alvoId       String
+  status       SuporteStatus @default(PEDIDO)
+  createdAt    DateTime      @default(now())
+  respondidoEm DateTime?
+  expiraEm     DateTime?
+  encerradoEm  DateTime?
+  suporte      User          @relation("SuporteQuemVe", fields: [suporteId], references: [id], onDelete: Cascade)
+  alvo         User          @relation("SuporteAlvo", fields: [alvoId], references: [id], onDelete: Cascade)
+
+  @@index([alvoId, status])
+  @@index([suporteId, status])
 }
 
 /// Sessões no banco (não JWT): desativar um usuário derruba as sessões na hora.
@@ -428,16 +456,16 @@ model Solicitacao {
   shippingNotes   String?
   shipmentPhotoId String? // uma foto pode valer para vários pedidos da mesma viagem
 
-  approvedAt      DateTime?
-  separationAt    DateTime? // começou a separar
-  separatedAt     DateTime?
-  shippedAt       DateTime?
-  receivedAt      DateTime?
-  statusChangedAt DateTime  @default(now())
+  approvedAt           DateTime?
+  separationAt         DateTime? // começou a separar
+  separatedAt          DateTime?
+  shippedAt            DateTime?
+  receivedAt           DateTime?
+  statusChangedAt      DateTime  @default(now())
   /// S16: liberado para a base fazer outro pedido com este ainda em andamento (deixa de travar).
   novoPedidoLiberadoEm DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   base          Base                @relation("SolicitacaoBase", fields: [baseId], references: [id])
   almoxarifado  Base?               @relation("SolicitacaoAlmoxarifado", fields: [almoxarifadoId], references: [id])
@@ -454,14 +482,14 @@ model Solicitacao {
 }
 
 model SolicitacaoItem {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   solicitacaoId String
   produtoId     String
   requested     Int // pedido pela base
   approved      Int? // aprovado (pode ser menor)
   separated     Int? // separado (pode ser menor que o aprovado: pedido parcial)
   /// Custo unitário (R$) no envio (custo médio do almoxarifado naquele momento). Base do "gasto por base".
-  unitCost      Decimal? @db.Decimal(14, 4)
+  unitCost      Decimal?  @db.Decimal(14, 4)
   /// S17: item tirado do pedido por quem aprova, ainda aguardando aprovação. Fica no histórico, mas não conta para estoque, limite nem envio.
   cancelledAt   DateTime?
   cancelNote    String?
@@ -601,17 +629,17 @@ model Setting {
 /// S1: ciclo de 3 meses da base (tipo BASE; franquia não tem). Enquanto ativo, a base não abre pedido novo.
 /// Começa ao pedir e recomeça a contar do ENVIO. Cai se o pedido de origem for recusado ou cancelado.
 model CicloBase {
-  baseId              String    @id
-  blockedUntil        DateTime
-  sourceSolicitacaoId String?
+  baseId               String    @id
+  blockedUntil         DateTime
+  sourceSolicitacaoId  String?
   /// S20 (franquia): pedido de insumos e pedido de lacres do ciclo. A franquia só fica bloqueada depois dos dois.
   insumosSolicitacaoId String?
   lacresSolicitacaoId  String?
-  reason              String
-  revokedAt           DateTime?
-  updatedById         String?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  reason               String
+  revokedAt            DateTime?
+  updatedById          String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   base Base @relation(fields: [baseId], references: [id], onDelete: Cascade)
 
@@ -671,8 +699,8 @@ model DuvidaMensagem {
   anexoTipo     String?
   createdAt     DateTime @default(now())
 
-  solicitante User  @relation("DuvidaDe", fields: [solicitanteId], references: [id], onDelete: Cascade)
-  autor       User? @relation("DuvidaAutor", fields: [autorId], references: [id], onDelete: SetNull)
+  solicitante User   @relation("DuvidaDe", fields: [solicitanteId], references: [id], onDelete: Cascade)
+  autor       User?  @relation("DuvidaAutor", fields: [autorId], references: [id], onDelete: SetNull)
   anexo       Anexo? @relation(fields: [anexoId], references: [id], onDelete: SetNull)
 
   @@index([solicitanteId, createdAt])
@@ -689,8 +717,8 @@ model Anexo {
   data      Bytes
   createdAt DateTime @default(now())
 
-  eventos  SolicitacaoEvento[]
-  duvidas  DuvidaMensagem[]
+  eventos SolicitacaoEvento[]
+  duvidas DuvidaMensagem[]
 
   @@index([createdAt])
 }

@@ -23,6 +23,10 @@ const ZH: [string, string][] = [
   ["Base informada. Agora é só aguardar a liberação.", "已提交网点，请等待开通。"],
   // ------------------------------------------------------------- Gerais
   ["Erro inesperado. Tente novamente.", "发生意外错误，请重试。"],
+  ["Modo suporte: só visualização. Nada foi alterado.", "支持模式：仅可查看，未做任何修改。"],
+  ["Não é possível ver o sistema desta pessoa.", "无法查看此用户的系统。"],
+  ["Este pedido não está mais valendo.", "此请求已失效。"],
+  ["O acesso não está liberado.", "访问未被同意。"],
   ["O sistema está ocupado agora. Nada foi alterado; tente de novo em alguns segundos.", "系统繁忙，未做任何更改，请几秒后重试。"],
   ["Dados inválidos.", "数据无效。"],
 
