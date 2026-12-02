@@ -19,7 +19,7 @@ export async function informarBaseAction(_: FormState, form: FormData): Promise<
 /** E29: resposta do aviso "Sua base está certa?". */
 export async function confirmarBaseAction(certa: boolean, _: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
-  const r = await runAction("usuario.confirmarBase", () => responderConfirmacaoBase(user, certa, String(form.get("correta") ?? "")));
+  const r = await runAction("usuario.confirmarBase", () => responderConfirmacaoBase(user, certa, { baseId: String(form.get("baseId") ?? "") || undefined, nova: String(form.get("nova") ?? "") }));
   revalidatePath("/", "layout");
   return r;
 }

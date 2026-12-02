@@ -199,9 +199,11 @@ export const ptBR = {
     nao: "Não, está errada",
     qual: "Qual é a sua base?",
     qualPh: "Ex.: BAU-SP Bauru",
-    qualAjuda: "Sua mensagem vai para a equipe nas Dúvidas, e a gente troca a base para você.",
+    qualAjuda: "O portal troca a sua base na hora; se ela não existe, é criada. A equipe é avisada.",
+    escolha: "Procure a sua base",
+    naoTem: "Não está na lista? Digite o nome da base",
     voltar: "Voltar",
-    enviar: "Chamar a equipe",
+    enviar: "Trocar a minha base",
   },
   inicio: {
     aguardandoLiberacao: "Seu acesso está aguardando liberação. Assim que o administrador aprovar, você já pode pedir insumos para a sua base.",
