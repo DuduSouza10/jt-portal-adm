@@ -149,6 +149,8 @@ export const zhCN: Messages = {
     },
   },
   chat: {
+    ampliar: "放大图片",
+    fechar: "关闭",
     enviar: "发送",
     foto: "发送图片",
     emoji: "表情",
