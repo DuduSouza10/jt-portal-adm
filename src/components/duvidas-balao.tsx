@@ -18,6 +18,13 @@ export function DuvidasBalao() {
   const t = useT();
   const params = useSearchParams();
   const [aberto, setAberto] = useState(params.get("duvidas") === "1");
+  // ?duvidas=1 abre o balão, também quando chega depois que a página já abriu (ex.: aviso de base errada, E29).
+  const pedeAbrir = params.get("duvidas") === "1";
+  const [visto, setVisto] = useState(pedeAbrir);
+  if (pedeAbrir !== visto) {
+    setVisto(pedeAbrir);
+    if (pedeAbrir) setAberto(true);
+  }
   const [msgs, setMsgs] = useState<Msg[] | null>(null);
   const fim = useRef<HTMLDivElement>(null);
 
