@@ -91,13 +91,36 @@ export async function arquivarDuvida(actor: CurrentUser, solicitanteId: string, 
   });
 }
 
+/**
+ * Apaga uma mensagem: a pessoa apaga as que ela mesma mandou; a equipe apaga qualquer uma.
+ * Fica no lugar "Mensagem apagada" (o texto e o anexo somem).
+ */
+export async function apagarDuvida(user: CurrentUser, mensagemId: string) {
+  if (user.suporte) throw new DomainError("Modo suporte: só visualização. Nada foi alterado.");
+  await db.$transaction(async (tx) => {
+    const m = await tx.duvidaMensagem.findUnique({ where: { id: mensagemId }, select: { id: true, solicitanteId: true, autorId: true, daEquipe: true, apagadaEm: true, solicitante: { select: { login: true } } } });
+    const equipe = can(user, "duvidas.responder");
+    const minha = !!m && !m.daEquipe && m.autorId === user.id && m.solicitanteId === user.id;
+    if (!m || (!equipe && !minha)) throw new DomainError("Mensagem não encontrada.");
+    if (m.apagadaEm) return;
+    await tx.duvidaMensagem.update({ where: { id: m.id }, data: { texto: "", anexoId: null, anexoTipo: null, apagadaEm: new Date() } });
+    await audit({ actorId: user.id, action: "duvida.apagar", entity: "User", entityId: m.solicitanteId, summary: `Apagou uma mensagem da conversa de dúvidas de ${m.solicitante.login}` }, tx);
+  });
+}
+
+/** A pessoa abriu a conversa no balão: grava a hora (a equipe vê "Visto" nas respostas até essa hora). */
+export async function marcarDuvidasVistas(user: CurrentUser) {
+  if (user.suporte) return; // modo suporte não marca nada no nome da pessoa
+  await db.user.update({ where: { id: user.id }, data: { duvidasVistoEm: new Date() } });
+}
+
 /** Conversa de um usuário (para o balão e para a tela da equipe). */
 export function conversa(solicitanteId: string) {
   return db.duvidaMensagem.findMany({
     where: { solicitanteId },
     orderBy: { createdAt: "asc" },
     take: 200,
-    select: { id: true, texto: true, daEquipe: true, bot: true, anexoId: true, anexoTipo: true, createdAt: true, autor: { select: { name: true } } },
+    select: { id: true, texto: true, daEquipe: true, bot: true, anexoId: true, anexoTipo: true, createdAt: true, apagadaEm: true, autorId: true, autor: { select: { name: true } } },
   });
 }
 

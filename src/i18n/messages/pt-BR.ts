@@ -146,6 +146,11 @@ export const ptBR = {
     },
   },
   chat: {
+    apagar: "Apagar mensagem",
+    apagarConfirma: "Apagar esta mensagem? Não dá para desfazer.",
+    msgApagada: "Mensagem apagada",
+    visto: "Visto",
+    enviado: "Enviado",
     ampliar: "Ampliar a foto",
     fechar: "Fechar",
     enviar: "Enviar",

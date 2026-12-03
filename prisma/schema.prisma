@@ -147,6 +147,8 @@ model User {
   duvidasArquivadasEm DateTime?
   /// E29: a pessoa respondeu o aviso "Sua base está certa?" (sim, ou não e chamou a equipe). Null = aviso aparece.
   baseConfirmadaEm    DateTime?
+  /// Dúvidas: última vez que a pessoa abriu a conversa no balão. Só a equipe vê o "Visto"; a equipe ler não marca nada.
+  duvidasVistoEm      DateTime?
   duvidas             DuvidaMensagem[] @relation("DuvidaDe")
   duvidasEscritas     DuvidaMensagem[] @relation("DuvidaAutor")
 
@@ -688,16 +690,18 @@ model BloqueioProduto {
 
 /// Mensagem da conversa de dúvidas de UM usuário (solicitanteId). daEquipe = resposta da equipe.
 model DuvidaMensagem {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   solicitanteId String
   autorId       String?
   texto         String
-  daEquipe      Boolean  @default(false)
+  daEquipe      Boolean   @default(false)
   /// Mensagem do assistente (E26): "resposta" (resolveu) ou "chamou" (passou para a equipe). Null = pessoa.
   bot           String?
   anexoId       String?
   anexoTipo     String?
-  createdAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
+  /// Mensagem apagada (pelo autor ou pela equipe): some o texto e o anexo, fica "Mensagem apagada".
+  apagadaEm     DateTime?
 
   solicitante User   @relation("DuvidaDe", fields: [solicitanteId], references: [id], onDelete: Cascade)
   autor       User?  @relation("DuvidaAutor", fields: [autorId], references: [id], onDelete: SetNull)

@@ -12,7 +12,8 @@ import { AtivarAvisos } from "@/components/duvidas-avisos";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { param } from "@/components/pagination";
 import { TextoComLinks } from "@/components/texto-com-links";
-import { Archive, ArchiveRestore } from "lucide-react";
+import { Archive, ArchiveRestore, Check, CheckCheck } from "lucide-react";
+import { ApagarMensagem } from "@/components/duvidas-apagar";
 import { Button } from "@/components/ui/button";
 import { arquivarDuvidaAction, responderDuvidaAction } from "./actions";
 
@@ -35,7 +36,7 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
   const atual = todas.find((c) => c.solicitanteId === u);
   const qs = (id?: string) => { const q = new URLSearchParams(); if (verArquivadas) q.set("arq", "1"); if (id) q.set("u", id); return q.size ? `/admin/duvidas?${q}` : "/admin/duvidas"; };
   const [msgs, pessoa] = u
-    ? await Promise.all([conversa(u), db.user.findUnique({ where: { id: u }, select: { id: true, name: true, login: true, bases: { select: { base: { select: { code: true } } } } } })])
+    ? await Promise.all([conversa(u), db.user.findUnique({ where: { id: u }, select: { id: true, name: true, login: true, duvidasVistoEm: true, bases: { select: { base: { select: { code: true } } } } } })])
     : [[], null];
 
   return (
@@ -66,7 +67,7 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
                         {c.pendente ? t("duvidas.tela.pendente") : t("duvidas.tela.respondida")}
                       </span>
                     </p>
-                    <p className="truncate text-sm text-muted-foreground">{c.texto}</p>
+                    <p className="truncate text-sm text-muted-foreground">{c.texto || "—"}</p>
                     <p className="text-xs text-muted-foreground">{fmtDateTime(c.createdAt, t.locale)}</p>
                   </Link>
                 </li>
@@ -101,16 +102,35 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
                         m.bot ? "ml-auto border border-dashed bg-background" : m.daEquipe ? "ml-auto bg-primary text-primary-foreground" : "bg-muted",
                       )}
                     >
-                      <p className="text-[11px] font-medium opacity-75">
+                      <p className="flex items-center gap-2 text-[11px] font-medium opacity-75">
+                        <span className="flex-1">
                         {m.bot
                           ? `${t("duvidas.assistente")}${m.bot === "chamou" ? ` · ${t("duvidas.chamouEquipe")}` : ""}`
                           : m.daEquipe
                             ? `${t("duvidas.equipe")} · ${m.autor?.name ?? ""}`
                             : pessoa.name}{" "}
                         · {fmtDateTime(m.createdAt, t.locale)}
+                        </span>
+                        {!m.apagadaEm && <ApagarMensagem id={m.id} />}
                       </p>
-                      {m.texto && <p className="whitespace-pre-wrap">{m.bot ? <TextoComLinks texto={m.texto} /> : m.texto}</p>}
-                      <ChatAnexo id={m.anexoId} tipo={m.anexoTipo} apagado={t("chat.apagado")} />
+                      {m.apagadaEm ? (
+                        <p className="italic opacity-75">{t("chat.msgApagada")}</p>
+                      ) : (
+                        <>
+                          {m.texto && <p className="whitespace-pre-wrap">{m.bot ? <TextoComLinks texto={m.texto} /> : m.texto}</p>}
+                          <ChatAnexo id={m.anexoId} tipo={m.anexoTipo} apagado={t("chat.apagado")} />
+                        </>
+                      )}
+                      {/* Visto: só a equipe vê se a pessoa já abriu a conversa depois desta resposta. */}
+                      {m.daEquipe && !m.apagadaEm && (
+                        <p className="mt-1 flex items-center justify-end gap-1 text-[11px] opacity-80">
+                          {pessoa.duvidasVistoEm && pessoa.duvidasVistoEm >= m.createdAt ? (
+                            <><CheckCheck className="size-3.5" /> {t("chat.visto")}</>
+                          ) : (
+                            <><Check className="size-3.5" /> {t("chat.enviado")}</>
+                          )}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>

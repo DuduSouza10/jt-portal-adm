@@ -149,6 +149,11 @@ export const zhCN: Messages = {
     },
   },
   chat: {
+    apagar: "删除消息",
+    apagarConfirma: "删除这条消息？无法撤销。",
+    msgApagada: "消息已删除",
+    visto: "已读",
+    enviado: "已发送",
     ampliar: "放大图片",
     fechar: "关闭",
     enviar: "发送",
