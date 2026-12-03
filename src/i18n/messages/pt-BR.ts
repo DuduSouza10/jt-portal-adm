@@ -290,7 +290,7 @@ export const ptBR = {
     rodape: "Acesso restrito a colaboradores autorizados.",
     semConta: "É uma franquia e ainda não tem acesso?",
     criarConta: "Criar conta",
-    feishu: "Entrar com Feishu",
+    feishu: "Login Feishu - Bases Próprias",
     ou: "ou",
     erroFeishu_desligado: "O login pelo Feishu não está configurado.",
     erroFeishu_cancelado: "Login pelo Feishu cancelado.",

@@ -293,7 +293,7 @@ export const zhCN: Messages = {
     rodape: "仅限授权员工访问。",
     semConta: "您是加盟店，还没有账号？",
     criarConta: "创建账号",
-    feishu: "使用飞书登录",
+    feishu: "飞书登录 - 自营网点",
     ou: "或",
     erroFeishu_desligado: "飞书登录尚未配置。",
     erroFeishu_cancelado: "已取消飞书登录。",
