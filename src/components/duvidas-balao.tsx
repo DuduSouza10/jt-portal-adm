@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { MessageCircleQuestion, X } from "lucide-react";
 import { AtivarAvisos } from "@/components/duvidas-avisos";
+import { ApagarMensagem } from "@/components/duvidas-apagar";
 import { TextoComLinks } from "@/components/texto-com-links";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
@@ -58,11 +59,18 @@ export function DuvidasBalao() {
             {msgs?.length === 0 && <p className="text-center text-sm text-muted-foreground">{t("duvidas.vazio")}</p>}
             {msgs?.map((m) => (
               <div key={m.id} className={cn("max-w-[85%] rounded-2xl px-3 py-2 text-sm", m.daEquipe ? "bg-muted" : "ml-auto bg-primary text-primary-foreground")}>
-                <p className="text-[11px] font-medium opacity-75">
-                  {m.bot ? t("duvidas.assistente") : m.daEquipe ? `${t("duvidas.equipe")}${m.autor ? ` · ${m.autor}` : ""}` : t("duvidas.voce")}
+                <p className="flex items-center justify-between gap-2 text-[11px] font-medium opacity-75">
+                  <span>{m.bot ? t("duvidas.assistente") : m.daEquipe ? `${t("duvidas.equipe")}${m.autor ? ` · ${m.autor}` : ""}` : t("duvidas.voce")}</span>
+                  {m.minha && !m.apagada && <ApagarMensagem id={m.id} onApagou={carregar} />}
                 </p>
-                {m.texto && <p className="whitespace-pre-wrap">{m.bot ? <TextoComLinks texto={m.texto} /> : m.texto}</p>}
-                <ChatAnexo id={m.anexoId} tipo={m.anexoTipo} apagado={t("chat.apagado")} />
+                {m.apagada ? (
+                  <p className="italic opacity-75">{t("chat.msgApagada")}</p>
+                ) : (
+                  <>
+                    {m.texto && <p className="whitespace-pre-wrap">{m.bot ? <TextoComLinks texto={m.texto} /> : m.texto}</p>}
+                    <ChatAnexo id={m.anexoId} tipo={m.anexoTipo} apagado={t("chat.apagado")} />
+                  </>
+                )}
               </div>
             ))}
             <div ref={fim} />
