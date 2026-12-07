@@ -43,6 +43,28 @@ export async function resumoPorRegional() {
   );
 }
 
+/**
+ * Teste: manda o mesmo cartão (com a imagem) só no privado de quem está enviando, para ver como chega.
+ * Não entra no histórico de comunicados (auditoria "comunicado.teste").
+ */
+export async function testarComunicado(user: CurrentUser, input: { titulo: string; texto: string; anexoId: string | null }) {
+  if (!messagingConfig().app) throw new DomainError("O bot do Feishu não está configurado.");
+  const eu = await db.user.findUnique({ where: { id: user.id }, select: { feishuOpenId: true } });
+  if (!eu?.feishuOpenId) throw new DomainError("Seu usuário não está ligado ao Feishu. Entre uma vez pelo Login Feishu para receber o teste.");
+  const imageKey = await imagemDoAnexo(user, input.anexoId);
+  await db.$transaction(async (tx) => {
+    await enqueue(tx, "comunicado.teste", [{ channel: "user", target: eu.feishuOpenId }], comunicadoCard(input.titulo, input.texto, imageKey, feishuConfig().appUrl));
+    await audit({ actorId: user.id, action: "comunicado.teste", entity: "Comunicado", summary: `Teste do comunicado "${input.titulo}" para si mesmo`.slice(0, 300) }, tx);
+  });
+}
+
+async function imagemDoAnexo(user: CurrentUser, anexoId: string | null) {
+  if (!anexoId) return null;
+  const anexo = await db.anexo.findFirst({ where: { id: anexoId, donoId: user.id }, select: { data: true, mime: true } });
+  if (!anexo || !anexo.mime.startsWith("image/")) throw new DomainError("Envie a imagem de novo.");
+  return uploadImage(anexo.data, anexo.mime);
+}
+
 export async function enviarComunicado(
   user: CurrentUser,
   input: { regionalId: string | null; alvo: Alvo; titulo: string; texto: string; anexoId: string | null },
@@ -54,12 +76,7 @@ export async function enviarComunicado(
   const { grupos, pessoas } = publicoDe(todos, input.alvo);
   if (!grupos.length && !pessoas.length) throw new DomainError("Ninguém para receber: nenhuma base com grupo no Feishu e ninguém que entrou pelo Feishu.");
 
-  let imageKey: string | null = null;
-  if (input.anexoId) {
-    const anexo = await db.anexo.findFirst({ where: { id: input.anexoId, donoId: user.id }, select: { data: true, mime: true } });
-    if (!anexo || !anexo.mime.startsWith("image/")) throw new DomainError("Envie a imagem de novo.");
-    imageKey = await uploadImage(anexo.data, anexo.mime);
-  }
+  const imageKey = await imagemDoAnexo(user, input.anexoId);
 
   const dest: Destination[] = [...grupos.map((target) => ({ channel: "chat" as const, target })), ...pessoas.map((target) => ({ channel: "user" as const, target }))];
   const onde = regional ? regional.code : "todas as regionais";

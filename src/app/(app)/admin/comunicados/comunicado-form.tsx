@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ImagePlus, Loader2, X } from "lucide-react";
+import { ImagePlus, Loader2, Send, X } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -104,6 +104,12 @@ export function ComunicadoForm({ regionais }: { regionais: Regional[] }) {
         )}
         {erro && <p className="text-xs text-destructive">{tm(erro)}</p>}
       </Field>
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-3">
+        <Button type="submit" name="teste" value="1" variant="outline" disabled={subindo}>
+          <Send /> {t("comunicados.testar")}
+        </Button>
+        <span className="text-xs text-muted-foreground">{t("comunicados.testarDica")}</span>
+      </div>
     </ActionForm>
   );
 }
