@@ -1116,6 +1116,8 @@ export const ptBR = {
     escolherImagem: "Escolher imagem",
     removerImagem: "Remover imagem",
     enviar: "Enviar comunicado",
+    testar: "Enviar teste para mim",
+    testarDica: "Manda só para o seu Feishu, para ver como chega. Nada vai para as bases.",
     semBot: "O bot do Feishu não está configurado: nada será enviado.",
     resumo: "Quem recebe em cada regional",
     enviados: "Comunicados enviados",

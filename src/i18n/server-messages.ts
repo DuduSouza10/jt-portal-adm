@@ -30,6 +30,8 @@ const ZH: [string, string][] = [
   ["O bot do Feishu não está configurado.", "飞书机器人尚未配置。"],
   ["Ninguém para receber: nenhuma base com grupo no Feishu e ninguém que entrou pelo Feishu.", "没有接收人：没有网点配置飞书群，也没有人通过飞书登录。"],
   ["Envie a imagem de novo.", "请重新上传图片。"],
+  ["Seu usuário não está ligado ao Feishu. Entre uma vez pelo Login Feishu para receber o teste.", "你的账号未关联飞书。请先用飞书登录一次再接收测试。"],
+  ["Teste enviado para o seu Feishu. Confira no privado do bot.", "测试已发送到你的飞书，请在机器人私聊中查看。"],
   ["Escreva o título do comunicado.", "请填写公告标题。"],
   ["Escreva o texto do comunicado.", "请填写公告内容。"],
   ["Comunicado enviado para {g} grupo(s) e {p} pessoa(s). Pode levar alguns minutos para chegar a todos.", "公告已发送到 {g} 个群和 {p} 个人。全部送达可能需要几分钟。"],

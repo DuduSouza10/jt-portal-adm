@@ -66,3 +66,15 @@ describe("destinatários do comunicado", () => {
     expect(ultimo.destinatarios).toEqual([{ nome: `${T}-B4 · B4`, detalhe: "", tipo: "grupo", status: "PENDING", erro: null }]);
   });
 });
+
+describe("teste do comunicado", () => {
+  it("sem Feishu ligado, avisa; com Feishu, vai só para quem enviou", async () => {
+    const { testarComunicado } = await import("./service");
+    await expect(testarComunicado(ator, { titulo: "T", texto: "x", anexoId: null })).rejects.toThrow("Seu usuário não está ligado ao Feishu");
+    await db.user.update({ where: { id: atorId }, data: { feishuOpenId: `ou_${tag}adm` } });
+    await testarComunicado(ator, { titulo: "T", texto: "x", anexoId: null });
+    const fila = await db.feishuOutbox.findMany({ where: { event: "comunicado.teste", target: `ou_${tag}adm` } });
+    expect(fila).toHaveLength(1);
+    await db.feishuOutbox.deleteMany({ where: { id: fila[0].id } });
+  });
+});

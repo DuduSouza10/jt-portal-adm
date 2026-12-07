@@ -1119,6 +1119,8 @@ export const zhCN: Messages = {
     escolherImagem: "选择图片",
     removerImagem: "移除图片",
     enviar: "发送公告",
+    testar: "发送测试给我",
+    testarDica: "只发到你自己的飞书，看看效果。不会发给网点。",
     semBot: "飞书机器人未配置：不会发送任何消息。",
     resumo: "各大区接收人",
     enviados: "已发送的公告",

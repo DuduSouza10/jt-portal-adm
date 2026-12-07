@@ -6,7 +6,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { firstIssue, runAction, type FormState } from "@/lib/action-result";
 import { processOutbox } from "@/lib/feishu/outbox";
 import { errorInfo, logger } from "@/lib/logger";
-import { enviarComunicado } from "@/modules/comunicados/service";
+import { enviarComunicado, testarComunicado } from "@/modules/comunicados/service";
 
 const schema = z.object({
   regionalId: z.string().optional().transform((v) => v || null),
@@ -21,6 +21,18 @@ export async function enviarComunicadoAction(_: FormState, form: FormData): Prom
     const user = await requirePermission("comunicados.enviar");
     const parsed = schema.safeParse(Object.fromEntries(form));
     if (!parsed.success) return { error: firstIssue(parsed.error) };
+    if (form.get("teste") === "1") {
+      await testarComunicado(user, parsed.data);
+      after(async () => {
+        try {
+          await processOutbox();
+        } catch (e) {
+          logger.error("comunicado.flush_failed", errorInfo(e));
+        }
+      });
+      // Sem ok: o formulário não é limpo, para enviar de verdade depois do teste.
+      return { message: "Teste enviado para o seu Feishu. Confira no privado do bot." };
+    }
     const r = await enviarComunicado(user, parsed.data);
     // Envia logo depois da resposta, em lotes; o que sobrar ou falhar o agendador termina.
     after(async () => {
