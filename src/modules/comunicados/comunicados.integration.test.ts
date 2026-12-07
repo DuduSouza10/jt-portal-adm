@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/feishu/send", async (orig) => ({ ...(await orig<typeof import("@/lib/feishu/send")>()), messagingConfig: () => ({ app: true, staffChatId: "" }) }));
 
 import { db } from "@/lib/db";
-import { destinatarios, enviarComunicado } from "./service";
+import { destinatarios, enviarComunicado, historico } from "./service";
 
 const tag = `cm${Date.now().toString(36)}`;
 const T = tag.toUpperCase();
@@ -30,7 +30,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await db.feishuOutbox.deleteMany({ where: { event: "comunicado", target: { contains: tag } } });
+  await db.feishuOutbox.deleteMany({ where: { event: { startsWith: "comunicado" }, target: { contains: tag } } });
   await db.auditLog.deleteMany({ where: { actorId: atorId } });
   const ids = (await db.user.findMany({ where: { login: { startsWith: tag } }, select: { id: true } })).map((u) => u.id);
   await db.userBase.deleteMany({ where: { userId: { in: ids } } });
@@ -55,8 +55,14 @@ describe("destinatários do comunicado", () => {
   it("enviar põe na fila só o alvo escolhido e grava auditoria", async () => {
     const r = await enviarComunicado(ator, { regionalId: r2, alvo: "grupos", titulo: "Janela aberta", texto: "Peçam hoje.", anexoId: null });
     expect(r).toEqual({ grupos: 1, pessoas: 0 });
-    const fila = await db.feishuOutbox.findMany({ where: { event: "comunicado", target: { contains: tag } } });
+    const fila = await db.feishuOutbox.findMany({ where: { event: { startsWith: "comunicado" }, target: { contains: tag } } });
     expect(fila.map((f) => [f.channel, f.target])).toEqual([["chat", `oc_${tag}4`]]);
     expect(await db.auditLog.count({ where: { actorId: atorId, action: "comunicado.enviar" } })).toBe(1);
+  });
+  it("o histórico mostra para quem foi e a situação", async () => {
+    const [ultimo] = await historico(1);
+    expect(ultimo.titulo).toBe("Janela aberta");
+    expect(ultimo.naFila).toBe(1);
+    expect(ultimo.destinatarios).toEqual([{ nome: `${T}-B4 · B4`, detalhe: "", tipo: "grupo", status: "PENDING", erro: null }]);
   });
 });

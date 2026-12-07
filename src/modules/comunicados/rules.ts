@@ -5,3 +5,6 @@ export type Alvo = "grupos" | "pessoas" | "ambos";
 export function publicoDe<T>(todos: { grupos: T[]; pessoas: T[] }, alvo: Alvo) {
   return { grupos: alvo === "pessoas" ? [] : todos.grupos, pessoas: alvo === "grupos" ? [] : todos.pessoas };
 }
+
+/** Evento da fila do Feishu de um comunicado: liga as mensagens à auditoria. */
+export const eventoDe = (id: string) => `comunicado:${id}`;
