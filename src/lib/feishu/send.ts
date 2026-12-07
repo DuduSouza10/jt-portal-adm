@@ -97,3 +97,24 @@ export function messagingConfig() {
   const c = botConfig();
   return { app: isBotEnabled(), staffChatId: c.staffChatId };
 }
+
+/**
+ * Sobe uma imagem para o Feishu e devolve o image_key, que o cartão usa para mostrá-la (comunicados).
+ * O bot precisa da permissão im:resource (ou im:message) para subir imagem.
+ */
+export async function uploadImage(bytes: Uint8Array, mime: string): Promise<string> {
+  if (!isBotEnabled()) throw new FeishuError("App do bot não configurado (FEISHU_BOT_APP_ID e FEISHU_BOT_APP_SECRET).");
+  const token = await getTenantAccessToken("bot");
+  const fd = new FormData();
+  fd.append("image_type", "message");
+  fd.append("image", new Blob([bytes as BlobPart], { type: mime }), "imagem");
+  const res = await fetch(`${botConfig().baseUrl}/open-apis/im/v1/images`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: fd,
+    signal: AbortSignal.timeout(20_000),
+  });
+  const json = (await res.json().catch(() => null)) as Envelope<{ image_key?: string }> | null;
+  if (!json || json.code !== 0 || !json.data?.image_key) throw new FeishuError(`Imagem no Feishu: ${json?.msg ?? `HTTP ${res.status}`} (código ${json?.code})`, json?.code);
+  return json.data.image_key;
+}
