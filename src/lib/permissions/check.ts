@@ -26,7 +26,7 @@ export const isOwnScope = (s: string) => s === "BASE" || s === "FRANQUIA";
  * Aprovar pedido é só de Admin e Dev (decisão do Diogo, 2026-12-02): vale só para alcance GLOBAL, mesmo que a
  * permissão esteja marcada em outro tipo de acesso (Supervisor, RM, Gestor regional...). Os demais só solicitam.
  */
-const SO_GLOBAL: readonly string[] = ["solicitacoes.aprovar", "suporte.ver_como"];
+const SO_GLOBAL: readonly string[] = ["solicitacoes.aprovar", "suporte.ver_como", "comunicados.enviar"];
 
 export function can(actor: Pick<Actor, "permissions"> & { scope?: string }, permission: Permission): boolean {
   if (actor.permissions.includes(ALL)) return true; // Dev

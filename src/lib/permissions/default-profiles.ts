@@ -33,7 +33,7 @@ export const DEFAULT_PROFILES: DefaultProfile[] = [
     description: "Administração geral: usuários, estrutura, estoque e operação.",
     scope: "GLOBAL",
     permissions: [
-      "usuarios.ver", "usuarios.editar", "usuarios.excluir", "perfis.gerenciar", "suporte.ver_como", "estrutura.ver", "estrutura.editar", "bases.escolher", "auditoria.ver", "integracoes.gerenciar", "configuracoes.editar",
+      "usuarios.ver", "usuarios.editar", "usuarios.excluir", "perfis.gerenciar", "suporte.ver_como", "estrutura.ver", "estrutura.editar", "bases.escolher", "auditoria.ver", "integracoes.gerenciar", "comunicados.enviar", "configuracoes.editar",
       "estoque.ver", "estoque.movimentar", "estoque.inventario",
       "produtos.ver", "produtos.editar", "produtos.precos", "produtos.precificar",
       "solicitacoes.criar", "solicitacoes.ver", "solicitacoes.aprovar", "solicitacoes.excluir", "solicitacoes.liberar",

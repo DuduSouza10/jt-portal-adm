@@ -26,6 +26,13 @@ const ZH: [string, string][] = [
   ["Modo suporte: só visualização. Nada foi alterado.", "支持模式：仅可查看，未做任何修改。"],
   ["Não é possível ver o sistema desta pessoa.", "无法查看此用户的系统。"],
   ["Mensagem não encontrada.", "未找到消息。"],
+  // ------------------------------------------------------------- Comunicados (E33)
+  ["O bot do Feishu não está configurado.", "飞书机器人尚未配置。"],
+  ["Ninguém para receber: nenhuma base com grupo no Feishu e ninguém que entrou pelo Feishu.", "没有接收人：没有网点配置飞书群，也没有人通过飞书登录。"],
+  ["Envie a imagem de novo.", "请重新上传图片。"],
+  ["Escreva o título do comunicado.", "请填写公告标题。"],
+  ["Escreva o texto do comunicado.", "请填写公告内容。"],
+  ["Comunicado enviado para {g} grupo(s) e {p} pessoa(s). Pode levar alguns minutos para chegar a todos.", "公告已发送到 {g} 个群和 {p} 个人。全部送达可能需要几分钟。"],
   ["Este pedido não está mais valendo.", "此请求已失效。"],
   ["O acesso não está liberado.", "访问未被同意。"],
   ["O sistema está ocupado agora. Nada foi alterado; tente de novo em alguns segundos.", "系统繁忙，未做任何更改，请几秒后重试。"],

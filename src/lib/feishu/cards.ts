@@ -43,3 +43,12 @@ export function testCard(appUrl: string, who: string) {
     "Abrir portal",
   );
 }
+
+/** Comunicado livre da equipe (Administração → Comunicados): título, texto, imagem opcional e botão para o portal. */
+export function comunicadoCard(titulo: string, texto: string, imageKey: string | null, url: string, buttonLabel = "Abrir o Supply Dock"): Card {
+  const c = card(titulo, "red", texto.split(/\n{2,}/).map((p) => escapeMd(p.trim())), undefined);
+  const elements = c.elements as unknown[];
+  if (imageKey) elements.push({ tag: "img", img_key: imageKey, alt: { tag: "plain_text", content: titulo } });
+  elements.push({ tag: "action", actions: [{ tag: "button", text: { tag: "plain_text", content: buttonLabel }, type: "primary", url }] });
+  return { ...c, config: { wide_screen_mode: true } };
+}

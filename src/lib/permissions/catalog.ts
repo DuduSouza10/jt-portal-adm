@@ -51,6 +51,14 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: "comunicados",
+    label: "Comunicados",
+    owner: "núcleo",
+    permissions: [
+      { key: "comunicados.enviar", label: "Enviar comunicado pelo bot do Feishu", description: "Página Administração → Comunicados: vai para os grupos das bases e no privado. Só Admin e Dev." },
+    ],
+  },
+  {
     module: "configuracoes",
     label: "Configurações",
     owner: "núcleo",
