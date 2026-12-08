@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ExpedicaoPage(props: PageProps<"/expedicao">) {
   const user = await requirePermission("expedicao.enviar");
   const t = await getT();
-  const { pedido } = await props.searchParams;
+  const { pedido, regional, q } = await props.searchParams;
   const { ready, shipped } = await filaExpedicao(user);
 
   const readyRows: ReadyOrder[] = ready.map((o) => ({
@@ -27,6 +27,7 @@ export default async function ExpedicaoPage(props: PageProps<"/expedicao">) {
     baseCode: o.base.code,
     baseName: o.base.name,
     baseCity: o.base.city,
+    regional: o.base.regional.code,
     items: o._count.itens,
   }));
   const shippedRows: ShippedOrder[] = shipped.map((o) => ({
@@ -42,7 +43,10 @@ export default async function ExpedicaoPage(props: PageProps<"/expedicao">) {
     <div className="space-y-4">
       <PageHeader title={t("nav.expedicao.label")} description={t("solicitacoes.expedicao.descricao")} />
       <div className="max-w-4xl">
-        <ShippingBoard ready={readyRows} shipped={shippedRows} preselect={typeof pedido === "string" ? pedido : undefined} />
+        <ShippingBoard ready={readyRows} shipped={shippedRows} preselect={typeof pedido === "string" ? pedido : undefined}
+          regionalInicial={typeof regional === "string" ? regional : ""}
+          buscaInicial={typeof q === "string" ? q : ""}
+        />
       </div>
     </div>
   );
