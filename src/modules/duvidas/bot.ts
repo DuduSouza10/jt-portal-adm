@@ -18,6 +18,8 @@ export type Intencao =
   | "statusPedido"
   | "basesErradas"
   | "produtoNaoAparece"
+  | "outrosLacres"
+  | "equipamento"
   | "quantidade"
   | "franquiaProdutos"
   | "dias"
@@ -82,6 +84,11 @@ const REGRAS: [Intencao, RegExp][] = [
         `(?:pedir|solicitar|fazer|abrir) (?:um |uma |outro |outra )?(?:pedido |solicitacao )?(?:de novo|novamente|outra vez)`,
         `\\b(?:bloquead\\w*|travad\\w*|desabilitad\\w*|botao (?:cinza|apagado))`,
         `${NAO} (?:aparece|tem) (?:o )?botao`,
+        // "Enviar pedido" apagado / não clica / não registra (o que mais chegou em dez/2026).
+        `(?:opcao|botao) (?:de |do )?(?:enviar|envio)`,
+        `enviar pedido.{0,40}(?:${NAO}|apagad|cinza|selecion|clic|habilit)`,
+        `\b(?:selecionavel|clicavel)\b`,
+        `envio ${NAO} (?:e |foi |esta |ta )?(?:registrad\w*|enviad\w*|funciona)`,
       ].join("|"),
     ),
   ],
@@ -90,16 +97,18 @@ const REGRAS: [Intencao, RegExp][] = [
     "statusPedido",
     /(\b(?:meu|minha|o|a|nosso|nossa) (?:pedido|solicitac\w*|lacres?|insumos?)\b.{0,40}\b(?:chega|chegou|vem|veio|esta|ta|status|onde|anda|andamento|enviad\w*|separad\w*|aprovad\w*)|\b(?:nao (?:chegou|recebi|veio)|quando (?:chega|vem|vai chegar|vao enviar|vai ser enviad\w*)|previsao|cade|onde (?:esta|ta) (?:o|a|meu|minha)|status do)\b)/,
   ],
-  ["basesErradas", /\b(minhas bases|base errad\w*|bases errad\w*|(?:trocar|mudar|alterar|corrigir) (?:de |a |minha |as |minhas )?bases?|nao (?:e|eh) (?:a )?minha base|cadastr\w* errad\w*|estou como|to como|base (?:no meu )?cadastro)\b/],
+  ["basesErradas", /\b(minhas bases|base errad\w*|base (?:esta|ta) errad\w*|bases errad\w*|(?:trocar|mudar|alterar|corrigir) (?:de |a |minha |as |minhas )?bases?|nao (?:e|eh) (?:a )?minha base|cadastr\w* errad\w*|estou como|to como|base (?:no meu )?cadastro)\b/],
   ["produtoNaoAparece", /(\b(?:produto|item|insumo|lacre)s? (?:que )?(?:nao|n) (?:aparece|aparecem|tem|esta|estao)|\bnao (?:acho|encontro|achei|encontrei) (?:o |a |os |as )?(?:produto|item|insumo|lacre)|\bnao aparece (?:o |a )?(?:produto|item|insumo|lacre))/],
-  ["quantidade", /\b(acima do disponivel|quantidade|quantos posso|limite)\b/],
+  ["quantidade", /\b(acima do disponivel|quantidade|quantos posso|limite|mandar mais|enviar mais|mais lacres|precis\w* de mais)\b/],
   ["franquiaProdutos", /(\bso (?:tem |da pra pedir |da para pedir |posso pedir |pode pedir )?lacres?\b|\boutros (?:produtos|itens|insumos)\b|\bapenas lacres?\b|\bnao tem (?:outros|insumos?)\b)/],
+  ["outrosLacres", /\b(last mil+e?|lacres? (?:de |da |do )?(?:outro tipo|outra operacao)|outros lacres|nenhum desses (?:sao )?(?:os )?lacres)\b/],
+  ["equipamento", /\b(note?book|notbook|computador|celular|smartphone|tablet|coletor|pda)s?\b/],
   ["dias", /\b(que dias?|quais dias|dia de (?:pedir|pedido|solicitar|solicitacao)|dias de pedido|segunda|terca|fim de semana|sabado|domingo)\b/],
   [
     "comoPedir",
     /(como (?:eu |que )?(?:faco|faz|fazer|posso|consigo|devo)? ?(?:pra|para)? ?(?:pedir|solicitar|fazer (?:um |o |uma |a )?(?:pedido|solicitac\w*))|como (?:pedir|solicitar|peco|solicito)|\bpedir (?:o |os )?lacres?\b|\bsolicitar (?:o |os )?lacres?\b|onde (?:eu )?(?:peco|pedir|solicito|solicitar)|como funciona)/,
   ],
-  ["agradecimento", /^(?:ok+a*y*|okay+|blz|beleza|obrigad[oa]s?|obg|valeu|vlw|show|perfeito|certo|entendi|ta bom|ta certo|tudo bem|otimo|top|joia|massa|de boa|👍|🙏)(?:[\s!.,]+(?:obrigad[oa]s?|obg|valeu|vlw|👍|🙏))?[\s!.,]*$/],
+  ["agradecimento", /^(?:nao tenho (?:nenhuma )?duvidas?|ok+a*y*|okay+|blz|beleza|obrigad[oa]s?|obg|valeu|vlw|show|perfeito|certo|entendi|ta bom|ta certo|tudo bem|otimo|top|joia|massa|de boa|👍|🙏)(?:[\s!.,]+(?:obrigad[oa]s?|obg|valeu|vlw|👍|🙏))?[\s!.,]*$/],
   ["saudacao", /^(?:oi+e?|ola|bom dia|boa tarde|boa noite|e ai|opa|hello|alo)(?:[\s,!.]+(?:tudo bem|td bem|tudo bom|como vai)\??)?[\s!.,?]*$/],
 ];
 
@@ -239,7 +248,9 @@ export function responder(intencao: Intencao | null, c: Contexto): Resposta {
       if (c.isento) return chamar("O seu tipo de acesso não tem ciclo nem dia de pedido, então não achei um bloqueio.");
       const motivos = bloqueios(c.bases, c.agora);
       if (motivos) return ok(motivos);
-      return chamar(`Pelo que vejo, ${c.bases.map((b) => b.code).join(", ")} pode fazer uma solicitação agora (/solicitacoes/nova). Se aparece algum erro na tela, mande aqui o que ele diz (ou um print) para a equipe ver.`);
+      return chamar(
+        `Pelo que vejo, ${c.bases.map((b) => b.code).join(", ")} pode fazer uma solicitação agora (/solicitacoes/nova). Se o botão "Enviar pedido" continua apagado, confira: todos os itens têm quantidade? O número de pessoas na base está preenchido? Se aparece algum erro na tela, mande aqui o que ele diz (ou um print) para a equipe ver.`,
+      );
     }
     case "statusPedido": {
       if (!p) return ok(`Não encontrei nenhuma solicitação das suas bases ainda.\n\n${comoPedir(c)}`);
@@ -262,7 +273,13 @@ export function responder(intencao: Intencao | null, c: Contexto): Resposta {
         "Na tela de pedido só aparecem os itens que o almoxarifado da sua regional tem em estoque agora. Se precisar de algo que não aparece, digite o nome no campo de busca e adicione mesmo assim: ele vai no pedido como \"Fora do cadastro\" e quem aprova confere com o almoxarifado.",
       );
     case "quantidade":
-      return ok("O portal não mostra a quantidade em estoque. Se você pedir mais do que o almoxarifado tem, aparece \"quantidade acima do disponível\": diminua a quantidade e envie de novo. Quem aprova também pode ajustar a quantidade do pedido.");
+      return ok(
+        "O portal não mostra a quantidade em estoque. Se você pedir mais do que o almoxarifado tem, aparece \"quantidade acima do disponível\": diminua a quantidade e envie de novo. Quem aprova também pode ajustar a quantidade do pedido.\n\nSe a sua base precisa de mais do que isso, escreva aqui a quantidade e o motivo (número de pessoas, volume do dia) que a equipe avalia.",
+      );
+    case "outrosLacres":
+      return ok("Pelo Supply Dock só temos dois lacres: o Door-to-Door (DZ) e o First Mile (FB). Outros lacres, como os de Last Mile, não são pedidos por aqui.");
+    case "equipamento":
+      return ok("Equipamentos como notebook, computador, celular e coletor não são pedidos pelo Supply Dock. Para isso, fale direto no Feishu com Eduardo Panissa Filho.");
     case "franquiaProdutos":
       if (c.tipo === "FRANQUIA") return ok("Isso mesmo: pelo portal, a franquia pede só lacres, o Lacre Door-to-Door (DZ) e o Lacre First Mile (FB), em Solicitar lacres.");
       return ok("A base pede insumos e lacres em Solicitar insumos. Só aparecem os itens que o almoxarifado da sua regional tem agora.");

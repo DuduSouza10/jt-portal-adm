@@ -42,6 +42,16 @@ describe("detectarIntencao: mensagens reais que chegaram em Dúvidas", () => {
     ["Boa noite, nesse portal só posso pedir lacres? Não tem outros produtos?", "franquiaProdutos"],
     ["estou como DC RAO-SP e não sou supervisor de DC minhas bases sao CPE-SP/RAO 03-SP", "basesErradas"],
     ["okayy", "agradecimento"],
+    // dez/2026
+    ["A opção \" Enviar pedido\", não está ficando selecionável.", "naoConsigoPedir"],
+    ["Apos digitado opção de envio não é registrada", "naoConsigoPedir"],
+    ["nao tem a opção de enviar pedido", "naoConsigoPedir"],
+    ["boa tarde tudo bem problema que nenhum desses são os lacres para a operação Last Mille cmo faço?", "outrosLacres"],
+    ["gostaria de solicitar lacres de Last Mile para a minha franquia, como faço ?", "outrosLacres"],
+    ["Minha base está errada no portal. Está cadastrada: DC-BHZ-002 · DC BHZ 002. A minha base é: GRN-MG.", "basesErradas"],
+    ["preciso solicitar notbook, gostaria de saber como solicitar, por favor?", "equipamento"],
+    ["não tenho dúvida", "agradecimento"],
+    ["não tem como mandar mais ?", "quantidade"],
   ])("%s → %s", (texto, esperado) => {
     expect(detectarIntencao(texto)).toBe(esperado);
   });
@@ -172,5 +182,15 @@ describe("responder", () => {
 
   it("toda resposta resolvida ensina como chamar a equipe", () => {
     expect(responder("comoPedir", ctxBase()).texto).toContain("falar com a equipe");
+  });
+});
+
+describe("respostas novas (dez/2026)", () => {
+  it("outros lacres: só DZ e FB", () => expect(responder("outrosLacres", ctxFranquia()).texto).toContain("Door-to-Door (DZ)"));
+  it("equipamento: não é pelo portal", () => expect(responder("equipamento", ctxBase()).texto).toContain("Feishu"));
+  it("botão apagado sem bloqueio: confere quantidade e pessoas e chama a equipe", () => {
+    const r = responder("naoConsigoPedir", ctxBase());
+    expect(r.texto).toContain("número de pessoas");
+    expect(r.chamarEquipe).toBe(true);
   });
 });
