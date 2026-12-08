@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Camera, ScanLine, Truck, X } from "lucide-react";
+import { Camera, ScanLine, Search, Truck, X } from "lucide-react";
 import { useServerMessage, useT } from "@/i18n/client";
 import type { Locale } from "@/i18n/config";
 import type { Prioridade } from "@/generated/prisma/enums";
@@ -27,6 +27,7 @@ export type ReadyOrder = {
   baseCode: string;
   baseName: string;
   baseCity: string | null;
+  regional: string;
   items: number;
 };
 export type ShippedOrder = {
@@ -62,10 +63,15 @@ export function ShippingBoard({
   ready,
   shipped,
   preselect,
+  regionalInicial = "",
+  buscaInicial = "",
 }: {
   ready: ReadyOrder[];
   shipped: ShippedOrder[];
   preselect?: string;
+  /** Filtro da lista (fica no endereço: ?regional=SPN&q=ARA), para salvar o link de cada regional. */
+  regionalInicial?: string;
+  buscaInicial?: string;
 }) {
   const t = useT();
   const tm = useServerMessage();
@@ -83,12 +89,34 @@ export function ShippingBoard({
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState("");
 
+  const [regional, setRegional] = useState(regionalInicial);
+  const [busca, setBusca] = useState(buscaInicial);
+  const regionais = useMemo(() => [...new Set(ready.map((o) => o.regional))].sort(), [ready]);
   const byId = useMemo(() => new Map(ready.map((o) => [o.id, o])), [ready]);
+  // Só a lista é filtrada: o bipe da guia continua achando qualquer pedido.
+  const visiveis = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return ready.filter(
+      (o) =>
+        (!regional || o.regional === regional) &&
+        (!termo || [o.baseCode, o.baseName, o.baseCity ?? "", o.number].some((v) => v.toLowerCase().includes(termo))),
+    );
+  }, [ready, regional, busca]);
   const groups = useMemo(() => {
     const m = new Map<string, ReadyOrder[]>();
-    for (const o of ready) m.set(o.baseCode, [...(m.get(o.baseCode) ?? []), o]);
+    for (const o of visiveis) m.set(o.baseCode, [...(m.get(o.baseCode) ?? []), o]);
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [ready]);
+  }, [visiveis]);
+  function filtrar(r: string, q: string) {
+    setRegional(r);
+    setBusca(q);
+    const u = new URL(window.location.href);
+    if (r) u.searchParams.set("regional", r);
+    else u.searchParams.delete("regional");
+    if (q.trim()) u.searchParams.set("q", q.trim());
+    else u.searchParams.delete("q");
+    window.history.replaceState(null, "", u);
+  }
   const chosen = selected.map((id) => byId.get(id)).filter((o): o is ReadyOrder => !!o);
 
   const add = (ids: string[]) => setSelected((s) => [...new Set([...s, ...ids])]);
@@ -278,10 +306,33 @@ export function ShippingBoard({
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("solicitacoes.expedicao.prontos", { n: ready.length })}</CardTitle>
+          <CardTitle>{t("solicitacoes.expedicao.prontos", { n: visiveis.length })}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          {ready.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {regionais.length > 1 &&
+                ["", ...regionais].map((r) => (
+                  <Button key={r || "todas"} type="button" size="sm" variant={regional === r ? "default" : "outline"} onClick={() => filtrar(r, busca)}>
+                    {r || t("solicitacoes.expedicao.todasRegionais")}
+                    <span className="ml-1 opacity-70">{r ? ready.filter((o) => o.regional === r).length : ready.length}</span>
+                  </Button>
+                ))}
+              <div className="relative min-w-48 flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  value={busca}
+                  onChange={(e) => filtrar(regional, e.target.value)}
+                  placeholder={t("solicitacoes.expedicao.buscaPh")}
+                  aria-label={t("solicitacoes.expedicao.buscaPh")}
+                  className="pl-8"
+                />
+              </div>
+            </div>
+          )}
           {!ready.length && <p className="text-sm text-muted-foreground">{t("solicitacoes.expedicao.nenhum")}</p>}
+          {ready.length > 0 && !visiveis.length && <p className="text-sm text-muted-foreground">{t("solicitacoes.expedicao.nenhumFiltro")}</p>}
           {groups.map(([code, orders]) => (
             <div key={code} className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -201,7 +201,7 @@ export async function filaExpedicao(actor: Actor) {
         priority: true,
         partial: true,
         separatedAt: true,
-        base: { select: { code: true, name: true, city: true } },
+        base: { select: { code: true, name: true, city: true, regional: { select: { code: true } } } },
         _count: { select: { itens: true } },
       },
     }),
