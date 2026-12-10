@@ -219,6 +219,16 @@ export const ptBR = {
     sair: "Sair do modo suporte",
     bloqueado: "Modo suporte: só visualização. Nada foi alterado.",
   },
+  confirmarRecebimento: {
+    titulo: "Seu pedido chegou?",
+    texto: "A expedição já enviou. Se chegou, confirme o recebimento. Sem isso, a base não consegue fazer um novo pedido.",
+    enviadoEm: "Enviado em {data}",
+    mais: "e mais {n}",
+    chegou: "Sim, chegou",
+    verPedido: "Faltou algo? Abrir o pedido",
+    aindaNao: "Ainda não chegou",
+    aindaNaoDica: "Perguntamos de novo amanhã.",
+  },
   confirmarBase: {
     titulo: "Sua base está certa?",
     texto: "Confira a base cadastrada para você no portal. Os seus pedidos vão para ela.",

@@ -4,7 +4,7 @@ import { card, escapeMd } from "@/lib/feishu/cards";
 import { feishuConfig } from "@/lib/feishu/config";
 import { destinations, enqueue } from "@/lib/feishu/outbox";
 import type { Permission } from "@/lib/permissions/catalog";
-import { avisos, cartaoPedido, ROTA, type EntradaHistorico, type Evento, type Publico } from "./notify-rules";
+import { avisos, cartaoPedido, MAX_ITENS_NO_CARTAO, ROTA, type EntradaHistorico, type Evento, type Publico } from "./notify-rules";
 import { formatNumber, type OutroItem } from "./rules";
 
 type Tx = Prisma.TransactionClient;
@@ -165,7 +165,16 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
     if (mudaOCartao) {
       // Mesmo cartão por destino: se este destino já tem o cartão do pedido, ele é editado em vez de chegar outro.
       const c = cartao({ titulo: a.titulo, corpo: a.corpo });
-      await enqueue(tx, evt, dest, card(c.titulo, c.cor, c.linhas, `${appUrl}${link}`, botao, foto), { refId: s.id });
+      await enqueue(tx, evt, dest, card(c.titulo, c.cor, c.linhas, `${appUrl}${link}`, botao, foto), { refId: s.id, soAtualiza: !!a.pedeRecebimento });
+      if (a.pedeRecebimento) {
+        const itens = s.itens.filter((i) => !i.cancelledAt && i.separated).map((i) => `• ${escapeMd(i.produto.name)}: **${i.separated} ${i.produto.unit}**`);
+        const linhas = [
+          `**Base:** ${escapeMd(s.base.code)} — ${escapeMd(s.base.name)}`,
+          [...itens.slice(0, MAX_ITENS_NO_CARTAO), itens.length > MAX_ITENS_NO_CARTAO ? `… e mais ${itens.length - MAX_ITENS_NO_CARTAO}` : ""].filter(Boolean).join("\n"),
+          "Quando chegar, toque no botão e confirme o recebimento. Sem isso, a base não consegue fazer um novo pedido.",
+        ];
+        await enqueue(tx, "solicitacao.confirmar.base", dest, card(`🚚 ${number} foi enviado. Já chegou?`, "turquoise", linhas, `${appUrl}${link}`, "Confirmar recebimento", foto));
+      }
       for (const d of dest) comCartaoNovo.add(`${d.channel}:${d.target}`);
     } else {
       await enqueue(tx, evt, dest, card(a.titulo, a.cor, [`**Base:** ${escapeMd(s.base.code)} — ${escapeMd(s.base.name)}`, a.corpo ? escapeMd(a.corpo) : ""], `${appUrl}${link}`, botao));

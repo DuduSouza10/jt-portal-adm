@@ -222,6 +222,16 @@ export const zhCN: Messages = {
     sair: "退出支持模式",
     bloqueado: "支持模式：仅可查看，未做任何修改。",
   },
+  confirmarRecebimento: {
+    titulo: "你的物料到了吗？",
+    texto: "发货部门已发货。如已收到，请确认收货；未确认前，网点不能提交新的申领单。",
+    enviadoEm: "发货时间：{data}",
+    mais: "还有 {n} 项",
+    chegou: "是，已收到",
+    verPedido: "有缺少？打开申领单",
+    aindaNao: "还没到",
+    aindaNaoDica: "明天会再次询问。",
+  },
   confirmarBase: {
     titulo: "你的网点正确吗？",
     texto: "请核对系统里为你登记的网点。你的申请会发往这个网点。",

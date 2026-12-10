@@ -46,6 +46,11 @@ describe("quem é avisado", () => {
     expect(publicos(avisos({ tipo: "voltou", from: "APROVADA", to: "PENDENTE" }, ctx({ temAlmoxarifado: false })))).toEqual(["base", "aprovadores"]);
   });
 
+  it("enviada: pede para a base confirmar o recebimento (S28)", () => {
+    const [a] = avisos({ tipo: "status", from: "SEPARADA", to: "ENVIADA", nota: "Viagem: V1" }, ctx());
+    expect(a).toMatchObject({ pedeRecebimento: true, corpo: "Viagem: V1 · Quando chegar, confirme o recebimento." });
+  });
+
   it("enviada e recusada: só a base; recebida: o almoxarifado", () => {
     expect(publicos(avisos({ tipo: "status", from: "SEPARADA", to: "ENVIADA", nota: "Viagem: V1" }, ctx()))).toEqual(["base"]);
     expect(publicos(avisos({ tipo: "status", from: "PENDENTE", to: "RECUSADA", nota: "sem verba" }, ctx({ temAlmoxarifado: false })))).toEqual(["base"]);
