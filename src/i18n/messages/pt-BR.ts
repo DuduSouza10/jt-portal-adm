@@ -1489,7 +1489,82 @@ export const ptBR = {
     pontos: {
       titulo: "Pontos de atenção",
       nenhum: "Nada fora do normal neste mês.",
-      semPedido: "Bases próprias sem pedido no mês:",
+    },
+    excesso: {
+      titulo: "Consumo fora do padrão",
+      sub: "Bases que consumiram um insumo pelo menos 3 vezes acima do normal.",
+      pessoas: "Pessoas",
+      normal: "Normal seria",
+      vezes: "Acima",
+      comparado: "Comparado com",
+      historico: "a própria base",
+      outras: "outras bases",
+      acima: "R$ a mais",
+      mais: "E mais {n} caso(s).",
+      nota: "Normal: a média dos outros meses da base. Sem meses anteriores, o consumo por pessoa das outras bases. É um sinal para conferir, não prova de desperdício.",
+      nenhum: "Nenhuma base consumiu muito acima do normal neste mês.",
+    },
+    ideias: {
+      titulo: "Ideias para o próximo mês",
+      economia: "Voltando ao normal, seriam {v} a menos.",
+    },
+    ideia: {
+      excesso: {
+        problema: "{n} base(s) consumiram muito acima do normal",
+        acao: "Comece por {x}. Pergunte o motivo, conte o que sobrou na base e desconte do próximo pedido.",
+      },
+      unidade: {
+        problema: "{n} pedido(s) com quantidade que parece erro de unidade",
+        acao: "Confira {x}: pode ser pacote pedido como unidade, ou o contrário. Escreva no nome do produto quantas unidades vêm no pacote.",
+      },
+      limite: {
+        problema: "O mesmo insumo passou do normal em várias bases",
+        acao: "Defina um limite por base para {x}, em Produtos, e ligue os limites em Configurações. O sistema segura o pedido que passar dele.",
+      },
+      negociar: {
+        problema: "3 insumos somam {n}% do gasto",
+        acao: "Negocie a compra em volume de {x}. É onde qualquer desconto rende mais.",
+      },
+      falta: {
+        problema: "{n} insumo(s) já prometidos sem saldo para entregar",
+        acao: "Compre ou transfira do outro almoxarifado: {x}. Antes, confira a contagem. Um estoque mínimo em cada um evita repetir.",
+      },
+      corte: {
+        problema: "{n} insumo(s) saíram bem abaixo do que as bases pediram",
+        acao: "Veja {x}: ou falta estoque, ou as bases pedem a mais já esperando o corte. Combine uma quantidade padrão por pessoa.",
+      },
+      fila: {
+        problema: "{n} pedidos separados esperando envio",
+        acao: "Combine dias fixos de envio por rota, comece pelos mais antigos e registre o envio na hora em que o caminhão sair.",
+      },
+      aprovacao: {
+        problema: "Só {n}% das aprovações saíram no prazo",
+        acao: "Reserve dois horários por dia para aprovar, comece pelos urgentes e tenha um substituto para quando você não puder.",
+      },
+      separacao: {
+        problema: "Só {n}% das separações saíram no prazo",
+        acao: "Separe primeiro os urgentes e deixe os insumos mais pedidos perto da bancada. Segunda e terça concentram os pedidos: reforce nesses dias.",
+      },
+      urgentes: {
+        problema: "{n}% dos pedidos foram marcados como urgentes",
+        acao: "Combine com as bases o que é urgente de verdade e peça a contagem antes do insumo acabar. Quando tudo é urgente, nada é.",
+      },
+      cancelados: {
+        problema: "{n}% dos pedidos foram cancelados",
+        acao: "Veja os motivos mais comuns e oriente as bases antes da próxima janela de pedidos.",
+      },
+      confirmar: {
+        problema: "{n} pedidos enviados sem confirmação da base",
+        acao: "Cobre as bases pelo Comunicado no Feishu. Sem confirmar, elas não conseguem fazer um novo pedido e não dá para saber se chegou.",
+      },
+      semCusto: {
+        problema: "{n} insumo(s) consumidos sem preço cadastrado",
+        acao: "Cadastre os preços em Precificação, começando pelos mais consumidos. Sem isso, não dá para saber o gasto real nem onde economizar.",
+      },
+      semUso: {
+        problema: "{n} bases próprias sem nenhum pedido em 6 meses",
+        acao: "Verifique se ainda existem, se estão duplicadas no cadastro ou se continuam pedindo por fora do sistema.",
+      },
     },
     ponto: {
       fila: "{n} pedido(s) separados esperam envio. O mais antigo está parado há {x} dia(s).",
@@ -1499,7 +1574,8 @@ export const ptBR = {
       concentracao: "{x} sozinha soma {n}% do consumo em R$. Vale conferir as quantidades.",
       semCusto: "{n} insumo(s) consumidos sem custo cadastrado: o valor em R$ está menor que o real.",
       falta: "{n} insumo(s) têm mais reservado do que saldo. Precisam de compra ou de conferência do estoque.",
-      semPedido: "{n} base(s) próprias não fizeram pedido no mês.",
+      foraDoPadrao: "{n} base(s) consumiram algum insumo 3 vezes ou mais acima do normal.",
+      semUso: "{n} base(s) próprias sem nenhum pedido nos últimos 6 meses.",
       cancelados: "{n} pedidos cancelados, {x}% dos criados.",
     },
   },

@@ -4,6 +4,7 @@ import { baseScopeWhere, can, type Actor } from "@/lib/permissions/check";
 import { getSlaSettings } from "@/lib/settings";
 import { almoxarifadosWhere } from "@/modules/estoque/queries";
 import { lastMonths, monthKeyOf, monthRange } from "./sla";
+import { consumoForaDoPadrao, ideias } from "./resumo-ideias";
 import { pontosDeAtencao, resumoConsumo, resumoEstoque, resumoPedidos, type ItemConsumo } from "./resumo-rules";
 
 const SAIU = ["SEPARADA", "ENVIADA", "RECEBIDA"] as const;
@@ -20,7 +21,7 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
   const escopo = baseScopeWhere(actor);
   const daBase = { AND: [...(escopo ? [escopo] : []), ...(regionalId ? [{ regionalId }] : [])] };
 
-  const [cfg, pedidos, itens, saldos, bases, fila, aConfirmar, entregas, usuarios] = await Promise.all([
+  const [cfg, pedidos, itens, saldos, bases, fila, aConfirmar, entregas, usuarios, basesSemUso] = await Promise.all([
     getSlaSettings(),
     db.solicitacao.findMany({
       where: { base: daBase, createdAt: { gte: anterior.start, lt: end } },
@@ -35,18 +36,20 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
       select: {
         produtoId: true, requested: true, separated: true, unitCost: true,
         produto: { select: { code: true, name: true, unit: true } },
-        solicitacao: { select: { separatedAt: true, almoxarifadoId: true, base: { select: { code: true, type: true } } } },
+        solicitacao: { select: { separatedAt: true, almoxarifadoId: true, peopleCount: true, base: { select: { code: true, type: true } } } },
       },
     }),
     db.stockBalance.findMany({
       where: { base: { AND: [almoxarifadosWhere(actor), ...(regionalId ? [{ regionalId }] : [])] }, OR: [{ quantity: { gt: 0 } }, { reserved: { gt: 0 } }] },
       select: { quantity: true, reserved: true, avgCost: true, base: { select: { code: true } }, produto: { select: { code: true, name: true, unit: true } } },
     }),
-    db.base.findMany({ where: { ...daBase, active: true, type: { not: "ALMOXARIFADO" } }, select: { code: true, type: true }, orderBy: { code: "asc" } }),
+    db.base.count({ where: { ...daBase, active: true, type: { not: "ALMOXARIFADO" } } }),
     db.solicitacao.findMany({ where: { base: daBase, status: "SEPARADA" }, select: { number: true, separatedAt: true, base: { select: { code: true } } }, orderBy: { separatedAt: "asc" } }),
     db.solicitacao.count({ where: { base: daBase, status: "ENVIADA" } }),
     db.solicitacao.findMany({ where: { base: daBase, shippedAt: { gte: start, lt: end } }, select: { createdAt: true, shippedAt: true, receivedAt: true } }),
     db.user.count({ where: { active: true, bases: { some: { base: daBase } } } }),
+    // As bases pedem em ciclos de meses: não pedir NESTE mês é normal; seis meses sem nenhum pedido, não.
+    db.base.count({ where: { ...daBase, active: true, type: "BASE", solicitacoes: { none: { createdAt: { gte: inicio6, lt: end } } } } }),
   ]);
 
   // Custo do envio; sem envio ainda, o custo médio atual do almoxarifado que separou.
@@ -58,6 +61,7 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
     return {
       base: i.solicitacao.base.code,
       franquia: i.solicitacao.base.type === "FRANQUIA",
+      pessoas: i.solicitacao.peopleCount,
       produto: i.produto,
       pedido: i.requested,
       separado: i.separated ?? 0,
@@ -71,8 +75,7 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
   const antes = resumoPedidos(sla.filter((p) => p.createdAt < start), anterior.key, now, cfg.businessHours, cfg.targets);
   const consumo = resumoConsumo(consumoItens, key, meses);
   const estoque = resumoEstoque(saldos.map((s) => ({ almox: s.base.code, produto: s.produto, fisico: s.quantity, reservado: s.reserved, custo: Number(s.avgCost) })));
-  const pediram = new Set(doMes.porBase.map((b) => b.base));
-  const semPedido = bases.filter((b) => b.type !== "FRANQUIA" && !pediram.has(b.code)).map((b) => b.code);
+  const excessos = consumoForaDoPadrao(consumoItens, key);
   const dias = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length / DIA : null);
   const filaResumo = {
     n: fila.length,
@@ -85,12 +88,22 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
     mesAnterior: anterior.key,
     verValores,
     usuarios,
-    basesAtivas: bases.length,
+    basesAtivas: bases,
     pedidos: doMes,
     antes,
     consumo,
     estoque,
-    semPedido,
+    excessos,
+    ideias: ideias({
+      excessos,
+      consumo,
+      verValores,
+      pedidos: doMes,
+      emFalta: atual ? estoque.emFalta : [],
+      fila: atual ? fila.length : 0,
+      aConfirmar: atual ? aConfirmar : 0,
+      basesSemUso,
+    }),
     fila: filaResumo,
     aConfirmar,
     entregas: {
@@ -106,7 +119,8 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
       pedidos: doMes,
       consumo: verValores ? consumo : null,
       estoque: atual ? estoque : { ...estoque, emFalta: [] },
-      basesSemPedido: semPedido.length,
+      foraDoPadrao: new Set(excessos.map((e) => e.base)).size,
+      basesSemUso,
     }),
   };
 }

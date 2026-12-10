@@ -12,6 +12,8 @@ export type PedidoResumo = SlaOrder & { franquia: boolean };
 export type ItemConsumo = {
   base: string;
   franquia: boolean;
+  /** Pessoas na base, informado no pedido (franquia não informa). */
+  pessoas?: number | null;
   produto: { code: string; name: string; unit: string };
   pedido: number;
   separado: number;
@@ -121,7 +123,7 @@ export function resumoEstoque(saldos: SaldoResumo[]) {
   };
 }
 
-export type Ponto = { tipo: "fila" | "confirmar" | "aprovacao" | "separacao" | "concentracao" | "semCusto" | "falta" | "semPedido" | "cancelados"; n: number; extra?: string };
+export type Ponto = { tipo: "fila" | "confirmar" | "aprovacao" | "separacao" | "concentracao" | "semCusto" | "falta" | "foraDoPadrao" | "semUso" | "cancelados"; n: number; extra?: string };
 
 /** Pontos de atenção gerados dos números, do mais urgente para o menos. Só entra o que merece conversa. */
 export function pontosDeAtencao(d: {
@@ -130,11 +132,13 @@ export function pontosDeAtencao(d: {
   pedidos: ReturnType<typeof resumoPedidos>;
   consumo: ReturnType<typeof resumoConsumo> | null;
   estoque: ReturnType<typeof resumoEstoque>;
-  basesSemPedido: number;
+  foraDoPadrao: number;
+  basesSemUso: number;
 }): Ponto[] {
   const out: Ponto[] = [];
   if (d.fila.n) out.push({ tipo: "fila", n: d.fila.n, extra: String(d.fila.diasMaisAntigo) });
   if (d.estoque.emFalta.length) out.push({ tipo: "falta", n: d.estoque.emFalta.length });
+  if (d.foraDoPadrao) out.push({ tipo: "foraDoPadrao", n: d.foraDoPadrao });
   const { aprovacao, separacao } = d.pedidos.etapas;
   if (aprovacao.okPct != null && aprovacao.okPct < 70) out.push({ tipo: "aprovacao", n: Math.round(aprovacao.okPct) });
   if (separacao.okPct != null && separacao.okPct < 70) out.push({ tipo: "separacao", n: Math.round(separacao.okPct) });
@@ -143,7 +147,7 @@ export function pontosDeAtencao(d: {
   if (d.aConfirmar) out.push({ tipo: "confirmar", n: d.aConfirmar });
   if (d.consumo?.semCusto) out.push({ tipo: "semCusto", n: d.consumo.semCusto });
   if (d.pedidos.criados >= 5 && d.pedidos.cancelados / d.pedidos.criados > 0.15) out.push({ tipo: "cancelados", n: d.pedidos.cancelados, extra: String(Math.round((100 * d.pedidos.cancelados) / d.pedidos.criados)) });
-  if (d.basesSemPedido) out.push({ tipo: "semPedido", n: d.basesSemPedido });
+  if (d.basesSemUso) out.push({ tipo: "semUso", n: d.basesSemUso });
   return out;
 }
 

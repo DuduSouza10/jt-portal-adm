@@ -72,7 +72,7 @@ describe("estoque e pontos de atenção", () => {
   });
   it("só entra o que merece conversa", () => {
     const pedidos = resumoPedidos([pedido()], "2026-12", now, bh, targets);
-    const limpo = { fila: { n: 0, diasMaisAntigo: 0 }, aConfirmar: 0, pedidos, consumo: null, estoque: resumoEstoque([]), basesSemPedido: 0 };
+    const limpo = { fila: { n: 0, diasMaisAntigo: 0 }, aConfirmar: 0, pedidos, consumo: null, estoque: resumoEstoque([]), foraDoPadrao: 0, basesSemUso: 0 };
     expect(pontosDeAtencao(limpo)).toEqual([]);
     const consumo = resumoConsumo([item("A", "x", 8, 10), item("B", "x", 1, 10), item("C", "x", 1, 10)], "2026-12", ["2026-12"]);
     expect(pontosDeAtencao({ ...limpo, consumo, fila: { n: 3, diasMaisAntigo: 9 } })).toEqual([{ tipo: "fila", n: 3, extra: "9" }, { tipo: "concentracao", n: 80, extra: "A" }]);
