@@ -78,6 +78,7 @@ export const PERMISSION_GROUPS = [
     permissions: [
       { key: "produtos.ver", label: "Ver catálogo" },
       { key: "produtos.editar", label: "Criar e editar produtos" },
+      { key: "produtos.excluir", label: "Excluir produtos", description: "Apaga de vez o produto que nunca teve pedido, estoque nem preço." },
       { key: "produtos.precos", label: "Ver valores (R$)" },
       { key: "produtos.precificar", label: "Alterar o preço dos produtos (precificação)" },
     ],

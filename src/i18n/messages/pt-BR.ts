@@ -358,6 +358,7 @@ export const ptBR = {
     produtos: {
       ver: { label: "Ver catálogo", description: "" },
       editar: { label: "Criar e editar produtos", description: "" },
+      excluir: { label: "Excluir produtos", description: "Apaga de vez o produto que nunca teve pedido, estoque nem preço." },
       precos: { label: "Ver e editar preços", description: "" },
     },
     solicitacoes: {
@@ -423,6 +424,13 @@ export const ptBR = {
     limiteFranquia: "Limite por franquia",
     diasBloqueio: "Período e bloqueio (dias)",
     diasDica: "Padrão: 60. Os limites só valem com a chave ligada em Configurações.",
+    excluirTitulo: "Excluir produto",
+    excluirDescricao: "Para produto cadastrado por engano. Excluir apaga o produto de vez e só funciona se ele nunca teve pedido, movimentação de estoque nem alteração de preço; senão, desmarque \"Produto ativo\" acima (ele some das solicitações e o histórico fica).",
+    excluir: "Excluir produto permanentemente",
+    excluirConfirmaTitulo: "Excluir o produto {code} permanentemente?",
+    excluirConfirmaTexto: "{nome} será apagado e não poderá ser recuperado.",
+    excluirConfirmar: "Sim, excluir",
+    excluirCancelar: "Cancelar",
   },
   estrutura: {
     feishu: {
