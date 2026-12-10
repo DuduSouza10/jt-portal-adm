@@ -33,6 +33,8 @@ beforeAll(async () => {
   almox = (await db.base.create({ data: { code: `${tag}-ALM`, name: "Almox", type: "ALMOXARIFADO", regionalId: regional.A } })).id;
   const profile = await db.accessProfile.create({ data: { key: tag.toLowerCase(), name: "Teste", scope: "BASE", permissions: [] } });
   userId = (await db.user.create({ data: { name: "Teste", login: tag.toLowerCase(), profileId: profile.id } })).id;
+  const adm = await db.accessProfile.create({ data: { key: `${tag.toLowerCase()}-adm`, name: "Adm", scope: "GLOBAL", permissions: ["duvidas.responder"] } });
+  await db.user.create({ data: { name: "Adm", login: `${tag.toLowerCase()}-adm`, profileId: adm.id, feishuOpenId: `ou_${tag}adm` } });
 });
 
 afterAll(async () => {
@@ -46,8 +48,8 @@ afterAll(async () => {
   await db.solicitacao.deleteMany({ where: { baseId: { in: baseIds } } });
   await db.shipmentPhoto.deleteMany({ where: { id: { in: sols.map((s) => s.shipmentPhotoId).filter((x): x is string => !!x) } } });
   await db.auditLog.deleteMany({ where: { actorId: userId } });
-  await db.user.deleteMany({ where: { id: userId } });
-  await db.accessProfile.deleteMany({ where: { key: tag.toLowerCase() } });
+  await db.user.deleteMany({ where: { login: { startsWith: tag.toLowerCase() } } });
+  await db.accessProfile.deleteMany({ where: { key: { startsWith: tag.toLowerCase() } } });
   await db.base.deleteMany({ where: { id: { in: baseIds } } });
   await db.regional.deleteMany({ where: { code: { startsWith: tag } } });
   await db.$disconnect();
@@ -94,6 +96,17 @@ describe("fotos dos envios", () => {
     await enviar([c.id], `${tag}-V3`);
     await receber(daBase("A"), c.id, null);
     expect(await ids(daBase("A"))).toEqual([a.id]);
+
+    // Admin é avisado da confirmação: sino e privado do Feishu.
+    const sino = await db.notification.findFirstOrThrow({ where: { refId: c.id, user: { login: `${tag.toLowerCase()}-adm` } } });
+    expect(sino.title).toMatch(/^✅ .* confirmou o recebimento de SOL-/);
+    expect(await db.feishuOutbox.count({ where: { refId: c.id, event: "solicitacao.recebida.suporte", channel: "user", target: `ou_${tag}adm` } })).toBe(1);
+    const lista = async (situacao: "aguardando" | "recebido") => fotosDosEnvios(actor(), { q: tag, situacao, page: 1, pageSize: 50 });
+    const rec = await lista("recebido");
+    expect(rec.fotos.flatMap((f) => f.solicitacoes.map((x) => x.id))).toEqual([c.id]);
+    expect(rec.fotos[0].solicitacoes[0].eventos.find((e) => e.toStatus === "RECEBIDA")?.actor?.name).toBe("Teste");
+    expect([rec.recebidos, rec.aguardando]).toEqual([1, 2]);
+    expect((await lista("aguardando")).fotos).toHaveLength(2);
   });
 
   it("a base abre a foto do pedido dela e não a da outra", async () => {

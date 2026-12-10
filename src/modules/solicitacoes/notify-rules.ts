@@ -148,7 +148,11 @@ export function avisos(e: Evento, c: Contexto): Aviso[] {
           // S28: pede para a base confirmar quando chegar.
           return [{ ...statusDaBase("ENVIADA", [e.nota, "Quando chegar, confirme o recebimento."].filter(Boolean).join(" · ")), pedeRecebimento: true }];
         case "RECEBIDA":
-          return [{ publico: "separacao", titulo: `${n}: recebida pela base`, corpo: cut(e.nota ?? ""), cor: "green", link: "pedido" }];
+          // S28: Admin e Dev sabem de cada confirmação, no sino e no privado; o grupo da regional segue recebendo.
+          return [
+            { publico: "suporte", titulo: `✅ ${c.baseCode} confirmou o recebimento de ${n}`, corpo: cut(`Por ${c.atorNome}.${e.nota ? ` Observação: ${e.nota}` : ""}`), cor: "green", link: "pedido" },
+            { publico: "separacao", titulo: `${n}: recebida pela base`, corpo: cut(e.nota ?? ""), cor: "green", link: "pedido" },
+          ];
         default:
           return [];
       }
