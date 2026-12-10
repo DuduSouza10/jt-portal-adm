@@ -28,6 +28,7 @@ export const NAV_ITEMS: NavItem[] = [
   // ---- Estoque (Diogo)
   { href: "/estoque", label: "Estoque", description: "Saldos, entradas, saídas e inventário", permissions: ["estoque.ver"], section: "gestao" },
   { href: "/relatorios", label: "Relatórios", description: "SLA das solicitações, valores e gasto por base", permissions: ["relatorios.ver"], section: "gestao" },
+  { href: "/relatorios/resumo", label: "Resumo mensal", description: "Slides prontos do mês, por regional", permissions: ["relatorios.ver"], section: "gestao" },
 
   // ---- Administração (núcleo)
   { href: "/admin/usuarios", label: "Usuários", description: "Contas, bases e redefinição de senha", permissions: ["usuarios.ver"], section: "admin" },
