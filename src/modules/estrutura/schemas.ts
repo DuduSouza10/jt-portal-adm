@@ -29,6 +29,7 @@ export const baseSchema = z.object({
   state: optionalText.transform((v) => v?.toUpperCase() ?? null),
   address: optionalText,
   feishuChatId: chatId,
+  centroCusto: optionalText,
   active: checkbox,
 });
 export type BaseInput = z.infer<typeof baseSchema>;

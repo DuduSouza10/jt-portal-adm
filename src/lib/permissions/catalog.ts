@@ -79,6 +79,16 @@ export const PERMISSION_GROUPS = [
     ],
   },
 
+  {
+    module: "ativos",
+    label: "Ativos (patrimônio)",
+    owner: "Diogo",
+    permissions: [
+      { key: "ativos.ver", label: "Ver ativos", description: "Dentro do alcance do perfil." },
+      { key: "ativos.operar", label: "Cadastrar ativos" },
+    ],
+  },
+
   // --------------------------------------------------------------- Operação (Eduardo)
   {
     module: "produtos",

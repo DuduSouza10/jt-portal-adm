@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import { db } from "@/lib/db";
+import { requirePermission } from "@/lib/auth/session";
+import { baseScopeWhere } from "@/lib/permissions/check";
+import { getT } from "@/i18n/server";
+import { ActionForm } from "@/components/action-form";
+import { Field } from "@/components/form-field";
+import { PageHeader } from "@/components/page-header";
+import { Card, CardContent } from "@/components/ui/card";
+import { SelectBox } from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
+import { tiposDeAtivo } from "@/modules/ativos/queries";
+import { ATIVO_ESTADOS } from "@/modules/ativos/rules";
+import { cadastrarAtivoAction } from "../actions";
+import { PlaquetaInput } from "./plaqueta-input";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("ativos.novo.titulo") };
+}
+
+const OPCIONAIS = ["marca", "modelo", "serie", "imei", "local", "notaFiscal", "observacao"] as const;
+
+export default async function NovoAtivoPage() {
+  const user = await requirePermission("ativos.operar");
+  const t = await getT();
+  const scope = baseScopeWhere(user);
+  const [tipos, bases] = await Promise.all([
+    tiposDeAtivo(),
+    db.base.findMany({ where: { active: true, type: { not: "FRANQUIA" }, ...(scope && { AND: [scope] }) }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
+  ]);
+  return (
+    <div className="space-y-4">
+      <PageHeader title={t("ativos.novo.titulo")} description={t("ativos.novo.descricao")} back={{ href: "/ativos", label: t("nav.ativos.label") }} />
+      <Card className="max-w-3xl">
+        <CardContent>
+          <ActionForm action={cadastrarAtivoAction}>
+            <Field label={t("ativos.campo.plaqueta")} htmlFor="plaqueta">
+              <PlaquetaInput />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label={t("ativos.campo.tipo")} htmlFor="tipoId">
+                <SelectBox id="tipoId" name="tipoId" defaultValue="" required>
+                  <option value="" disabled>
+                    {t("comum.escolha")}
+                  </option>
+                  {tipos.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.nome}
+                    </option>
+                  ))}
+                </SelectBox>
+              </Field>
+              <Field label={t("ativos.campo.base")} htmlFor="baseId">
+                <SelectBox id="baseId" name="baseId" defaultValue="" required>
+                  <option value="" disabled>
+                    {t("comum.escolha")}
+                  </option>
+                  {bases.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.code} · {b.name}
+                    </option>
+                  ))}
+                </SelectBox>
+              </Field>
+              <Field label={t("ativos.campo.estado")} htmlFor="estado">
+                <SelectBox id="estado" name="estado" defaultValue="BOM">
+                  {ATIVO_ESTADOS.map((e) => (
+                    <option key={e} value={e}>
+                      {t(`ativos.estado.${e}`)}
+                    </option>
+                  ))}
+                </SelectBox>
+              </Field>
+              {OPCIONAIS.map((c) => (
+                <Field key={c} label={t(`ativos.campo.${c}`)} htmlFor={c}>
+                  <Input id={c} name={c} maxLength={200} />
+                </Field>
+              ))}
+            </div>
+          </ActionForm>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

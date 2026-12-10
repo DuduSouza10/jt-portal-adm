@@ -27,6 +27,7 @@ export function PedidoForm({
   produtos: todos,
   disponivel,
   almoxes,
+  tiposAtivo = [],
 }: {
   bases: Base[];
   produtos: Produto[];
@@ -34,6 +35,8 @@ export function PedidoForm({
   disponivel: Record<string, string[]>;
   /** Códigos dos almoxarifados ativos de cada regional (só para explicar quando não há nada). */
   almoxes: Record<string, string[]>;
+  /** A1: ativos (notebook, PDA...) que podem ser pedidos junto. */
+  tiposAtivo?: { id: string; nome: string }[];
 }) {
   const t = useT();
   const tm = useServerMessage();
@@ -64,14 +67,18 @@ export function PedidoForm({
   // Linha com produto do cadastro vira item; linha só com texto digitado vira "fora do cadastro" (segue como texto).
   const itens = linhas.filter((l) => l.produtoId).map((l) => ({ produtoId: l.produtoId, quantity: Number(l.quantity) }));
   const outros = linhas.filter((l) => !l.produtoId && l.livre).map((l) => ({ nome: l.livre, quantity: Number(l.quantity) }));
+  const [pecas, setPecas] = useState<{ key: number; tipoId: string; quantity: string }[]>([]);
+  const ativos = pecas.filter((a) => a.tipoId).map((a) => ({ tipoId: a.tipoId, quantity: Number(a.quantity) }));
+  const mudarPeca = (key: number, patch: { tipoId?: string; quantity?: string }) => setPecas((as) => as.map((a) => (a.key === key ? { ...a, ...patch } : a)));
   const soQtd = linhas.some((l) => !l.produtoId && !l.livre && l.quantity); // quantidade sem insumo
   const invalid =
-    itens.length + outros.length === 0 || [...itens, ...outros].some((i) => !(i.quantity > 0)) || soQtd || !!base?.cicloAte || !!base?.emAndamento || !!base?.jaFez || !!base?.foraDoDia;
+    itens.length + outros.length + ativos.length === 0 || [...itens, ...outros, ...ativos].some((i) => !(i.quantity > 0)) || soQtd || !!base?.cicloAte || !!base?.emAndamento || !!base?.jaFez || !!base?.foraDoDia;
 
   return (
     <form {...formProps} className="space-y-4">
       <input type="hidden" name="itens" value={JSON.stringify(itens)} />
       <input type="hidden" name="outros" value={JSON.stringify(outros)} />
+      <input type="hidden" name="ativos" value={JSON.stringify(ativos)} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("solicitacoes.nova.base")} htmlFor="baseId">
@@ -203,6 +210,40 @@ export function PedidoForm({
           <Plus /> {t("solicitacoes.nova.adicionar")}
         </Button>
       </div>
+
+      {tiposAtivo.length > 0 && (
+        <div className="space-y-2 rounded-lg border p-3">
+          <div>
+            <p className="text-sm font-medium">{t("ativos.pedido.titulo")}</p>
+            <p className="text-xs text-muted-foreground">{t("ativos.pedido.ajuda")}</p>
+          </div>
+          {pecas.map((a) => (
+            <div key={a.key} className="flex items-start gap-2">
+              <div className="flex-1">
+                <SelectBox value={a.tipoId} onValueChange={(v) => mudarPeca(a.key, { tipoId: v })} aria-label={t("ativos.pedido.qual")}>
+                  <option value="" disabled>
+                    {t("ativos.pedido.qual")}
+                  </option>
+                  {tiposAtivo
+                    .filter((x) => x.id === a.tipoId || !pecas.some((o) => o.tipoId === x.id))
+                    .map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.nome}
+                      </option>
+                    ))}
+                </SelectBox>
+              </div>
+              <Input type="number" min={1} max={20} step={1} inputMode="numeric" value={a.quantity} aria-label={t("solicitacoes.nova.qtd")} onChange={(e) => mudarPeca(a.key, { quantity: e.target.value })} className="w-28" />
+              <Button type="button" variant="ghost" size="icon" aria-label={t("solicitacoes.nova.remover")} onClick={() => setPecas((as) => as.filter((x) => x.key !== a.key))}>
+                <Trash2 />
+              </Button>
+            </div>
+          ))}
+          <Button type="button" variant="outline" size="sm" onClick={() => setPecas((as) => [...as, { key: nextKey.current++, tipoId: "", quantity: "1" }])}>
+            <Plus /> {t("ativos.pedido.adicionar")}
+          </Button>
+        </div>
+      )}
 
       <Field label={t("solicitacoes.nova.observacao")} htmlFor="notes">
         <Textarea id="notes" name="notes" maxLength={500} rows={2} />

@@ -18,6 +18,7 @@ const NAV_KEY: Record<string, keyof Messages["nav"]> = {
   "/minhas-bases": "minhasBases",
   "/precificacao": "precificacao",
   "/estoque": "estoque",
+  "/ativos": "ativos",
   "/admin/usuarios": "usuarios",
   "/admin/perfis": "perfis",
   "/admin/estrutura": "estrutura",

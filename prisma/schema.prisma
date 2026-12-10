@@ -75,6 +75,11 @@ model Base {
   bloqueiosProduto      BloqueioProduto[]
   liberacoesDia         LiberacaoDia[]
 
+  // módulo ativos
+  /// Opção EXATA do centro de custo no Feishu Base da matriz (ex.: "ABC 01 SP - 000000").
+  centroCusto String?
+  ativos      Ativo[]
+
   @@index([regionalId])
   @@index([type, active])
 }
@@ -155,6 +160,9 @@ model User {
   // modo suporte (E31)
   suportesPedidos   SuporteAcesso[] @relation("SuporteQuemVe")
   suportesRecebidos SuporteAcesso[] @relation("SuporteAlvo")
+
+  // módulo ativos
+  ativosResponsavel Ativo[]
 
   @@index([profileId])
   @@index([active, name])
@@ -476,6 +484,7 @@ model Solicitacao {
   itens         SolicitacaoItem[]
   eventos       SolicitacaoEvento[]
   cartoesFeishu FeishuCartao[]
+  ativos        SolicitacaoAtivo[]
 
   @@index([baseId, createdAt])
   @@index([status, almoxarifadoId])
@@ -726,4 +735,149 @@ model Anexo {
   duvidas DuvidaMensagem[]
 
   @@index([createdAt])
+}
+
+// ===========================================================================
+// MÓDULO ATIVOS / PATRIMÔNIO (Diogo)
+// Ver docs/ativos-plano.md e docs/regras-de-negocio.md → "Ativos".
+// ===========================================================================
+
+enum AtivoStatus {
+  ESTOQUE
+  EM_OPERACAO
+  OCIOSO
+  RESERVADO // separado para um pedido, ainda não enviado
+  EM_TRANSITO // enviado: já está na base e no nome de quem pediu, falta confirmar o recebimento
+  BAIXA
+}
+
+enum AtivoEstado {
+  NOVO
+  BOM
+  REGULAR
+  EM_MANUTENCAO
+  SUCATA
+}
+
+enum AtivoMovTipo {
+  CADASTRO
+  SEPARACAO
+  ENVIO
+  RECEBIMENTO
+  ESTORNO
+}
+
+/// Lista oficial de descrições (Notebook, PDA...).
+model AtivoTipo {
+  id          String  @id @default(cuid())
+  nome        String  @unique
+  solicitavel Boolean @default(true) // aparece em "Solicitar insumos"
+  active      Boolean @default(true)
+
+  ativos Ativo[]
+  linhas SolicitacaoAtivo[]
+}
+
+/// Uma plaqueta = um ativo. Base, responsável e status só mudam pelas funções de movimentação, nunca pela ficha.
+model Ativo {
+  id            String      @id @default(cuid())
+  plaqueta      String      @unique // sempre maiúscula, sem espaço
+  tipoId        String
+  baseId        String
+  responsavelId String?
+  status        AtivoStatus @default(ESTOQUE)
+  estado        AtivoEstado @default(BOM)
+  local         String?
+  marca         String?
+  modelo        String?
+  serie         String?
+  imei          String?
+  notaFiscal    String?
+  observacao    String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  tipo          AtivoTipo           @relation(fields: [tipoId], references: [id])
+  base          Base                @relation(fields: [baseId], references: [id])
+  responsavel   User?               @relation(fields: [responsavelId], references: [id], onDelete: SetNull)
+  movimentacoes AtivoMovimentacao[]
+  linhas        SolicitacaoAtivo[]
+  fotos         AtivoFoto[]
+  syncs         FeishuSyncAtivo[]
+
+  @@index([baseId, status])
+  @@index([tipoId])
+  @@index([responsavelId])
+}
+
+/// Histórico do ativo: só recebe linhas novas. Guarda os textos da época (base e nome), para não mudar com o cadastro.
+model AtivoMovimentacao {
+  id                String       @id @default(cuid())
+  ativoId           String
+  tipo              AtivoMovTipo
+  baseAntes         String?
+  baseDepois        String
+  responsavelAntes  String?
+  responsavelDepois String?
+  solicitacaoId     String?
+  actorId           String?
+  actorNome         String
+  nota              String?
+  createdAt         DateTime     @default(now())
+
+  ativo Ativo @relation(fields: [ativoId], references: [id])
+
+  @@index([ativoId, createdAt])
+}
+
+/// Ativo pedido numa solicitação: uma linha por peça (2 notebooks = 2 linhas). A plaqueta entra na separação.
+model SolicitacaoAtivo {
+  id                 String       @id @default(cuid())
+  solicitacaoId      String
+  tipoId             String
+  ativoId            String?
+  // como o ativo estava antes deste pedido, para "Voltar etapa" desfazer
+  statusAntes        AtivoStatus?
+  baseAntesId        String?
+  responsavelAntesId String?
+  cancelledAt        DateTime?
+  cancelNote         String?
+
+  solicitacao Solicitacao @relation(fields: [solicitacaoId], references: [id], onDelete: Cascade)
+  tipo        AtivoTipo   @relation(fields: [tipoId], references: [id])
+  ativo       Ativo?      @relation(fields: [ativoId], references: [id])
+
+  @@index([solicitacaoId])
+  @@index([ativoId])
+}
+
+/// Foto da plaqueta, tirada na separação. PROVISÓRIO no banco (piloto): antes de publicar vai para o armazenamento de arquivos.
+model AtivoFoto {
+  id            String   @id @default(cuid())
+  ativoId       String? // null = enviada, mas a separação ainda não foi confirmada
+  solicitacaoId String?
+  mime          String
+  data          Bytes
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  ativo Ativo? @relation(fields: [ativoId], references: [id])
+
+  @@index([ativoId])
+  @@index([createdAt])
+}
+
+/// Fila da sincronização com o Feishu Base da matriz. Hoje só SIMULACAO: registra o que mudaria lá, sem enviar nada.
+model FeishuSyncAtivo {
+  id         String   @id @default(cuid())
+  ativoId    String
+  campos     Json // { campo do Feishu: { de, para } }
+  pendencias Json // o que falta para poder enviar (lista de textos)
+  status     String   @default("SIMULACAO")
+  createdAt  DateTime @default(now())
+
+  ativo Ativo @relation(fields: [ativoId], references: [id])
+
+  @@index([createdAt])
+  @@index([ativoId])
 }

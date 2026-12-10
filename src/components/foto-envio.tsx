@@ -6,10 +6,10 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui
 import { useT } from "@/i18n/client";
 
 /** Foto do envio: miniatura que abre ampliada, com Baixar, X e Esc. */
-export function FotoEnvio({ id, alt, arquivo }: { id: string; alt: string; arquivo: string }) {
+export function FotoEnvio({ id, alt, arquivo, rota = "/api/fotos-envio" }: { id: string; alt: string; arquivo: string; rota?: "/api/fotos-envio" | "/api/ativos/fotos" }) {
   const t = useT();
   const [aberta, setAberta] = useState(false);
-  const src = `/api/fotos-envio/${id}`;
+  const src = `${rota}/${id}`;
   const botao = "grid size-10 place-items-center rounded-full bg-black/70 text-white hover:bg-black/90";
   return (
     <>

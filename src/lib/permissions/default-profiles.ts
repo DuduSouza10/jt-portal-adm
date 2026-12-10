@@ -34,7 +34,7 @@ export const DEFAULT_PROFILES: DefaultProfile[] = [
     scope: "GLOBAL",
     permissions: [
       "usuarios.ver", "usuarios.editar", "usuarios.excluir", "perfis.gerenciar", "suporte.ver_como", "estrutura.ver", "estrutura.editar", "bases.escolher", "auditoria.ver", "integracoes.gerenciar", "comunicados.enviar", "configuracoes.editar",
-      "estoque.ver", "estoque.movimentar", "estoque.inventario",
+      "estoque.ver", "estoque.movimentar", "estoque.inventario", "ativos.ver", "ativos.operar",
       "produtos.ver", "produtos.editar", "produtos.precos", "produtos.precificar",
       "solicitacoes.criar", "solicitacoes.ver", "solicitacoes.aprovar", "solicitacoes.excluir", "solicitacoes.liberar",
       "expedicao.separar", "expedicao.enviar", "relatorios.ver", "franquias.ver", "franquias.estoque", "duvidas.responder",
@@ -53,7 +53,7 @@ export const DEFAULT_PROFILES: DefaultProfile[] = [
     name: "Almoxarifado",
     description: "Separa, envia e controla o estoque.",
     scope: "REGIONAL",
-    permissions: ["produtos.ver", "solicitacoes.ver", "expedicao.separar", "expedicao.enviar", "estoque.ver", "estoque.movimentar", "estoque.inventario"],
+    permissions: ["produtos.ver", "solicitacoes.ver", "expedicao.separar", "expedicao.enviar", "estoque.ver", "estoque.movimentar", "estoque.inventario", "ativos.ver", "ativos.operar"],
   },
   {
     // Só a expedição: vê o que já foi separado e está aguardando envio, e confirma o envio (E9).

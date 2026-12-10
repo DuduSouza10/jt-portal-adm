@@ -1,0 +1,67 @@
+/** Regras puras dos ativos (patrimônio). Testadas em rules.test.ts. */
+
+export const ATIVO_STATUS = ["ESTOQUE", "EM_OPERACAO", "OCIOSO", "RESERVADO", "EM_TRANSITO", "BAIXA"] as const;
+export type AtivoStatus = (typeof ATIVO_STATUS)[number];
+export const ATIVO_ESTADOS = ["NOVO", "BOM", "REGULAR", "EM_MANUTENCAO", "SUCATA"] as const;
+export type AtivoEstado = (typeof ATIVO_ESTADOS)[number];
+
+/** Como a plaqueta é guardada: maiúscula e sem espaço. Se o QR trouxer um link, vale o último trecho. */
+export function normalizarPlaqueta(lido: string) {
+  const limpo = lido.trim().split(/[?#]/)[0].replace(/\/+$/, "");
+  return (limpo.split("/").pop() ?? "").replace(/\s+/g, "").toUpperCase();
+}
+
+/** HQ00001234, ABC1100001, SP04000001, MG06000001, XYZ1200001: prefixo de letra e terminação numérica. */
+export const plaquetaValida = (p: string) => /^[A-Z][A-Z0-9]{0,4}\d{5,9}$/.test(p);
+
+/** Motivo para o ativo não poder ser separado agora, ou null. */
+export function erroParaSeparar(a: { plaqueta: string; status: AtivoStatus; estado: AtivoEstado }): string | null {
+  if (a.status === "BAIXA") return `O ativo ${a.plaqueta} está em baixa e não pode ser enviado.`;
+  if (a.estado === "SUCATA") return `O ativo ${a.plaqueta} está como sucata e não pode ser enviado.`;
+  if (a.estado === "EM_MANUTENCAO") return `O ativo ${a.plaqueta} está em manutenção e não pode ser enviado.`;
+  if (a.status === "RESERVADO") return `O ativo ${a.plaqueta} já está separado em outro pedido.`;
+  if (a.status === "EM_TRANSITO") return `O ativo ${a.plaqueta} está em trânsito: falta confirmarem o recebimento dele.`;
+  return null;
+}
+
+// ------------------------------------------------------------------ Feishu Base da matriz
+
+/**
+ * Nome dos campos na tabela da matriz. A PLAQUETA veio confirmada no pedido; os outros são os nomes em português do
+ * pedido e precisam ser conferidos com a lista real de campos antes de ligar o envio.
+ */
+export const CAMPOS_FEISHU = {
+  plaqueta: "Plaqueta 资产标签",
+  centroCusto: "Centro de Custo",
+  status: "Status Ativo",
+  usuario: "Usuário (Uso Próprio)",
+} as const;
+
+/** "Reservado" é só nosso: para a matriz, vale o status que o ativo tinha antes da separação. */
+export type StatusMatriz = Exclude<AtivoStatus, "RESERVADO">;
+
+/** A matriz não tem "reservado" nem "em trânsito": quando sai para a base, já é EM OPERAÇÃO no nome da pessoa. */
+export const STATUS_FEISHU: Record<StatusMatriz, string> = {
+  ESTOQUE: "ESTOQUE",
+  EM_OPERACAO: "EM OPERAÇÃO",
+  EM_TRANSITO: "EM OPERAÇÃO",
+  OCIOSO: "OCIOSO",
+  BAIXA: "BAIXA",
+};
+
+export type RetratoFeishu = { centroCusto: string | null; baseCode: string; status: StatusMatriz; pessoa: { nome: string; feishuOpenId: string | null } | null };
+
+/** O que mudaria no registro da matriz (só os campos diferentes) e o que falta para poder enviar. */
+export function simularFeishu(antes: RetratoFeishu, depois: RetratoFeishu) {
+  const cc = (r: RetratoFeishu) => r.centroCusto ?? `(sem CC: ${r.baseCode})`;
+  const pares: [string, string, string][] = [
+    [CAMPOS_FEISHU.centroCusto, cc(antes), cc(depois)],
+    [CAMPOS_FEISHU.status, STATUS_FEISHU[antes.status], STATUS_FEISHU[depois.status]],
+    [CAMPOS_FEISHU.usuario, antes.pessoa?.nome ?? "", depois.pessoa?.nome ?? ""],
+  ];
+  const campos = Object.fromEntries(pares.filter(([, de, para]) => de !== para).map(([c, de, para]) => [c, { de, para }]));
+  const pendencias: string[] = [];
+  if (!depois.centroCusto) pendencias.push(`A base ${depois.baseCode} está sem centro de custo.`);
+  if (depois.pessoa && !depois.pessoa.feishuOpenId) pendencias.push(`${depois.pessoa.nome} ainda não entrou pelo Feishu: falta o ID da pessoa.`);
+  return { campos, pendencias };
+}

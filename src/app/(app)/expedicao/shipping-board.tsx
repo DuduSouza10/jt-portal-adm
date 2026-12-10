@@ -10,6 +10,7 @@ import type { Locale } from "@/i18n/config";
 import type { Prioridade } from "@/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { compressPhoto } from "@/lib/compress-photo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,22 +43,6 @@ export type ShippedOrder = {
 const time = (iso: string, locale: Locale) => new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const dateTime = (iso: string, locale: Locale) =>
   new Date(iso).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-
-/** Reduz a foto no próprio aparelho (lado maior até 1600 px, JPEG) antes de enviar: ~150–300 KB. */
-async function compressPhoto(file: File): Promise<Blob> {
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bmp.width * scale);
-    canvas.height = Math.round(bmp.height * scale);
-    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.72));
-    return blob ?? file;
-  } catch {
-    return file; // navegador sem suporte: manda o original (até 3 MB)
-  }
-}
 
 export function ShippingBoard({
   ready,

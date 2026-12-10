@@ -4,7 +4,7 @@ import { ChatAnexo, ChatComposer } from "@/components/chat-composer";
 import { FotoEnvio } from "@/components/foto-envio";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, Printer, Truck, TriangleAlert } from "lucide-react";
+import { Check, Laptop, Printer, Truck, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -55,7 +55,8 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
   const itensAprovados = s.itens.filter((i) => (i.approved ?? 0) > 0);
   // S17: itens cancelados ficam à mostra (riscados, com o motivo) mas não entram na aprovação.
   const itensValem = s.itens.filter((i) => !i.cancelledAt);
-  const valem = itensValem.length + outros.filter((o) => !o.cancelado).length;
+  const ativosValem = s.ativos.filter((a) => !a.cancelledAt);
+  const valem = itensValem.length + ativosValem.length + outros.filter((o) => !o.cancelado).length;
   const podeTirarItem = pode("aprovar") && valem > 1;
   // S21: quem aprova muda a quantidade pedida enquanto o pedido aguarda aprovação.
   const podeEditarQtd = pode("aprovar");
@@ -141,7 +142,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
 
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-4">
-          <Card className="py-0">
+          {(s.itens.length > 0 || s.ativos.length === 0) && <Card className="py-0">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -178,7 +179,46 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                 ))}
               </TableBody>
             </Table>
-          </Card>
+          </Card>}
+
+          {/* A1: ativos pedidos junto, uma linha por peça; a plaqueta e a foto aparecem depois da separação. */}
+          {s.ativos.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Laptop className="size-4" aria-hidden /> {t("ativos.pedido.titulo")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="divide-y text-sm">
+                  {s.ativos.map((a) => (
+                    <li key={a.id} className="flex items-center gap-3 py-2">
+                      <div className="flex-1">
+                        <p className={cn("font-medium", a.cancelledAt && "text-muted-foreground line-through")}>
+                          {a.tipo.nome} {a.ativo && <span className="font-normal text-muted-foreground">{[a.ativo.marca, a.ativo.modelo].filter(Boolean).join(" ")}</span>}
+                        </p>
+                        {a.cancelledAt ? (
+                          <p className="text-xs text-destructive">
+                            {t("solicitacoes.detalhe.itemCancelado")}: {a.cancelNote}
+                          </p>
+                        ) : a.ativo ? (
+                          <p className="font-mono text-xs">{can(user, "ativos.ver") ? <Link className="underline underline-offset-2" href={`/ativos/${a.ativo.id}`}>{a.ativo.plaqueta}</Link> : a.ativo.plaqueta}</p>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">{t("ativos.pedido.semPlaqueta")}</p>
+                        )}
+                        {!a.cancelledAt && podeTirarItem && <CancelarItemForm id={s.id} action={cancelarItemAction} ativo={a.id} />}
+                      </div>
+                      {a.ativo?.fotos[0] && (
+                        <div className="w-24 overflow-hidden rounded-md border">
+                          <FotoEnvio rota="/api/ativos/fotos" id={a.ativo.fotos[0].id} alt={t("ativos.separar.fotoDe", { tipo: a.tipo.nome })} arquivo={`${a.ativo.plaqueta}.jpg`} />
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
 
           {outros.length > 0 && (
             <Card className="gap-0 overflow-hidden border-warning/40 py-0">
@@ -411,6 +451,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                   submitLabel={t("solicitacoes.detalhe.separadoEnviar")}
                   colLabel={t("solicitacoes.detalhe.col.separado")}
                   itens={itensAprovados.map((i) => ({ produtoId: i.produtoId, code: i.produto.code, name: i.produto.name, unit: i.produto.unit, max: i.approved! }))}
+                  ativos={ativosValem.map((a) => ({ id: a.id, tipoId: a.tipoId, tipo: a.tipo.nome }))}
                 />
               </CardContent>
             </Card>

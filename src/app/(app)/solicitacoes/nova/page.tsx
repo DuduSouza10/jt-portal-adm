@@ -10,6 +10,7 @@ import { fmtDateTime } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { can } from "@/lib/permissions/check";
+import { tiposDeAtivo } from "@/modules/ativos/queries";
 import { PedidoForm } from "./pedido-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,7 +27,7 @@ export default async function NovaSolicitacaoPage() {
   const soFranquia = lista.length > 0 && lista.every((b) => b.type === "FRANQUIA");
   if (soFranquia && can(user, "franquias.ver")) redirect("/franquias/lacres");
   const listaBases = soFranquia ? lista : lista.filter((b) => b.type !== "FRANQUIA");
-  const [produtos, cfg, disponivel, almoxes] = await Promise.all([produtosParaPedir({ lacres: soFranquia ? false : "todos" }), getPedidoSettings(), disponivelPorRegional(), almoxarifadosPorRegional()]);
+  const [tiposAtivo, produtos, cfg, disponivel, almoxes] = await Promise.all([soFranquia ? [] : tiposDeAtivo("solicitaveis"), produtosParaPedir({ lacres: soFranquia ? false : "todos" }), getPedidoSettings(), disponivelPorRegional(), almoxarifadosPorRegional()]);
   // S1/S20: mostra antes de montar o pedido se a base está no ciclo (quem aprova não entra no ciclo).
   const isento = isExempt(user);
   const bases = await Promise.all(
@@ -52,12 +53,12 @@ export default async function NovaSolicitacaoPage() {
       />
       {bases.length === 0 ? (
         <EmptyState>{t("solicitacoes.nova.semBase")}</EmptyState>
-      ) : produtos.length === 0 ? (
+      ) : produtos.length + tiposAtivo.length === 0 ? (
         <EmptyState>{t("solicitacoes.nova.semProdutos")}</EmptyState>
       ) : (
         <Card className="max-w-4xl">
           <CardContent>
-            <PedidoForm bases={bases} produtos={comSaldo(produtos, disponivel)} disponivel={idsComSaldo(disponivel)} almoxes={almoxes} />
+            <PedidoForm bases={bases} produtos={comSaldo(produtos, disponivel)} disponivel={idsComSaldo(disponivel)} almoxes={almoxes} tiposAtivo={tiposAtivo} />
           </CardContent>
         </Card>
       )}

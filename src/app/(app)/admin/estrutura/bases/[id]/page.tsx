@@ -87,6 +87,9 @@ export default async function BaseEditPage(props: PageProps<"/admin/estrutura/ba
               <Field label={t("estrutura.endereco")} htmlFor="address">
                 <Input id="address" name="address" defaultValue={base?.address ?? ""} />
               </Field>
+              <Field label={t("estrutura.centroCusto")} htmlFor="centroCusto" hint={t("estrutura.centroCustoDica")}>
+                <Input id="centroCusto" name="centroCusto" maxLength={120} defaultValue={base?.centroCusto ?? ""} />
+              </Field>
             </Secao>
             <Secao titulo={t("estrutura.secao.feishu")} descricao={t("estrutura.secao.feishuBaseDica")}>
               <Field label={t("estrutura.grupoFeishu")} htmlFor="feishuChatId" hint={t("estrutura.grupoFeishuDica")}>

@@ -57,7 +57,7 @@ export default async function SeparacaoPage() {
                   <TableCell>
                     <StatusBadge status={s.status} />
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{s._count.itens}</TableCell>
+                  <TableCell className="text-right tabular-nums">{s._count.itens + s._count.ativos}</TableCell>
                   <TableCell className="text-muted-foreground">{fmtDateTime(s.approvedAt, t.locale)}</TableCell>
                 </TableRow>
               ))}
