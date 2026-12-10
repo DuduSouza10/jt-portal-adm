@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
-import { Card, CardContent } from "@/components/ui/card";
+import { can } from "@/lib/permissions/check";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ActionForm } from "@/components/action-form";
 import { CheckField, Field } from "@/components/form-field";
@@ -11,6 +12,7 @@ import { getT } from "@/i18n/server";
 import { Combobox } from "@/components/ui/combobox";
 import { UNIDADES_COMUNS } from "@/modules/produtos/schemas";
 import { saveProdutoAction } from "../actions";
+import { ExcluirProduto } from "./excluir-produto";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -18,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ProdutoEditPage(props: PageProps<"/produtos/[id]">) {
-  await requirePermission("produtos.editar");
+  const me = await requirePermission("produtos.editar");
   const t = await getT();
   const { id } = await props.params;
   const isNew = id === "novo";
@@ -75,6 +77,17 @@ export default async function ProdutoEditPage(props: PageProps<"/produtos/[id]">
           </ActionForm>
         </CardContent>
       </Card>
+      {produto && can(me, "produtos.excluir") && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("produtos.excluirTitulo")}</CardTitle>
+            <CardDescription>{t("produtos.excluirDescricao")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ExcluirProduto produto={{ id: produto.id, code: produto.code, name: produto.name }} />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

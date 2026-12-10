@@ -129,6 +129,7 @@ const ZH: [string, string][] = [
   ["O almoxarifado {code} está inativo.", "仓库 {code} 已停用。"],
   ["Origem e destino precisam ser diferentes.", "调出仓库和调入仓库不能相同。"],
   ["Produto não encontrado.", "未找到该产品。"],
+  ["Este produto tem pedidos, movimentações de estoque ou alterações de preço no histórico. Desative em vez de excluir.", "该产品有申领单、库存记录或调价记录，请停用而不是删除。"],
   ["Já existe um produto com esse código.", "该编码的产品已存在。"],
   ["Código: até 40 caracteres, só letras, números, ponto, barra, hífen ou _.", "编码：最多 40 个字符，只能包含字母、数字、点、斜杠、连字符或下划线。"],
   ["Nome do produto: de 2 a 200 caracteres.", "产品名称：2 到 200 个字符。"],
