@@ -1060,6 +1060,7 @@ export const ptBR = {
       fotoAlt: "Foto do envio",
       tirarOutra: "Tirar outra",
       tirarFoto: "Tirar foto",
+      removerFoto: "Remover foto",
       soltarFoto: "Solte a imagem aqui",
       fotoDica: "Também dá para arrastar a imagem até aqui ou colar com Ctrl+V.",
       confirmar: "Confirmar envio ({n})",
