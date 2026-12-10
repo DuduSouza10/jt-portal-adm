@@ -29,9 +29,11 @@ export default async function FotosEnviosPage(props: PageProps<"/admin/fotos-env
   const sp = await props.searchParams;
   const q = param(sp, "q")?.trim() ?? "";
   const regional = param(sp, "regional") ?? "";
+  const s = param(sp, "situacao");
+  const situacao = s === "aguardando" || s === "recebido" ? s : undefined;
   const page = pageParam(sp);
-  const [{ fotos, total }, regionais] = await Promise.all([
-    fotosDosEnvios(user, { q: q || undefined, regionalId: regional || undefined, page, pageSize: PAGE_SIZE }),
+  const [{ fotos, total, aguardando, recebidos }, regionais] = await Promise.all([
+    fotosDosEnvios(user, { q: q || undefined, regionalId: regional || undefined, situacao, page, pageSize: PAGE_SIZE }),
     db.regional.findMany({ where: { active: true }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
   ]);
 
@@ -48,15 +50,24 @@ export default async function FotosEnviosPage(props: PageProps<"/admin/fotos-env
             </option>
           ))}
         </SelectBox>
+        <SelectBox name="situacao" defaultValue={situacao ?? ""} className="max-w-64">
+          <option value="">{t("fotosEnvios.todos")}</option>
+          <option value="aguardando">{t("fotosEnvios.aguardando")}</option>
+          <option value="recebido">{t("fotosEnvios.recebido")}</option>
+        </SelectBox>
       </FiltroForm>
+      <p className="text-sm">
+        <span className="font-medium text-success">{t("fotosEnvios.nRecebidos", { n: recebidos })}</span>
+        <span className="text-muted-foreground"> · {t("fotosEnvios.nAguardando", { n: aguardando })}</span>
+      </p>
       {fotos.length === 0 ? (
-        <EmptyState>{t(q || regional ? "fotosEnvios.vazioFiltro" : "fotosEnvios.vazio")}</EmptyState>
+        <EmptyState>{t(q || regional || situacao ? "fotosEnvios.vazioFiltro" : "fotosEnvios.vazio")}</EmptyState>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {fotos.map((f) => {
             const primeiro = f.solicitacoes[0];
             const numeros = f.solicitacoes.map((s) => formatNumber(s.number)).join(", ");
-            const quem = primeiro?.eventos[0]?.actor?.name;
+            const quem = primeiro?.eventos.find((e) => e.toStatus === "ENVIADA")?.actor?.name;
             return (
               <Card key={f.id} className="gap-0 overflow-hidden py-0">
                 <FotoEnvio id={f.id} alt={t("fotosEnvios.alt", { pedidos: numeros })} arquivo={`envio-${numeros.replace(/, /g, "_").slice(0, 80)}.jpg`} />
@@ -72,6 +83,11 @@ export default async function FotosEnviosPage(props: PageProps<"/admin/fotos-env
                         <Badge variant={s.receivedAt ? "secondary" : "outline"} className={s.receivedAt ? "text-success" : undefined}>
                           {t(s.receivedAt ? "fotosEnvios.recebido" : "fotosEnvios.aguardando")}
                         </Badge>
+                        {s.receivedAt && (
+                          <span className="w-full text-xs text-muted-foreground">
+                            {t("fotosEnvios.confirmadoPor", { nome: s.eventos.find((e) => e.toStatus === "RECEBIDA")?.actor?.name ?? "—", data: fmtDateTime(s.receivedAt, t.locale) })}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -87,7 +103,7 @@ export default async function FotosEnviosPage(props: PageProps<"/admin/fotos-env
           })}
         </div>
       )}
-      <Pagination page={page} total={total} pageSize={PAGE_SIZE} basePath="/admin/fotos-envios" params={{ q, regional }} />
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} basePath="/admin/fotos-envios" params={{ q, regional, situacao }} />
       <p className="text-xs text-muted-foreground">{t("fotosEnvios.prazo", { n: FOTO_ENVIO_DIAS })}</p>
     </div>
   );

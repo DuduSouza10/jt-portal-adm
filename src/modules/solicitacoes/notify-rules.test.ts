@@ -54,7 +54,7 @@ describe("quem é avisado", () => {
   it("enviada e recusada: só a base; recebida: o almoxarifado", () => {
     expect(publicos(avisos({ tipo: "status", from: "SEPARADA", to: "ENVIADA", nota: "Viagem: V1" }, ctx()))).toEqual(["base"]);
     expect(publicos(avisos({ tipo: "status", from: "PENDENTE", to: "RECUSADA", nota: "sem verba" }, ctx({ temAlmoxarifado: false })))).toEqual(["base"]);
-    expect(publicos(avisos({ tipo: "status", from: "ENVIADA", to: "RECEBIDA" }, ctx({ atorDaBase: true })))).toEqual(["separacao"]);
+    expect(publicos(avisos({ tipo: "status", from: "ENVIADA", to: "RECEBIDA" }, ctx({ atorDaBase: true })))).toEqual(["suporte", "separacao"]);
   });
 
   it("cancelada: pela base avisa quem aprova; depois de aprovada também o almoxarifado", () => {

@@ -291,7 +291,7 @@ export function solicitacoesRecentes(actor: Actor, take = 6) {
  * S27: fotos tiradas pela expedição ao confirmar o envio, da mais nova para a mais antiga. Uma foto pode valer para
  * vários pedidos da mesma viagem. Busca por base, nº do pedido ou ID da viagem. Não carrega a imagem (só o id).
  */
-export async function fotosDosEnvios(actor: Actor, f: { q?: string; regionalId?: string; page: number; pageSize: number }) {
+export async function fotosDosEnvios(actor: Actor, f: { q?: string; regionalId?: string; situacao?: "aguardando" | "recebido"; page: number; pageSize: number }) {
   const escopo = baseScopeWhere(actor);
   const numero = /^(?:sol-?)?0*(\d{1,9})$/i.exec(f.q ?? "")?.[1];
   const pedido: Prisma.SolicitacaoWhereInput = {
@@ -305,8 +305,10 @@ export async function fotosDosEnvios(actor: Actor, f: { q?: string; regionalId?:
       ],
     }),
   };
-  const where: Prisma.ShipmentPhotoWhereInput = { solicitacoes: { some: pedido } };
-  const [fotos, total] = await Promise.all([
+  const status = { aguardando: "ENVIADA", recebido: "RECEBIDA" } as const;
+  const com = (s?: "aguardando" | "recebido"): Prisma.ShipmentPhotoWhereInput => ({ solicitacoes: { some: { ...pedido, ...(s && { status: status[s] }) } } });
+  const where = com(f.situacao);
+  const [fotos, total, aguardando, recebidos] = await Promise.all([
     db.shipmentPhoto.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -326,14 +328,16 @@ export async function fotosDosEnvios(actor: Actor, f: { q?: string; regionalId?:
             shippingNotes: true,
             receivedAt: true,
             base: { select: { code: true, name: true } },
-            eventos: { where: { type: "STATUS", toStatus: "ENVIADA" }, orderBy: { createdAt: "desc" }, take: 1, select: { actor: { select: { name: true } } } },
+            eventos: { where: { type: "STATUS", toStatus: { in: ["ENVIADA", "RECEBIDA"] } }, orderBy: { createdAt: "desc" }, select: { toStatus: true, actor: { select: { name: true } } } },
           },
         },
       },
     }),
     db.shipmentPhoto.count({ where }),
+    db.solicitacao.count({ where: { ...pedido, status: "ENVIADA" } }),
+    db.solicitacao.count({ where: { ...pedido, status: "RECEBIDA" } }),
   ]);
-  return { fotos, total };
+  return { fotos, total, aguardando, recebidos };
 }
 
 /**
