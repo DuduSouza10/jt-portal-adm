@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { Lightbulb, TriangleAlert } from "lucide-react";
 import type { Translator } from "@/i18n/translate";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -392,6 +392,53 @@ export function montarSlides({ t, r, onde, sigla, mesNome, now }: { t: Translato
       </Slide>,
     );
 
+  // Consumo fora do padrão
+  slides.push(
+    <Slide key="excessos" {...base} titulo={t("resumo.excesso.titulo")}>
+      <Sub>{t("resumo.excesso.sub")}</Sub>
+      {r.excessos.length ? (
+        <>
+          <Caixa className="py-4">
+            <table className="w-full text-[17px]">
+              <thead>
+                <tr>
+                  <th className={cn(th, "text-left")}>{t("resumo.porBase.base")}</th>
+                  <th className={cn(th, "text-left")}>{t("resumo.insumos.insumo")}</th>
+                  <th className={th}>{t("resumo.excesso.pessoas")}</th>
+                  <th className={th}>{t("resumo.insumos.consumido")}</th>
+                  <th className={th}>{t("resumo.excesso.normal")}</th>
+                  <th className={th}>{t("resumo.excesso.vezes")}</th>
+                  <th className={cn(th, "text-left")}>{t("resumo.excesso.comparado")}</th>
+                  {r.verValores && <th className={th}>{t("resumo.excesso.acima")}</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {r.excessos.slice(0, 10).map((x) => (
+                  <tr key={`${x.base}-${x.produto.code}`} className="h-[34px]">
+                    <td className={cn(td, "text-left font-semibold whitespace-nowrap")}>{x.base}</td>
+                    <td className={cn(td, "max-w-[300px] truncate text-left")}>{nomeProduto(x.produto.name, t.locale)}</td>
+                    <td className={td}>{x.pessoas ?? "—"}</td>
+                    <td className={cn(td, "font-semibold whitespace-nowrap")}>{`${nf.format(x.qtd)} ${x.produto.unit}`}</td>
+                    <td className={td}>{nf.format(x.normal)}</td>
+                    <td className={cn(td, "font-bold text-warning")}>{`${nf.format(x.vezes < 10 ? x.vezes : Math.round(x.vezes))}×`}</td>
+                    <td className={cn(td, "text-left text-base text-muted-foreground")}>{t(`resumo.excesso.${x.motivo}`)}</td>
+                    {r.verValores && <td className={cn(td, "whitespace-nowrap", x.valor == null && "text-muted-foreground")}>{x.valor == null ? t("resumo.insumos.semCusto") : money.format(x.valor)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Caixa>
+          <p className="pt-3 text-base text-muted-foreground">
+            {r.excessos.length > 10 && `${t("resumo.excesso.mais", { n: r.excessos.length - 10 })} `}
+            {t("resumo.excesso.nota")}
+          </p>
+        </>
+      ) : (
+        <p className="text-2xl">{t("resumo.excesso.nenhum")}</p>
+      )}
+    </Slide>,
+  );
+
   // Pontos de atenção
   slides.push(
     <Slide key="pontos" {...base} titulo={t("resumo.pontos.titulo")}>
@@ -407,12 +454,34 @@ export function montarSlides({ t, r, onde, sigla, mesNome, now }: { t: Translato
       ) : (
         <p className="text-2xl">{t("resumo.pontos.nenhum")}</p>
       )}
-      {r.semPedido.length > 0 && (
-        <p className="line-clamp-3 pt-4 text-base text-muted-foreground">
-          {t("resumo.pontos.semPedido")} {r.semPedido.join(", ")}.
-        </p>
-      )}
     </Slide>,
+  );
+
+  // Ideias para o próximo mês: uma ação para cada problema
+  const cita = (i: { base?: string; produto?: string }) => (i.produto ? (i.base ? `${i.base} (${nomeProduto(i.produto, t.locale)})` : nomeProduto(i.produto, t.locale)) : (i.base ?? ""));
+  const pagsIdeias = paginas(r.ideias, 5);
+  pagsIdeias.forEach((pagina, i) =>
+    slides.push(
+      <Slide key={`ideias-${i}`} {...base} titulo={`${t("resumo.ideias.titulo")}${pagsIdeias.length > 1 ? ` (${i + 1}/${pagsIdeias.length})` : ""}`}>
+        <ul className="space-y-3">
+          {pagina.map((x) => {
+            const v = { n: x.n, x: [...new Set((x.itens ?? []).map(cita))].join(", ") };
+            return (
+              <li key={x.tipo} className="flex gap-4 rounded-2xl border bg-card px-6 py-3">
+                <Lightbulb className="mt-0.5 size-6 shrink-0 text-success" />
+                <div>
+                  <p className="text-xl leading-snug font-bold">{t(`resumo.ideia.${x.tipo}.problema`, v)}</p>
+                  <p className="pt-0.5 text-[17px] leading-snug text-foreground/85">
+                    {t(`resumo.ideia.${x.tipo}.acao`, v)}
+                    {x.valor != null && <strong className="text-success"> {t("resumo.ideias.economia", { v: money.format(x.valor) })}</strong>}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Slide>,
+    ),
   );
   return slides;
 }
