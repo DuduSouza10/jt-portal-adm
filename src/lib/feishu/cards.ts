@@ -15,8 +15,9 @@ const md = (content: string) => ({ tag: "div", text: { tag: "lark_md", content }
 export const escapeMd = (s: string) =>
   s.replace(/</g, "‹").replace(/>/g, "›").replace(/\*/g, "∗").replace(/~/g, "∼").replace(/\[/g, "［").replace(/]/g, "］");
 
-export function card(title: string, template: Template, lines: string[], url?: string, buttonLabel = "Abrir"): Card {
+export function card(title: string, template: Template, lines: string[], url?: string, buttonLabel = "Abrir", imagem?: { key: string; alt: string } | null): Card {
   const elements: unknown[] = lines.filter(Boolean).map(md);
+  if (imagem) elements.push({ tag: "img", img_key: imagem.key, alt: { tag: "plain_text", content: imagem.alt } });
   if (url) {
     elements.push({
       tag: "action",

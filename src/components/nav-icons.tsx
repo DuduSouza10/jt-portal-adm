@@ -3,6 +3,7 @@ import {
   Boxes,
   ClipboardList,
   History,
+  Images,
   LayoutDashboard,
   LayoutGrid,
   Network,
@@ -31,6 +32,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/admin/usuarios": Users,
   "/admin/perfis": ShieldCheck,
   "/admin/estrutura": Network,
+  "/admin/fotos-envios": Images,
   "/admin/auditoria": History,
   "/admin/feishu": Send,
 };

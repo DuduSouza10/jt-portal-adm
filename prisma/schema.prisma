@@ -526,10 +526,11 @@ model SolicitacaoEvento {
 
 /// Foto do carregamento, tirada na expedição. Fica no banco (reduzida no celular, ~200 KB).
 model ShipmentPhoto {
-  id        String   @id @default(cuid())
-  mime      String
-  data      Bytes
-  createdAt DateTime @default(now())
+  id             String   @id @default(cuid())
+  mime           String
+  data           Bytes
+  feishuImageKey String? // código da imagem no Feishu: o cartão do pedido enviado mostra a foto
+  createdAt      DateTime @default(now())
 
   solicitacoes Solicitacao[]
 

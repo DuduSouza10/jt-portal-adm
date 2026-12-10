@@ -286,3 +286,52 @@ export function solicitacoesRecentes(actor: Actor, take = 6) {
     select: { id: true, number: true, status: true, createdAt: true, base: { select: { code: true, name: true } } },
   });
 }
+
+/**
+ * S27: fotos tiradas pela expedição ao confirmar o envio, da mais nova para a mais antiga. Uma foto pode valer para
+ * vários pedidos da mesma viagem. Busca por base, nº do pedido ou ID da viagem. Não carrega a imagem (só o id).
+ */
+export async function fotosDosEnvios(actor: Actor, f: { q?: string; regionalId?: string; page: number; pageSize: number }) {
+  const escopo = baseScopeWhere(actor);
+  const numero = /^(?:sol-?)?0*(\d{1,9})$/i.exec(f.q ?? "")?.[1];
+  const pedido: Prisma.SolicitacaoWhereInput = {
+    base: { AND: [...(escopo ? [escopo] : []), ...(f.regionalId ? [{ regionalId: f.regionalId }] : [])] },
+    ...(f.q && {
+      OR: [
+        { base: { code: { contains: f.q, mode: "insensitive" } } },
+        { base: { name: { contains: f.q, mode: "insensitive" } } },
+        { tripId: { contains: f.q, mode: "insensitive" } },
+        ...(numero ? [{ number: Number(numero) }] : []),
+      ],
+    }),
+  };
+  const where: Prisma.ShipmentPhotoWhereInput = { solicitacoes: { some: pedido } };
+  const [fotos, total] = await Promise.all([
+    db.shipmentPhoto.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (f.page - 1) * f.pageSize,
+      take: f.pageSize,
+      select: {
+        id: true,
+        createdAt: true,
+        solicitacoes: {
+          where: escopo ? { base: escopo } : undefined,
+          orderBy: { number: "asc" },
+          select: {
+            id: true,
+            number: true,
+            tripId: true,
+            volumes: true,
+            shippingNotes: true,
+            receivedAt: true,
+            base: { select: { code: true, name: true } },
+            eventos: { where: { type: "STATUS", toStatus: "ENVIADA" }, orderBy: { createdAt: "desc" }, take: 1, select: { actor: { select: { name: true } } } },
+          },
+        },
+      },
+    }),
+    db.shipmentPhoto.count({ where }),
+  ]);
+  return { fotos, total };
+}
