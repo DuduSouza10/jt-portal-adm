@@ -11,6 +11,7 @@ import { baixarReserva, entradaFranquia, estornarBaixa, estornarEntradaFranquia,
 import { cancelarItemError, editarQuantidadeError, ETAPAS, formatNumber, planQuantities, STATUS_LABEL, TO, transitionError, voltarError, type Acao, type OutroItem } from "./rules";
 import type { AprovarInput, CancelarItemInput, CriarInput, EditarQuantidadeInput, EnvioInput, SepararInput, TransferirInput, VoltarInput } from "./schemas";
 import { notificar } from "./notify";
+import { fotoNoFeishu, purgeOldShipmentPhotos } from "./fotos";
 import * as limites from "./limites.service";
 import { getPedidoSettings } from "@/lib/settings";
 
@@ -492,7 +493,9 @@ export async function enviarLote(user: CurrentUser, input: EnvioInput, photo: { 
   if (!PHOTO_TYPES.includes(photo.mime)) throw new DomainError("A foto precisa ser JPG, PNG ou WEBP.");
   if (photo.data.byteLength > MAX_PHOTO_BYTES) throw new DomainError("Foto grande demais (máximo 3 MB).");
   const ids = [...new Set(input.ids)];
-  const saved = await db.shipmentPhoto.create({ data: { mime: photo.mime, data: Buffer.from(photo.data) }, select: { id: true } });
+  await purgeOldShipmentPhotos();
+  const feishuImageKey = await fotoNoFeishu(photo); // antes dos pedidos: o aviso de cada um já sai com a foto
+  const saved = await db.shipmentPhoto.create({ data: { mime: photo.mime, data: Buffer.from(photo.data), feishuImageKey }, select: { id: true } });
   const shipped: string[] = [];
   const failed: { id: string; error: string }[] = [];
   for (const id of ids) {

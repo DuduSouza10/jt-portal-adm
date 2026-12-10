@@ -91,6 +91,7 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
       createdById: true,
       createdAt: true,
       outrosItens: true,
+      shipmentPhoto: { select: { feishuImageKey: true } },
       itens: { select: { requested: true, approved: true, separated: true, cancelledAt: true, produto: { select: { code: true, name: true, unit: true } } }, orderBy: { produto: { name: "asc" } } },
       base: { select: { id: true, code: true, name: true, type: true, regionalId: true, feishuChatId: true, regional: { select: GRUPOS } } },
       almoxarifado: { select: { id: true, regionalId: true, regional: { select: GRUPOS } } },
@@ -133,6 +134,8 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
       },
       escapeMd,
     );
+  // Depois do envio o cartão leva a foto que a expedição tirou.
+  const foto = s.shipmentPhoto?.feishuImageKey ? { key: s.shipmentPhoto.feishuImageKey, alt: `Foto do envio de ${number}` } : null;
   // Comentário não muda o pedido: vai como aviso à parte, sem mexer no cartão do pedido.
   const mudaOCartao = evento.tipo !== "comentario";
 
@@ -162,7 +165,7 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
     if (mudaOCartao) {
       // Mesmo cartão por destino: se este destino já tem o cartão do pedido, ele é editado em vez de chegar outro.
       const c = cartao({ titulo: a.titulo, corpo: a.corpo });
-      await enqueue(tx, evt, dest, card(c.titulo, c.cor, c.linhas, `${appUrl}${link}`, botao), { refId: s.id });
+      await enqueue(tx, evt, dest, card(c.titulo, c.cor, c.linhas, `${appUrl}${link}`, botao, foto), { refId: s.id });
       for (const d of dest) comCartaoNovo.add(`${d.channel}:${d.target}`);
     } else {
       await enqueue(tx, evt, dest, card(a.titulo, a.cor, [`**Base:** ${escapeMd(s.base.code)} — ${escapeMd(s.base.name)}`, a.corpo ? escapeMd(a.corpo) : ""], `${appUrl}${link}`, botao));
@@ -176,7 +179,7 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
     const restantes = existentes.filter((c) => !comCartaoNovo.has(`${c.channel}:${c.target}`));
     if (restantes.length) {
       const c = cartao(null);
-      await enqueue(tx, `solicitacao.${evento.tipo === "status" ? evento.to.toLowerCase() : evento.tipo}.atualiza`, restantes.map((r) => ({ channel: r.channel as "chat" | "user", target: r.target })), card(c.titulo, c.cor, c.linhas, `${appUrl}/solicitacoes/${s.id}`, "Abrir solicitação"), { refId: s.id, soAtualiza: true });
+      await enqueue(tx, `solicitacao.${evento.tipo === "status" ? evento.to.toLowerCase() : evento.tipo}.atualiza`, restantes.map((r) => ({ channel: r.channel as "chat" | "user", target: r.target })), card(c.titulo, c.cor, c.linhas, `${appUrl}/solicitacoes/${s.id}`, "Abrir solicitação", foto), { refId: s.id, soAtualiza: true });
     }
   }
 }

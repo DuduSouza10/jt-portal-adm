@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { can, canAccessBase } from "@/lib/permissions/check";
 import { ChatAnexo, ChatComposer } from "@/components/chat-composer";
+import { FotoEnvio } from "@/components/foto-envio";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, Printer, Truck, TriangleAlert } from "lucide-react";
@@ -9,7 +10,7 @@ import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 import { prioridadeText, statusText } from "@/i18n/labels";
-import { ETAPAS, etapasParaVoltar, formatNumber, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
+import { ETAPAS, etapasParaVoltar, FOTO_ENVIO_DIAS, formatNumber, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
 import { almoxarifadosAtivos, disponivelPorAlmox, getSolicitacao } from "@/modules/solicitacoes/queries";
 import { allowed, canSee } from "@/modules/solicitacoes/service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -249,11 +250,15 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                 )}
                 {s.volumes && <p>{t("solicitacoes.detalhe.volumes", { n: s.volumes })}</p>}
                 {s.shippingNotes && <p>{s.shippingNotes}</p>}
-                {s.shipmentPhotoId && (
-                  <a href={`/api/fotos-envio/${s.shipmentPhotoId}`} className="inline-block pt-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/api/fotos-envio/${s.shipmentPhotoId}`} alt={t("solicitacoes.detalhe.fotoCarregamento")} className="h-40 rounded-md border object-cover" />
-                  </a>
+                {s.shipmentPhotoId ? (
+                  <div className="pt-2">
+                    <p className="pb-1 font-medium">{t("solicitacoes.detalhe.fotoCarregamento")}</p>
+                    <div className="w-64 max-w-full overflow-hidden rounded-md border">
+                      <FotoEnvio id={s.shipmentPhotoId} alt={t("fotosEnvios.alt", { pedidos: formatNumber(s.number) })} arquivo={`envio-${formatNumber(s.number)}.jpg`} />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="pt-2 text-xs text-muted-foreground">{t("fotosEnvios.apagada", { n: FOTO_ENVIO_DIAS })}</p>
                 )}
                 {s.receivedAt && <p className="pt-2 font-medium">{t("solicitacoes.detalhe.recebidaEm", { data: fmtDateTime(s.receivedAt, t.locale) })}</p>}
               </CardContent>

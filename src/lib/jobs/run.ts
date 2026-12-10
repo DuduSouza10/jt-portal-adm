@@ -1,4 +1,5 @@
 import "server-only";
+import { purgeOldShipmentPhotos } from "@/modules/solicitacoes/fotos";
 import { purgeAnexos } from "@/modules/anexos/service";
 import { db } from "@/lib/db";
 import { card, escapeMd, type Template } from "@/lib/feishu/cards";
@@ -145,13 +146,6 @@ export async function runDailySummary(now = new Date()) {
     await tx.reminderLog.create({ data: { refId: day, kind: "daily" } });
   });
   return { sent: true, open: total };
-}
-
-/** Fotos de envio com mais de 180 dias são apagadas (X5); o pedido continua, sem a foto. */
-export const PHOTO_RETENTION_DAYS = 180;
-export async function purgeOldShipmentPhotos(now = new Date()) {
-  const r = await db.shipmentPhoto.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - PHOTO_RETENTION_DAYS * 86_400_000) } } });
-  return { deleted: r.count };
 }
 
 /** Notificações do sino lidas há mais de 90 dias são apagadas (a tabela cresce com ~5.000 usuários). */
