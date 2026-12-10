@@ -13,11 +13,11 @@ type Tx = Prisma.TransactionClient;
  * Usuários ativos que têm a permissão (explícita: o curinga do Dev não entra, para o Dev não receber tudo)
  * e cujo alcance cobre a base: GLOBAL, ou vinculado à base, ou à regional dela (e, na expedição/separação, a uma base da regional).
  */
-async function usuariosCom(tx: Tx, permission: Permission, base: { id: string; regionalId: string; type?: string }, { viaBaseDaRegional = false } = {}) {
+async function usuariosCom(tx: Tx, permission: Permission, base: { id: string; regionalId: string; type?: string }, { viaBaseDaRegional = false, comDev = false } = {}) {
   const rows = await tx.user.findMany({
     where: {
       active: true,
-      profile: { permissions: { has: permission } },
+      profile: comDev ? { OR: [{ permissions: { has: permission } }, { permissions: { has: "*" } }] } : { permissions: { has: permission } },
       OR: [
         { profile: { scope: "GLOBAL" } },
         { bases: { some: { baseId: base.id } } },
@@ -46,6 +46,8 @@ type Solic = {
 
 async function publico(tx: Tx, p: Publico, s: Solic): Promise<string[]> {
   switch (p) {
+    case "suporte":
+      return usuariosCom(tx, "duvidas.responder", s.base, { comDev: true });
     case "aprovadores":
       return usuariosCom(tx, "solicitacoes.aprovar", s.base);
     case "base": {

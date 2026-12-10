@@ -11,12 +11,13 @@ import { STATUS_LABEL } from "./rules";
 
 /**
  * Públicos:
+ * - suporte: quem responde as Dúvidas (`duvidas.responder`, inclusive o Dev), no sino e no PRIVADO do Feishu;
  * - aprovadores: quem tem `solicitacoes.aprovar` com alcance sobre a base que pediu;
  * - base: quem fez o pedido + quem pede por aquela base (`solicitacoes.criar`, vinculado à base);
  * - separacao: quem tem `expedicao.separar` com alcance sobre o almoxarifado que atende;
  * - expedicao: quem tem `expedicao.enviar` com alcance sobre o almoxarifado que atende.
  */
-export type Publico = "aprovadores" | "base" | "separacao" | "expedicao";
+export type Publico = "suporte" | "aprovadores" | "base" | "separacao" | "expedicao";
 
 export type Evento =
   | { tipo: "criada" }
@@ -84,9 +85,10 @@ export function avisos(e: Evento, c: Contexto): Aviso[] {
 
     case "comentario": {
       const corpo = cut(`${c.atorNome}: ${e.texto}`);
-      const titulo = `Novo comentário em ${n}`;
-      if (!c.atorDaBase) return [{ publico: "base", titulo, corpo, cor: "wathet", link: "pedido" }];
-      const out: Aviso[] = [{ publico: "aprovadores", titulo, corpo, cor: "wathet", link: "pedido" }];
+      if (!c.atorDaBase) return [{ publico: "base", titulo: `💬 Nova mensagem em ${n}`, corpo, cor: "wathet", link: "pedido" }];
+      const titulo = `💬 ${c.baseCode} mandou mensagem em ${n}`;
+      // O suporte vem primeiro: no grupo da regional a mensagem se perdia no meio dos cartões dos pedidos.
+      const out: Aviso[] = [{ publico: "suporte", titulo, corpo, cor: "wathet", link: "pedido" }, { publico: "aprovadores", titulo, corpo, cor: "wathet", link: "pedido" }];
       if (c.temAlmoxarifado) out.push({ publico: "separacao", titulo, corpo, cor: "wathet", link: "pedido" });
       if (c.naExpedicao) out.push({ publico: "expedicao", titulo, corpo, cor: "wathet", link: "pedido" });
       return out;
@@ -151,7 +153,7 @@ export function avisos(e: Evento, c: Contexto): Aviso[] {
 }
 
 /** Rota no Feishu de cada público (ver lib/feishu/outbox.ts). */
-export const ROTA = { aprovadores: "equipe", separacao: "equipe", expedicao: "expedicao", base: "base" } as const;
+export const ROTA = { suporte: "base", aprovadores: "equipe", separacao: "equipe", expedicao: "expedicao", base: "base" } as const;
 
 /** Item do pedido como o cartão do Feishu mostra. */
 export type ItemResumo = { codigo: string; nome: string; unidade: string; pedido: number; aprovado: number | null; separado: number | null; cancelado?: boolean };
