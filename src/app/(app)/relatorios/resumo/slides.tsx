@@ -37,7 +37,7 @@ const Caixa = ({ titulo, className, children }: { titulo?: string; className?: s
 );
 const Kpi = ({ valor, rotulo, detalhe, pequeno }: { valor: string; rotulo: string; detalhe?: string; pequeno?: boolean }) => (
   <Caixa>
-    <p className={cn("flex h-[52px] items-end leading-none font-extrabold whitespace-nowrap", pequeno ? "text-[38px]" : "text-[52px]")}>{valor}</p>
+    <p className={cn("flex h-[52px] items-end font-extrabold whitespace-nowrap", pequeno ? "text-[38px]" : "text-[52px]", "leading-none")}>{valor}</p>
     <p className="pt-2.5 text-xl">{rotulo}</p>
     {detalhe && <p className="pt-1 text-base text-muted-foreground">{detalhe}</p>}
   </Caixa>
