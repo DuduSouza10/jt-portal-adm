@@ -29,14 +29,25 @@ Vercel, para nada encostar no banco de produção; tirar essa linha quando for p
 
 ### Falta
 
-1. **Testar:** só passou no `npm run check`. Falta o teste de integração (`ativos.integration.test.ts`) e o passo a passo
-   na tela: pedir insumo + notebook → aprovar → separar com plaqueta e foto → enviar → ver a troca → receber → voltar etapa.
+1. **O Diogo conferir na tela.** Os testes do Claude passaram (ver abaixo).
 2. Foto: hoje fica no banco (`AtivoFoto.data`). Passar para o armazenamento de arquivos antes de publicar.
 3. Feishu: pegar o link da Base, listar os campos reais e conferir `CAMPOS_FEISHU`; só a plaqueta está confirmada.
    O campo de pessoa usa o ID do Feishu, não o nome; quem nunca entrou pelo Feishu aparece como pendência.
 4. Carga inicial dos ativos e o centro de custo de cada base.
 5. Decidir: o pedido de ativo segue o limite de um pedido por ciclo da base? Hoje segue, porque é o mesmo pedido.
-6. Registrar as regras em `docs/regras-de-negocio.md`.
+6. Decidir: o almoxarifado pode separar um ativo que está em outra regional ou em uso em outra base? Hoje pode: a tela
+   mostra onde ele está e com quem, mas não bloqueia.
+7. Registrar as regras em `docs/regras-de-negocio.md`.
+
+### Testado em 2026-12-10
+
+- `src/modules/ativos/ativos.integration.test.ts` (16 testes): passo a passo completo, pedido só com ativo, cancelar ativo,
+  plaqueta ou foto faltando, baixa/sucata/manutenção, plaqueta repetida, descrição diferente, dois pedidos disputando o
+  mesmo ativo, voltar etapa a partir de cada ponto, alcance e foto.
+- Na tela, com banco local e os usuários do seed: cadastrar, pedir insumo + notebook, aprovar, separar, enviar, receber,
+  voltar etapa e refazer. No computador e no celular (a câmera de verdade não foi testada, só plaqueta digitada).
+- Corrigido nos testes: a janela "Seu pedido chegou?" não mostrava os ativos; a Expedição contava ativo como insumo; a
+  página do pedido passava da largura do celular.
 
 ### Continuar em outro computador
 

@@ -1103,6 +1103,7 @@ export const zhCN: Messages = {
       selecionarTodos: "全选（{n}）",
       parcial: "部分",
       nInsumos: "{n} 项产品",
+      nAtivos: "{n} 件带标签资产",
       separadoEm: "拣货时间 {data}",
       verItens: "查看明细",
       enviadosHoje: "今日已发货（{n}）",

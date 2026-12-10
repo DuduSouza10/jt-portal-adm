@@ -30,6 +30,7 @@ export type ReadyOrder = {
   baseCity: string | null;
   regional: string;
   items: number;
+  ativos: number;
 };
 export type ShippedOrder = {
   id: string;
@@ -388,7 +389,7 @@ export function ShippingBoard({
                       <span className="font-mono text-sm font-semibold">{o.number}</span>
                       <PriorityBadge priority={o.priority} />
                       {o.partial && <Badge variant="outline">{t("solicitacoes.expedicao.parcial")}</Badge>}
-                      <span className="text-sm text-muted-foreground">{t("solicitacoes.expedicao.nInsumos", { n: o.items })}</span>
+                      <span className="text-sm text-muted-foreground">{[o.items > 0 && t("solicitacoes.expedicao.nInsumos", { n: o.items }), o.ativos > 0 && t("solicitacoes.expedicao.nAtivos", { n: o.ativos })].filter(Boolean).join(" · ")}</span>
                       <span className="ml-auto text-xs text-muted-foreground">
                         {o.separatedAt && `${t("solicitacoes.expedicao.separadoEm", { data: dateTime(o.separatedAt, t.locale) })} · `}
                         <Link href={`/solicitacoes/${o.id}`} className="underline" onClick={(e) => e.stopPropagation()}>

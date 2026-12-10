@@ -140,7 +140,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
         </Alert>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
           {(s.itens.length > 0 || s.ativos.length === 0) && <Card className="py-0">
             <Table>
@@ -155,7 +155,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
               <TableBody>
                 {s.itens.map((i) => (
                   <TableRow key={i.id}>
-                    <TableCell>
+                    <TableCell className="whitespace-normal">
                       <div className={cn(i.cancelledAt && "text-muted-foreground line-through")}>
                         <span className="font-medium">{i.produto.code}</span> {i.produto.name}
                         <span className="ml-1 text-xs text-muted-foreground">({i.produto.unit})</span>

@@ -1100,6 +1100,7 @@ export const ptBR = {
       selecionarTodos: "Selecionar todos ({n})",
       parcial: "Parcial",
       nInsumos: "{n} insumo(s)",
+      nAtivos: "{n} ativo(s) com plaqueta",
       separadoEm: "Separado {data}",
       verItens: "ver itens",
       enviadosHoje: "Enviados hoje ({n})",
