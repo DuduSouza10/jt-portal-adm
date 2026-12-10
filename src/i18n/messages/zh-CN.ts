@@ -527,6 +527,7 @@ export const zhCN: Messages = {
     produtos: {
       ver: { label: "查看目录", description: "" },
       editar: { label: "创建和编辑产品", description: "" },
+      excluir: { label: "删除产品", description: "彻底删除从未被申领、入库或调价的产品。" },
       precos: { label: "查看和编辑价格", description: "" },
     },
     solicitacoes: {
@@ -598,6 +599,13 @@ export const zhCN: Messages = {
     limiteFranquia: "加盟商限额",
     diasBloqueio: "周期与锁定（天）",
     diasDica: "默认 60。只有在「系统设置」中开启限额开关后才生效。",
+    excluirTitulo: "删除产品",
+    excluirDescricao: "用于误建的产品。删除会彻底移除该产品，且仅当它从未有过申领单、库存记录或调价记录时才可执行；否则请取消勾选上方的「产品已启用」（它将从申领中消失，历史记录保留）。",
+    excluir: "彻底删除产品",
+    excluirConfirmaTitulo: "彻底删除产品 {code}？",
+    excluirConfirmaTexto: "{nome} 将被删除且无法恢复。",
+    excluirConfirmar: "确认删除",
+    excluirCancelar: "取消",
   },
   estrutura: {
     feishu: {

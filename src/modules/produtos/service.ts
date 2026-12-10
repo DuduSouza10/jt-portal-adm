@@ -27,3 +27,31 @@ export async function saveProduto(actor: CurrentUser, id: string | null, input: 
     return p.id;
   });
 }
+
+/**
+ * Exclui o produto de vez (P8). Só vale para produto que nunca foi usado: com pedido, movimentação de
+ * estoque ou alteração de preço no histórico, o produto fica (a tela pede para desativar). Limites e
+ * bloqueios caem junto; saldo e reserva zerados, sem histórico, são apagados antes.
+ */
+export async function deleteProduto(actor: CurrentUser, id: string) {
+  return db.$transaction(async (tx) => {
+    const produto = await tx.produto.findUnique({ where: { id } });
+    if (!produto) throw new DomainError("Produto não encontrado.");
+    const [pedidos, movimentos, precos, saldo] = await Promise.all([
+      tx.solicitacaoItem.count({ where: { produtoId: id } }),
+      tx.stockMovement.count({ where: { produtoId: id } }),
+      tx.precoHistorico.count({ where: { produtoId: id } }),
+      tx.stockBalance.count({ where: { produtoId: id, OR: [{ quantity: { not: 0 } }, { reserved: { not: 0 } }] } }),
+    ]);
+    if (pedidos || movimentos || precos || saldo)
+      throw new DomainError("Este produto tem pedidos, movimentações de estoque ou alterações de preço no histórico. Desative em vez de excluir.");
+    await tx.stockReservation.deleteMany({ where: { produtoId: id } });
+    await tx.stockBalance.deleteMany({ where: { produtoId: id } });
+    await tx.produto.delete({ where: { id } });
+    await audit(
+      { actorId: actor.id, action: "produto.excluir", entity: "Produto", entityId: id, summary: `Excluiu permanentemente o produto ${produto.code} (${produto.name})` },
+      tx,
+    );
+    return { code: produto.code };
+  });
+}

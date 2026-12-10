@@ -6,7 +6,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { firstIssue, runAction, type FormState } from "@/lib/action-result";
 import { formToObject } from "@/lib/form";
 import { produtoSchema } from "@/modules/produtos/schemas";
-import { saveProduto } from "@/modules/produtos/service";
+import { deleteProduto, saveProduto } from "@/modules/produtos/service";
 
 export async function saveProdutoAction(id: string | null, _: FormState, form: FormData): Promise<FormState> {
   const actor = await requirePermission("produtos.editar");
@@ -16,6 +16,17 @@ export async function saveProdutoAction(id: string | null, _: FormState, form: F
     uniqueMessage: "Já existe um produto com esse código.",
   });
   if (result.error) return result;
+  revalidatePath("/produtos");
+  redirect("/produtos");
+}
+
+/** Exclui o produto de vez (só sem histórico; senão a mensagem pede para desativar). */
+export async function deleteProdutoAction(id: string): Promise<FormState> {
+  const actor = await requirePermission("produtos.excluir");
+  const r = await runAction("produto.excluir", async () => {
+    await deleteProduto(actor, id);
+  });
+  if (r.error) return r;
   revalidatePath("/produtos");
   redirect("/produtos");
 }
