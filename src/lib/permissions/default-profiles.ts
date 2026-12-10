@@ -31,7 +31,7 @@ export const DEFAULT_PROFILES: DefaultProfile[] = [
     permissions: [
       "usuarios.ver", "usuarios.editar", "usuarios.excluir", "perfis.gerenciar", "estrutura.ver", "estrutura.editar", "bases.escolher", "auditoria.ver", "integracoes.gerenciar", "configuracoes.editar",
       "estoque.ver", "estoque.movimentar", "estoque.inventario",
-      "produtos.ver", "produtos.editar", "produtos.precos", "produtos.precificar",
+      "produtos.ver", "produtos.editar", "produtos.excluir", "produtos.precos", "produtos.precificar",
       "solicitacoes.criar", "solicitacoes.ver", "solicitacoes.aprovar", "solicitacoes.excluir", "solicitacoes.liberar",
       "expedicao.separar", "expedicao.enviar", "relatorios.ver", "franquias.ver", "franquias.estoque", "duvidas.responder",
     ],
