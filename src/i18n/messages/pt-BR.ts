@@ -1562,7 +1562,7 @@ export const ptBR = {
         acao: "Cadastre os preços em Precificação, começando pelos mais consumidos. Sem isso, não dá para saber o gasto real nem onde economizar.",
       },
       semUso: {
-        problema: "{n} bases próprias sem nenhum pedido em 6 meses",
+        problema: "{n} bases próprias ainda sem pedido no sistema",
         acao: "Verifique se ainda existem, se estão duplicadas no cadastro ou se continuam pedindo por fora do sistema.",
       },
     },
@@ -1575,7 +1575,7 @@ export const ptBR = {
       semCusto: "{n} insumo(s) consumidos sem custo cadastrado: o valor em R$ está menor que o real.",
       falta: "{n} insumo(s) têm mais reservado do que saldo. Precisam de compra ou de conferência do estoque.",
       foraDoPadrao: "{n} base(s) consumiram algum insumo 3 vezes ou mais acima do normal.",
-      semUso: "{n} base(s) próprias sem nenhum pedido nos últimos 6 meses.",
+      semUso: "{n} base(s) próprias ainda sem pedido no sistema (últimos 6 meses).",
       cancelados: "{n} pedidos cancelados, {x}% dos criados.",
     },
   },
