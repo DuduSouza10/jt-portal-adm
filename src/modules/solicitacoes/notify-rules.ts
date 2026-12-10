@@ -46,6 +46,8 @@ export type Aviso = {
   cor: Template;
   /** Link: "pedido" = página da solicitação; "expedicao" e "separacao" = filas. */
   link: "pedido" | "expedicao" | "separacao";
+  /** S28: além de atualizar o cartão do pedido, manda uma mensagem NOVA pedindo a confirmação (edição não notifica). */
+  pedeRecebimento?: boolean;
 };
 
 const COR: Record<SolicitacaoStatus, Template> = {
@@ -143,7 +145,8 @@ export function avisos(e: Evento, c: Contexto): Aviso[] {
             },
           ];
         case "ENVIADA":
-          return [statusDaBase("ENVIADA", e.nota ?? "")];
+          // S28: pede para a base confirmar quando chegar.
+          return [{ ...statusDaBase("ENVIADA", [e.nota, "Quando chegar, confirme o recebimento."].filter(Boolean).join(" · ")), pedeRecebimento: true }];
         case "RECEBIDA":
           return [{ publico: "separacao", titulo: `${n}: recebida pela base`, corpo: cut(e.nota ?? ""), cor: "green", link: "pedido" }];
         default:

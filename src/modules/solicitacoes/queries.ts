@@ -4,7 +4,7 @@ import { startOfDay } from "date-fns";
 import type { Prisma, SolicitacaoStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { TZ } from "@/lib/format";
-import { almoxarifadosExpedicaoWhere, baseScopeWhere, can, type Actor } from "@/lib/permissions/check";
+import { almoxarifadosExpedicaoWhere, baseScopeWhere, can, isOwnScope, type Actor } from "@/lib/permissions/check";
 
 /** Consultas de leitura de solicitações, separação e expedição. Sempre dentro do alcance do usuário. */
 
@@ -334,4 +334,25 @@ export async function fotosDosEnvios(actor: Actor, f: { q?: string; regionalId?:
     db.shipmentPhoto.count({ where }),
   ]);
   return { fotos, total };
+}
+
+/**
+ * S28: pedidos enviados esperando a pessoa confirmar o recebimento (aviso "Seu pedido chegou?").
+ * Quem é da base vê os da base; RM e supervisor (acompanham muitas bases) só os que eles mesmos fizeram.
+ */
+export function enviadosParaConfirmar(actor: Actor & { id: string }) {
+  if (!isOwnScope(actor.scope) || !can(actor, "solicitacoes.criar") || !actor.baseIds.length) return [];
+  return db.solicitacao.findMany({
+    where: { status: "ENVIADA", baseId: { in: [...actor.baseIds] }, ...(can(actor, "bases.escolher") && { createdById: actor.id }) },
+    orderBy: { shippedAt: "asc" },
+    take: 10,
+    select: {
+      id: true,
+      number: true,
+      shippedAt: true,
+      shipmentPhotoId: true,
+      base: { select: { code: true } },
+      itens: { where: { cancelledAt: null, separated: { gt: 0 } }, orderBy: { produto: { name: "asc" } }, select: { separated: true, produto: { select: { name: true, unit: true } } } },
+    },
+  });
 }
