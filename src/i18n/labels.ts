@@ -23,6 +23,7 @@ const NAV_KEY: Record<string, keyof Messages["nav"]> = {
   "/admin/estrutura": "estrutura",
   "/admin/fotos-envios": "fotosEnvios",
   "/admin/comunicados": "comunicados",
+  "/relatorios/resumo": "resumoMensal",
   "/admin/auditoria": "auditoria",
   "/admin/duvidas": "duvidas",
   "/admin/feishu": "feishu",
