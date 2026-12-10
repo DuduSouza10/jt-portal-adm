@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { requirePermission } from "@/lib/auth/session";
 import { fmtDateTime } from "@/lib/format";
+import { LogoImpressao } from "@/components/logo-impressao";
+import { BackLink } from "@/components/back-link";
 import { getT } from "@/i18n/server";
 import { formatNumber } from "@/modules/solicitacoes/rules";
 import { getSolicitacao } from "@/modules/solicitacoes/queries";
@@ -33,11 +35,15 @@ export default async function GuiaPage(props: PageProps<"/solicitacoes/[id]/guia
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between print:hidden">
-        <p className="text-sm text-muted-foreground">{t("solicitacoes.guia.pronta")}</p>
+        <div className="space-y-1">
+          <BackLink href={`/solicitacoes/${s.id}`} label={formatNumber(s.number)} />
+          <p className="text-sm text-muted-foreground">{t("solicitacoes.guia.pronta")}</p>
+        </div>
         <PrintButton />
       </div>
       {/* O papel é sempre branco com tinta preta (impressão), por isso não usa os tokens do tema. */}
       <article className="mx-auto max-w-[210mm] space-y-4 rounded-lg border bg-white p-8 text-black print:max-w-none print:rounded-none print:border-0 print:p-0">
+        <LogoImpressao className="mx-auto h-9" />
         <header className="flex items-start justify-between gap-4 border-b-2 border-black pb-4">
           <div>
             <p className="text-sm font-bold tracking-wide">{t("solicitacoes.guia.cabecalho")}</p>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatNumber, parseScan, planQuantities, transitionError } from "./rules";
+import { abaDe, ehLacre, ABAS, cancelarItemError, editarQuantidadeError, etapasParaVoltar, formatNumber, parseScan, planQuantities, tipoPedidoFranquia, totalDaAba, transitionError, voltarError } from "./rules";
+import { lacreDaFranquia } from "./rules";
 
 describe("transitionError (S4)", () => {
   it("segue o fluxo", () => {
@@ -54,5 +55,97 @@ describe("planQuantities", () => {
     expect(() => planQuantities(linhas, { a: 11 }, { etapa: "separado" })).toThrow(/máximo é 10/);
     expect(() => planQuantities(linhas, { a: 0, b: 0 }, { etapa: "separado" })).toThrow(/ao menos um/);
     expect(() => planQuantities(linhas, { a: -1 }, { etapa: "separado" })).toThrow(/inválida/);
+  });
+});
+
+describe("cancelarItemError (S17)", () => {
+  it("só enquanto aguarda aprovação", () => {
+    expect(cancelarItemError("PENDENTE", "SOL-000001", 2)).toBeNull();
+    for (const st of ["APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA", "RECEBIDA", "RECUSADA", "CANCELADA"] as const)
+      expect(cancelarItemError(st, "SOL-000001", 2)).toMatch(/aguarda aprovação/);
+  });
+  it("não deixa tirar o único item que sobrou", () => {
+    expect(cancelarItemError("PENDENTE", "SOL-000001", 1)).toMatch(/único item/);
+  });
+});
+
+describe("abas da lista", () => {
+  it("?status vale como aba; o que não é aba cai em 'abertas'", () => {
+    expect(abaDe(undefined).key).toBe("abertas");
+    expect(abaDe("abertas").key).toBe("abertas");
+    expect(abaDe("PENDENTE").key).toBe("PENDENTE");
+    expect(abaDe("ENCERRADAS").statuses).toEqual(["RECUSADA", "CANCELADA"]);
+    expect(abaDe("RECUSADA").key).toBe("abertas");
+    expect(abaDe("lixo").key).toBe("abertas");
+  });
+  it("cada status aparece numa aba só (além de 'abertas'), e nenhum fica de fora", () => {
+    const todos = ["PENDENTE", "APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA", "RECEBIDA", "RECUSADA", "CANCELADA"];
+    const uma = ABAS.filter((a) => a.key !== "abertas").flatMap((a) => a.statuses);
+    expect([...uma].sort()).toEqual([...todos].sort());
+  });
+  it("totalDaAba soma só os status da aba", () => {
+    const n = { PENDENTE: 3, APROVADA: 2, ENVIADA: 4, RECUSADA: 1, CANCELADA: 5, RECEBIDA: 9 };
+    expect(totalDaAba(abaDe("abertas"), n)).toBe(9);
+    expect(totalDaAba(abaDe("ENCERRADAS"), n)).toBe(6);
+    expect(totalDaAba(abaDe("EM_SEPARACAO"), n)).toBe(0);
+  });
+});
+
+describe("ehLacre (S19)", () => {
+  it("vale a caixinha, o nome com lacre ou 封条", () => {
+    expect(ehLacre({ lacre: true, name: "Fita" })).toBe(true);
+    expect(ehLacre({ lacre: false, name: "Lacre azul 30cm" })).toBe(true);
+    expect(ehLacre({ lacre: false, name: "LACRE numerado" })).toBe(true);
+    expect(ehLacre({ lacre: false, name: "封条" })).toBe(true);
+    expect(ehLacre({ lacre: false, name: "Caneta azul" })).toBe(false);
+  });
+});
+
+describe("tipoPedidoFranquia (S20)", () => {
+  const lacre = { lacre: true, name: "Fita" };
+  const insumo = { lacre: false, name: "Papel" };
+  it("só lacres é pedido de lacres; sem lacre é de insumos; mistura é barrada", () => {
+    expect(tipoPedidoFranquia([lacre, { lacre: false, name: "Lacre numerado" }])).toBe("LACRES");
+    expect(tipoPedidoFranquia([insumo])).toBe("INSUMOS");
+    expect(tipoPedidoFranquia([])).toBe("INSUMOS"); // só itens fora do cadastro
+    expect(tipoPedidoFranquia([lacre, insumo])).toBeNull();
+  });
+});
+
+describe("editarQuantidadeError (S21)", () => {
+  it("só pendente, inteiro maior que zero e diferente da atual", () => {
+    expect(editarQuantidadeError("PENDENTE", "SOL-000001", 4, 7)).toBeNull();
+    expect(editarQuantidadeError("PENDENTE", "SOL-000001", 4, 2)).toBeNull();
+    expect(editarQuantidadeError("APROVADA", "SOL-000001", 4, 7)).toMatch(/aguarda aprovação/);
+    expect(editarQuantidadeError("PENDENTE", "SOL-000001", 4, 0)).toMatch(/Cancelar item/);
+    expect(editarQuantidadeError("PENDENTE", "SOL-000001", 4, 1.5)).toMatch(/inteira/);
+    expect(editarQuantidadeError("PENDENTE", "SOL-000001", 4, 4)).toMatch(/mesma/);
+  });
+});
+
+describe("lacreDaFranquia (S24)", () => {
+  it("só Door-to-Door (DZ) e First Mile (FB)", () => {
+    expect(lacreDaFranquia({ name: "Lacres personalizados Door-to-Door 定制门到门封条" })).toBe("DZ");
+    expect(lacreDaFranquia({ name: "Lacres personalizados First Mile First Mile 定制封条" })).toBe("FB");
+    expect(lacreDaFranquia({ name: "Lacres 封条" })).toBeNull();
+  });
+});
+
+describe("voltar etapa (S25)", () => {
+  it("pode voltar para qualquer etapa anterior da linha de progresso", () => {
+    expect(etapasParaVoltar("PENDENTE")).toEqual([]);
+    expect(etapasParaVoltar("APROVADA")).toEqual(["PENDENTE"]);
+    expect(etapasParaVoltar("SEPARADA")).toEqual(["PENDENTE", "APROVADA", "EM_SEPARACAO"]);
+    expect(etapasParaVoltar("RECEBIDA")).toEqual(["PENDENTE", "APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA"]);
+  });
+
+  it("recusada e cancelada não voltam; só vale etapa anterior", () => {
+    expect(etapasParaVoltar("RECUSADA")).toEqual([]);
+    expect(voltarError("SEPARADA", "EM_SEPARACAO", "SOL-1")).toBeNull();
+    expect(voltarError("SEPARADA", "SEPARADA", "SOL-1")).toMatch(/etapa anterior/);
+    expect(voltarError("SEPARADA", "ENVIADA", "SOL-1")).toMatch(/etapa anterior/);
+    expect(voltarError("CANCELADA", "PENDENTE", "SOL-1")).toMatch(/cancelada/);
+    expect(voltarError("RECUSADA", "PENDENTE", "SOL-1")).toMatch(/recusada/);
+    expect(voltarError("PENDENTE", "PENDENTE", "SOL-1")).toMatch(/não há etapa anterior/);
   });
 });

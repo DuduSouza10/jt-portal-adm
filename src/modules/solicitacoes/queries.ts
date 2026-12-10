@@ -4,8 +4,7 @@ import { startOfDay } from "date-fns";
 import type { Prisma, SolicitacaoStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { TZ } from "@/lib/format";
-import { baseScopeWhere, can, type Actor } from "@/lib/permissions/check";
-import { almoxarifadosWhere } from "@/modules/estoque/queries";
+import { almoxarifadosExpedicaoWhere, baseScopeWhere, can, isOwnScope, type Actor } from "@/lib/permissions/check";
 
 /** Consultas de leitura de solicitações, separação e expedição. Sempre dentro do alcance do usuário. */
 
@@ -16,7 +15,7 @@ export function basesParaPedir(actor: Actor) {
   const scope = baseScopeWhere(actor);
   return db.base.findMany({
     where: { active: true, type: { not: "ALMOXARIFADO" }, ...(scope && { AND: [scope] }) },
-    select: { id: true, code: true, name: true, type: true, regionalId: true },
+    select: { id: true, code: true, name: true, type: true, regionalId: true, regional: { select: { id: true, code: true, name: true } } },
     orderBy: { code: "asc" },
   });
 }
@@ -38,18 +37,42 @@ export async function disponivelPorRegional(produtoIds?: string[]) {
   return out;
 }
 
+/** Só o que há, sem quantidade: ids dos produtos com saldo em cada regional (é o que vai para a tela de pedido). */
+export function idsComSaldo(disponivel: Record<string, Record<string, number>>) {
+  return Object.fromEntries(Object.entries(disponivel).map(([regional, m]) => [regional, Object.keys(m).filter((id) => m[id] > 0)]));
+}
+
 /** Só o que tem saldo em algum almoxarifado: produto sem estoque não aparece na busca nem vai para o navegador. */
 export function comSaldo<T extends { id: string }>(produtos: T[], disponivel: Record<string, Record<string, number>>) {
   return produtos.filter((p) => Object.values(disponivel).some((r) => (r[p.id] ?? 0) > 0));
 }
 
-/** Produtos que podem ser pedidos: insumos (padrão) ou só os lacres, conforme a aba. */
-export function produtosParaPedir({ lacres = false }: { lacres?: boolean } = {}) {
+/**
+ * Lacre = produto marcado "É lacre" ou com "lacre"/封条 no nome. O nome conta porque é comum cadastrar o lacre
+ * sem marcar a caixinha, e aí ele sumia de "Solicitar lacres" mesmo com estoque.
+ */
+const EH_LACRE: Prisma.ProdutoWhereInput = {
+  OR: [{ lacre: true }, { name: { contains: "lacre", mode: "insensitive" } }, { name: { contains: "封条" } }],
+};
+
+/**
+ * Produtos que podem ser pedidos. `lacres: true` = só lacres (Franquias › Solicitar lacres);
+ * `"todos"` = insumos e lacres (Solicitar insumos, das bases, S19); padrão = só insumos.
+ */
+export function produtosParaPedir({ lacres = false }: { lacres?: boolean | "todos" } = {}) {
   return db.produto.findMany({
-    where: { active: true, lacre: lacres },
+    where: { active: true, ...(lacres === "todos" ? {} : lacres ? EH_LACRE : { NOT: EH_LACRE }) },
     select: { id: true, code: true, name: true, unit: true },
     orderBy: { code: "asc" },
   });
+}
+
+/** Códigos dos almoxarifados ativos de cada regional (para explicar por que não há nada para pedir). */
+export async function almoxarifadosPorRegional() {
+  const rows = await db.base.findMany({ where: { type: "ALMOXARIFADO", active: true }, select: { code: true, regionalId: true }, orderBy: { code: "asc" } });
+  const out: Record<string, string[]> = {};
+  for (const r of rows) (out[r.regionalId] ??= []).push(r.code);
+  return out;
 }
 
 /** Almoxarifados que podem atender: todos os ativos; o da regional da base vem primeiro na tela. */
@@ -61,16 +84,34 @@ export function almoxarifadosAtivos() {
   });
 }
 
-export type ListFilter = { status?: SolicitacaoStatus; abertas?: boolean; baseId?: string; q?: number; page: number; soFranquias?: boolean };
+export type ListFilter = { status?: SolicitacaoStatus[]; baseId?: string; regionalId?: string; q?: number; texto?: string; page: number; soFranquias?: boolean; tipo?: "BASE" | "FRANQUIA" };
 
-export async function listSolicitacoes(actor: Actor, f: ListFilter) {
+/** Alcance + filtros da lista (menos a situação, que muda de aba para aba). */
+function whereLista(actor: Actor, f: Omit<ListFilter, "status" | "page">): Prisma.SolicitacaoWhereInput {
   const scope = baseScopeWhere(actor);
-  const where: Prisma.SolicitacaoWhereInput = {
-    ...((scope || f.soFranquias) && { base: { AND: [...(scope ? [scope] : []), ...(f.soFranquias ? [{ type: "FRANQUIA" as const }] : [])] } }),
-    ...(f.status ? { status: f.status } : f.abertas ? { status: { in: ["PENDENTE", "APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA"] } } : {}),
+  const tipo = f.soFranquias ? "FRANQUIA" : f.tipo;
+  return {
+    ...((scope || tipo) && { base: { AND: [...(scope ? [scope] : []), ...(tipo ? [{ type: tipo }] : [])] } }),
     ...(f.baseId && { baseId: f.baseId }),
+    // Filtro por regional (SP/MG): soma-se ao alcance (o AND do alcance continua valendo).
+    // Regional e busca por nome/código da base somam-se ao alcance (o AND do alcance continua valendo).
+    AND: [
+      // S26: a regional do pedido é a do almoxarifado que atende; sem almoxarifado ainda, a da base.
+      ...(f.regionalId ? [{ OR: [{ almoxarifado: { regionalId: f.regionalId } }, { almoxarifadoId: null, base: { regionalId: f.regionalId } }] }] : []),
+      ...(f.texto ? [{ base: { OR: [{ code: { contains: f.texto, mode: "insensitive" as const } }, { name: { contains: f.texto, mode: "insensitive" as const } }] } }] : []),
+    ],
     ...(f.q && { number: f.q }),
   };
+}
+
+/** Quantos pedidos há em cada situação, com os mesmos filtros da lista (para o número ao lado de cada aba). */
+export async function contagemPorStatus(actor: Actor, f: Omit<ListFilter, "status" | "page">) {
+  const rows = await db.solicitacao.groupBy({ by: ["status"], where: whereLista(actor, f), _count: { _all: true } });
+  return Object.fromEntries(rows.map((r) => [r.status, r._count._all])) as Partial<Record<SolicitacaoStatus, number>>;
+}
+
+export async function listSolicitacoes(actor: Actor, f: ListFilter) {
+  const where: Prisma.SolicitacaoWhereInput = { ...whereLista(actor, f), ...(f.status && { status: { in: f.status } }) };
   const [rows, total] = await Promise.all([
     db.solicitacao.findMany({
       where,
@@ -85,14 +126,15 @@ export async function listSolicitacoes(actor: Actor, f: ListFilter) {
         partial: true,
         createdAt: true,
         statusChangedAt: true,
-        base: { select: { code: true, name: true } },
-        almoxarifado: { select: { code: true } },
+        base: { select: { code: true, name: true, regional: { select: { code: true } } } },
+        almoxarifado: { select: { code: true, regional: { select: { code: true } } } },
         _count: { select: { itens: true } },
       },
     }),
     db.solicitacao.count({ where }),
   ]);
-  return { rows, total };
+  // "agora" sai daqui (e não da tela) para a coluna "na etapa há" usar o mesmo instante em todas as linhas.
+  return { rows, total, agora: Date.now() };
 }
 
 export function getSolicitacao(id: string) {
@@ -121,7 +163,7 @@ export async function disponivelPorAlmox(produtoIds: string[]) {
 
 /** Almoxarifados do alcance de quem separa/envia (o filtro das filas). */
 function almoxScope(actor: Actor): Prisma.BaseWhereInput {
-  return almoxarifadosWhere(actor);
+  return almoxarifadosExpedicaoWhere(actor);
 }
 
 /** Fila do almoxarifado: aprovadas e em separação. Urgentes primeiro, depois as mais antigas. */
@@ -159,7 +201,7 @@ export async function filaExpedicao(actor: Actor) {
         priority: true,
         partial: true,
         separatedAt: true,
-        base: { select: { code: true, name: true, city: true } },
+        base: { select: { code: true, name: true, city: true, regional: { select: { code: true } } } },
         _count: { select: { itens: true } },
       },
     }),
@@ -242,5 +284,79 @@ export function solicitacoesRecentes(actor: Actor, take = 6) {
     orderBy: { createdAt: "desc" },
     take,
     select: { id: true, number: true, status: true, createdAt: true, base: { select: { code: true, name: true } } },
+  });
+}
+
+/**
+ * S27: fotos tiradas pela expedição ao confirmar o envio, da mais nova para a mais antiga. Uma foto pode valer para
+ * vários pedidos da mesma viagem. Busca por base, nº do pedido ou ID da viagem. Não carrega a imagem (só o id).
+ */
+export async function fotosDosEnvios(actor: Actor, f: { q?: string; regionalId?: string; situacao?: "aguardando" | "recebido"; page: number; pageSize: number }) {
+  const escopo = baseScopeWhere(actor);
+  const numero = /^(?:sol-?)?0*(\d{1,9})$/i.exec(f.q ?? "")?.[1];
+  const pedido: Prisma.SolicitacaoWhereInput = {
+    base: { AND: [...(escopo ? [escopo] : []), ...(f.regionalId ? [{ regionalId: f.regionalId }] : [])] },
+    ...(f.q && {
+      OR: [
+        { base: { code: { contains: f.q, mode: "insensitive" } } },
+        { base: { name: { contains: f.q, mode: "insensitive" } } },
+        { tripId: { contains: f.q, mode: "insensitive" } },
+        ...(numero ? [{ number: Number(numero) }] : []),
+      ],
+    }),
+  };
+  const status = { aguardando: "ENVIADA", recebido: "RECEBIDA" } as const;
+  const com = (s?: "aguardando" | "recebido"): Prisma.ShipmentPhotoWhereInput => ({ solicitacoes: { some: { ...pedido, ...(s && { status: status[s] }) } } });
+  const where = com(f.situacao);
+  const [fotos, total, aguardando, recebidos] = await Promise.all([
+    db.shipmentPhoto.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (f.page - 1) * f.pageSize,
+      take: f.pageSize,
+      select: {
+        id: true,
+        createdAt: true,
+        solicitacoes: {
+          where: escopo ? { base: escopo } : undefined,
+          orderBy: { number: "asc" },
+          select: {
+            id: true,
+            number: true,
+            tripId: true,
+            volumes: true,
+            shippingNotes: true,
+            receivedAt: true,
+            base: { select: { code: true, name: true } },
+            eventos: { where: { type: "STATUS", toStatus: { in: ["ENVIADA", "RECEBIDA"] } }, orderBy: { createdAt: "desc" }, select: { toStatus: true, actor: { select: { name: true } } } },
+          },
+        },
+      },
+    }),
+    db.shipmentPhoto.count({ where }),
+    db.solicitacao.count({ where: { ...pedido, status: "ENVIADA" } }),
+    db.solicitacao.count({ where: { ...pedido, status: "RECEBIDA" } }),
+  ]);
+  return { fotos, total, aguardando, recebidos };
+}
+
+/**
+ * S28: pedidos enviados esperando a pessoa confirmar o recebimento (aviso "Seu pedido chegou?").
+ * Quem é da base vê os da base; RM e supervisor (acompanham muitas bases) só os que eles mesmos fizeram.
+ */
+export function enviadosParaConfirmar(actor: Actor & { id: string }) {
+  if (!isOwnScope(actor.scope) || !can(actor, "solicitacoes.criar") || !actor.baseIds.length) return [];
+  return db.solicitacao.findMany({
+    where: { status: "ENVIADA", baseId: { in: [...actor.baseIds] }, ...(can(actor, "bases.escolher") && { createdById: actor.id }) },
+    orderBy: { shippedAt: "asc" },
+    take: 10,
+    select: {
+      id: true,
+      number: true,
+      shippedAt: true,
+      shipmentPhotoId: true,
+      base: { select: { code: true } },
+      itens: { where: { cancelledAt: null, separated: { gt: 0 } }, orderBy: { produto: { name: "asc" } }, select: { separated: true, produto: { select: { name: true, unit: true } } } },
+    },
   });
 }

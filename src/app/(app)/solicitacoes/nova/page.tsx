@@ -1,13 +1,15 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { requirePermission } from "@/lib/auth/session";
 import { getT } from "@/i18n/server";
-import { comSaldo, basesParaPedir, disponivelPorRegional, produtosParaPedir } from "@/modules/solicitacoes/queries";
+import { comSaldo, idsComSaldo, basesParaPedir, disponivelPorRegional, produtosParaPedir, almoxarifadosPorRegional } from "@/modules/solicitacoes/queries";
 import { db } from "@/lib/db";
-import { activeCycle, isExempt } from "@/modules/solicitacoes/limites.service";
+import { avisosDoPedido, isExempt } from "@/modules/solicitacoes/limites.service";
 import { getPedidoSettings } from "@/lib/settings";
 import { fmtDateTime } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/page-header";
+import { can } from "@/lib/permissions/check";
 import { PedidoForm } from "./pedido-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,13 +20,26 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function NovaSolicitacaoPage() {
   const user = await requirePermission("solicitacoes.criar");
   const t = await getT();
-  const [lista, produtos, cfg, disponivel] = await Promise.all([basesParaPedir(user), produtosParaPedir(), getPedidoSettings(), disponivelPorRegional()]);
-  // S1: mostra antes de montar o pedido se a base está no ciclo (quem aprova não entra no ciclo).
+  const lista = await basesParaPedir(user);
+  // S19/S20: a base pede insumos e lacres aqui. A franquia pede em Franquias › Solicitar insumos / Solicitar lacres;
+  // franquia sem a aba Franquias (conta antiga, tipo Base) pede insumos aqui mesmo, sem cair numa página sem acesso.
+  const soFranquia = lista.length > 0 && lista.every((b) => b.type === "FRANQUIA");
+  if (soFranquia && can(user, "franquias.ver")) redirect("/franquias/lacres");
+  const listaBases = soFranquia ? lista : lista.filter((b) => b.type !== "FRANQUIA");
+  const [produtos, cfg, disponivel, almoxes] = await Promise.all([produtosParaPedir({ lacres: soFranquia ? false : "todos" }), getPedidoSettings(), disponivelPorRegional(), almoxarifadosPorRegional()]);
+  // S1/S20: mostra antes de montar o pedido se a base está no ciclo (quem aprova não entra no ciclo).
   const isento = isExempt(user);
   const bases = await Promise.all(
-    lista.map(async (b) => {
-      const c = !isento && cfg.cicloAtivo && b.type === "BASE" ? await activeCycle(db, b.id) : null;
-      return { ...b, pedePessoas: b.type === "BASE" && !isento, cicloAte: c ? fmtDateTime(c.blockedUntil, t.locale) : null };
+    listaBases.map(async (b) => {
+      const a = isento ? null : await avisosDoPedido(db, b, b.type === "FRANQUIA" ? "INSUMOS" : undefined, cfg);
+      return {
+        ...b,
+        pedePessoas: b.type === "BASE" && !isento,
+        cicloAte: a?.cicloAte ? fmtDateTime(a.cicloAte, t.locale) : null,
+        emAndamento: a?.emAndamento ?? null,
+        jaFez: a?.jaFez ? ("INSUMOS" as const) : null,
+        foraDoDia: a?.foraDoDia ?? false,
+      };
     }),
   );
 
@@ -42,7 +57,7 @@ export default async function NovaSolicitacaoPage() {
       ) : (
         <Card className="max-w-4xl">
           <CardContent>
-            <PedidoForm bases={bases} produtos={comSaldo(produtos, disponivel)} disponivel={disponivel} />
+            <PedidoForm bases={bases} produtos={comSaldo(produtos, disponivel)} disponivel={idsComSaldo(disponivel)} almoxes={almoxes} />
           </CardContent>
         </Card>
       )}

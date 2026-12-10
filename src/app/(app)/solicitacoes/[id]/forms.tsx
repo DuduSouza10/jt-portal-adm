@@ -186,3 +186,158 @@ export function BotaoForm({
     </form>
   );
 }
+
+/**
+ * S17: tira UM item do pedido (quem aprova, enquanto aguarda aprovação). Começa como link discreto;
+ * abre o motivo (obrigatório) e confirma. Quem pediu é avisado pelo servidor.
+ */
+/** S21: muda a quantidade pedida de um item enquanto aguarda aprovação. Sem justificativa; fica no histórico. */
+export function EditarQuantidadeForm({
+  id,
+  action,
+  produtoId,
+  outro,
+  atual,
+}: {
+  id: string;
+  action: (s: FormState, f: FormData) => Promise<FormState>;
+  produtoId?: string;
+  outro?: number;
+  atual: number;
+}) {
+  const t = useT();
+  // Guarda o resultado que valia ao abrir: um resultado novo com sucesso fecha o campo (a lista já mostra a
+  // quantidade nova e o histórico, a mudança), sem efeito nem estado extra.
+  const { state, pending, formProps } = useKeepForm(action, {});
+  const [abertoEm, setAbertoEm] = useState<typeof state | null>(null);
+  const aberto = abertoEm !== null && !(state.ok && state !== abertoEm);
+  if (!aberto)
+    return (
+      <button type="button" onClick={() => setAbertoEm(state)} className="text-xs font-medium text-primary underline-offset-4 hover:underline">
+        {t("solicitacoes.detalhe.editarQtd")}
+      </button>
+    );
+  return (
+    <form {...formProps} className="mt-1 w-full space-y-2">
+      <input type="hidden" name="id" value={id} />
+      {produtoId && <input type="hidden" name="produtoId" value={produtoId} />}
+      {outro !== undefined && <input type="hidden" name="outro" value={outro} />}
+      <div className="flex flex-wrap items-center gap-2">
+        <Input name="quantity" type="number" min={1} max={99999} step={1} inputMode="numeric" required defaultValue={atual} autoFocus aria-label={t("solicitacoes.detalhe.editarQtdNova")} className="h-8 w-28 text-right" />
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending ? t("comum.salvando") : t("solicitacoes.detalhe.editarQtdSalvar")}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setAbertoEm(null)}>
+          {t("solicitacoes.detalhe.cancelarItemVoltar")}
+        </Button>
+      </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+export function CancelarItemForm({
+  id,
+  action,
+  produtoId,
+  outro,
+}: {
+  id: string;
+  action: (s: FormState, f: FormData) => Promise<FormState>;
+  produtoId?: string;
+  outro?: number;
+}) {
+  const t = useT();
+  const [aberto, setAberto] = useState(false);
+  const { state, pending, formProps } = useKeepForm(action, {});
+  if (!aberto)
+    return (
+      <button type="button" onClick={() => setAberto(true)} className="text-xs font-medium text-destructive underline-offset-4 hover:underline">
+        {t("solicitacoes.detalhe.cancelarItem")}
+      </button>
+    );
+  return (
+    <form {...formProps} className="mt-1 w-full space-y-2">
+      <input type="hidden" name="id" value={id} />
+      {produtoId && <input type="hidden" name="produtoId" value={produtoId} />}
+      {outro !== undefined && <input type="hidden" name="outro" value={outro} />}
+      <div className="flex flex-wrap items-center gap-2">
+        <Input name="reason" required minLength={3} maxLength={300} autoFocus aria-label={t("solicitacoes.detalhe.cancelarItemMotivo")} placeholder={t("solicitacoes.detalhe.cancelarItemMotivo")} className="h-8 min-w-48 flex-1" />
+        <Button type="submit" size="sm" variant="destructive" disabled={pending}>
+          {pending ? t("comum.salvando") : t("solicitacoes.detalhe.cancelarItemConfirmar")}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setAberto(false)}>
+          {t("solicitacoes.detalhe.cancelarItemVoltar")}
+        </Button>
+      </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+/** S25: Admin/Dev volta o pedido para uma etapa anterior (escolhe a etapa; o motivo é opcional). */
+export function VoltarEtapaForm({
+  id,
+  action,
+  etapas,
+}: {
+  id: string;
+  action: (s: FormState, f: FormData) => Promise<FormState>;
+  etapas: { value: string; label: string }[];
+}) {
+  const t = useT();
+  const { state, pending, formProps } = useKeepForm(action, {});
+  return (
+    <form {...formProps} className="space-y-3">
+      <input type="hidden" name="id" value={id} />
+      <Field label={t("solicitacoes.detalhe.voltarPara")} htmlFor="para">
+        <SelectBox id="para" name="para" required defaultValue="">
+          <option value="" disabled>
+            {t("solicitacoes.detalhe.voltarEscolha")}
+          </option>
+          {etapas.map((e) => (
+            <option key={e.value} value={e.value}>
+              {e.label}
+            </option>
+          ))}
+        </SelectBox>
+      </Field>
+      <Field label={t("solicitacoes.detalhe.voltarMotivo")} htmlFor="note">
+        <Input id="note" name="note" maxLength={300} placeholder={t("solicitacoes.detalhe.voltarMotivoDica")} />
+      </Field>
+      <Feedback state={state} />
+      <Button type="submit" variant="outline" disabled={pending}>
+        {pending ? t("comum.salvando") : t("solicitacoes.detalhe.voltarBotao")}
+      </Button>
+    </form>
+  );
+}
+
+/** S26: Admin/Dev passa o pedido para o almoxarifado de outra regional atender, enquanto aguarda aprovação. */
+export function TransferirForm({
+  id,
+  action,
+  almoxarifados,
+}: {
+  id: string;
+  action: (s: FormState, f: FormData) => Promise<FormState>;
+  almoxarifados: { value: string; label: string }[];
+}) {
+  const t = useT();
+  const { state, pending, formProps } = useKeepForm(action, {});
+  return (
+    <form {...formProps} className="space-y-3">
+      <input type="hidden" name="id" value={id} />
+      <Field label={t("solicitacoes.detalhe.transferirPara")} htmlFor="almoxarifadoId-t">
+        <SelectBox id="almoxarifadoId-t" name="almoxarifadoId" required defaultValue="" options={almoxarifados} placeholder={t("solicitacoes.detalhe.transferirEscolha")} />
+      </Field>
+      <Field label={t("solicitacoes.detalhe.voltarMotivo")} htmlFor="tnote">
+        <Input id="tnote" name="note" maxLength={300} placeholder={t("solicitacoes.detalhe.transferirMotivoDica")} />
+      </Field>
+      <Feedback state={state} />
+      <Button type="submit" variant="outline" disabled={pending}>
+        {pending ? t("comum.salvando") : t("solicitacoes.detalhe.transferirBotao")}
+      </Button>
+    </form>
+  );
+}

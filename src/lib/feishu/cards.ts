@@ -15,8 +15,9 @@ const md = (content: string) => ({ tag: "div", text: { tag: "lark_md", content }
 export const escapeMd = (s: string) =>
   s.replace(/</g, "‹").replace(/>/g, "›").replace(/\*/g, "∗").replace(/~/g, "∼").replace(/\[/g, "［").replace(/]/g, "］");
 
-export function card(title: string, template: Template, lines: string[], url?: string, buttonLabel = "Abrir"): Card {
+export function card(title: string, template: Template, lines: string[], url?: string, buttonLabel = "Abrir", imagem?: { key: string; alt: string } | null): Card {
   const elements: unknown[] = lines.filter(Boolean).map(md);
+  if (imagem) elements.push({ tag: "img", img_key: imagem.key, alt: { tag: "plain_text", content: imagem.alt } });
   if (url) {
     elements.push({
       tag: "action",
@@ -24,7 +25,8 @@ export function card(title: string, template: Template, lines: string[], url?: s
     });
   }
   return {
-    config: { wide_screen_mode: true },
+    // update_multi: o cartão é compartilhado, e só assim o Feishu deixa o bot editá-lo depois (mudança de status).
+    config: { wide_screen_mode: true, update_multi: true },
     header: { template, title: { tag: "plain_text", content: title } },
     elements,
   };
@@ -41,4 +43,13 @@ export function testCard(appUrl: string, who: string) {
     appUrl,
     "Abrir portal",
   );
+}
+
+/** Comunicado livre da equipe (Administração → Comunicados): título, texto, imagem opcional e botão para o portal. */
+export function comunicadoCard(titulo: string, texto: string, imageKey: string | null, url: string, buttonLabel = "Abrir o Supply Dock"): Card {
+  const c = card(titulo, "red", texto.split(/\n{2,}/).map((p) => escapeMd(p.trim())), undefined);
+  const elements = c.elements as unknown[];
+  if (imageKey) elements.push({ tag: "img", img_key: imageKey, alt: { tag: "plain_text", content: titulo } });
+  elements.push({ tag: "action", actions: [{ tag: "button", text: { tag: "plain_text", content: buttonLabel }, type: "primary", url }] });
+  return { ...c, config: { wide_screen_mode: true } };
 }

@@ -36,7 +36,8 @@ afterAll(async () => {
   await db.user.deleteMany({ where: { OR: [{ feishuOpenId: { startsWith: `ou_${tag}` } }, { login: { startsWith: tag } }] } });
   await db.accessProfile.deleteMany({ where: { key: { startsWith: tag } } });
   await db.base.deleteMany({ where: { feishuDepartmentId: { startsWith: `od-${tag}` } } });
-  await db.regional.deleteMany({ where: { feishuDepartmentId: { startsWith: `od-${tag}` } } });
+  await db.base.deleteMany({ where: { code: `${tag}-MV` } });
+  await db.regional.deleteMany({ where: { OR: [{ feishuDepartmentId: { startsWith: `od-${tag}` } }, { code: `${tag}MV` }] } });
   await db.$disconnect();
 });
 
@@ -120,6 +121,28 @@ describe("B. vínculo seguro", () => {
     expect((await db.user.findUniqueOrThrow({ where: { id: u.id } })).registration).toBeNull();
   });
 
+  it("a base que o Dev colocou não é trocada nem acrescida pelo Feishu; sem base nenhuma, entra a do departamento", async () => {
+    const baseProfile = await db.accessProfile.findUniqueOrThrow({ where: { key: "base" } });
+    // Primeiro login cria a base do departamento "MVB"; essa é a base "do Feishu".
+    const primeiro = await login(perfil("mvb0"), [chainMG("MVB")]);
+    if (primeiro.kind !== "ok") throw new Error(primeiro.kind);
+    const baseFeishu = (await db.userBase.findFirstOrThrow({ where: { userId: primeiro.userId } })).baseId;
+
+    // Usuário que o Dev deixou numa base própria (não a do Feishu) e que entra pelo Feishu de outro departamento.
+    const regional = await db.regional.create({ data: { code: `${tag}MV`, name: `Manual ${tag}` } });
+    const baseDev = await db.base.create({ data: { code: `${tag}-MV`, name: "Base do Dev", regionalId: regional.id } });
+    const u = await db.user.create({
+      data: { name: "Dev mexeu", login: `${tag}devmexeu`, profileId: baseProfile.id, feishuOpenId: `ou_${tag}mvb1`, bases: { create: { baseId: baseDev.id } } },
+    });
+    await login(perfil("mvb1"), [chainMG("MVB")]);
+    expect((await db.userBase.findMany({ where: { userId: u.id } })).map((b) => b.baseId)).toEqual([baseDev.id]);
+
+    // Sem nenhuma base: pega a do departamento.
+    const sem = await db.user.create({ data: { name: "Sem base", login: `${tag}sembase`, profileId: baseProfile.id, feishuOpenId: `ou_${tag}mvb2` } });
+    await login(perfil("mvb2"), [chainMG("MVB")]);
+    expect((await db.userBase.findMany({ where: { userId: sem.id } })).map((b) => b.baseId)).toEqual([baseFeishu]);
+  });
+
   it("dois primeiros logins ao mesmo tempo dão no mesmo usuário", async () => {
     const p = perfil("dup");
     const [a, b] = await Promise.all([login(p, [chainMG("DUP")]), login(p, [chainMG("DUP")])]);
@@ -166,7 +189,7 @@ describe("um por base: o primeiro entra direto, o resto aguarda", () => {
     expect(r).toMatchObject({ kind: "ok", pending: false });
   });
 
-  it("franquia: o primeiro e o aprovado entram como Base, sem ver preços", async () => {
+  it("franquia: o primeiro entra como Base e o aprovado vira Franquia", async () => {
     const a = await login(perfil("fr1"), [chainMG("F ORL")]);
     const b = await login(perfil("fr2"), [chainMG("F ORL")]);
     if (a.kind !== "ok" || b.kind !== "ok") throw new Error("login");
@@ -175,8 +198,9 @@ describe("um por base: o primeiro entra direto, o resto aguarda", () => {
     const profile = await db.accessProfile.findUniqueOrThrow({ where: { key: `${tag}-adm` } });
     const adm = await db.user.findFirstOrThrow({ where: { login: `${tag}aprovador` } });
     const actor = { id: adm.id, name: "Aprovador", login: adm.login, email: null, mustChangePassword: false, profile: { id: profile.id, key: profile.key, name: "Admin teste" }, permissions: ["*"], scope: "GLOBAL", bases: [], baseIds: [], regionalIds: [] } as never;
-    await aprovarAcesso(actor, b.userId);
-    expect((await db.user.findUniqueOrThrow({ where: { id: b.userId }, include: { profile: true } })).profile.key).toBe("base");
+    const x = await aprovarAcesso(actor, b.userId);
+    expect(x.perfil).toBe("Franquia");
+    expect((await db.user.findUniqueOrThrow({ where: { id: b.userId }, include: { profile: true } })).profile.key).toBe("franquia");
   });
 
   it("sem base (fora de unidade) não aprova direto: o admin escolhe no cadastro", async () => {

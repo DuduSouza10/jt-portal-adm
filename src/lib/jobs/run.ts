@@ -1,4 +1,6 @@
 import "server-only";
+import { purgeOldShipmentPhotos } from "@/modules/solicitacoes/fotos";
+import { purgeAnexos } from "@/modules/anexos/service";
 import { db } from "@/lib/db";
 import { card, escapeMd, type Template } from "@/lib/feishu/cards";
 import { feishuConfig } from "@/lib/feishu/config";
@@ -146,13 +148,6 @@ export async function runDailySummary(now = new Date()) {
   return { sent: true, open: total };
 }
 
-/** Fotos de envio com mais de 180 dias são apagadas (X5); o pedido continua, sem a foto. */
-export const PHOTO_RETENTION_DAYS = 180;
-export async function purgeOldShipmentPhotos(now = new Date()) {
-  const r = await db.shipmentPhoto.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - PHOTO_RETENTION_DAYS * 86_400_000) } } });
-  return { deleted: r.count };
-}
-
 /** Notificações do sino lidas há mais de 90 dias são apagadas (a tabela cresce com ~5.000 usuários). */
 export async function purgeOldNotifications(now = new Date()) {
   const r = await db.notification.deleteMany({ where: { readAt: { lt: new Date(now.getTime() - 90 * 86_400_000) } } });
@@ -168,6 +163,7 @@ export async function runScheduledJobs(now = new Date()) {
     ["outbox", () => processOutbox(50)],
     ["shipmentPhotos", () => purgeOldShipmentPhotos(now)],
     ["notifications", () => purgeOldNotifications(now)],
+    ["anexos", () => purgeAnexos(now)],
   ] as const) {
     try {
       result[name] = await job();

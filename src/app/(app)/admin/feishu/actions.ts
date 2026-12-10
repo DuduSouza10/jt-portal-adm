@@ -13,23 +13,25 @@ import { runScheduledJobs } from "@/lib/jobs/run";
 export type TestState = { ok?: boolean; message?: string; error?: string };
 
 /** Envia um cartão de teste agora: para o grupo da equipe, da expedição ou para o próprio usuário. */
-export async function sendTestAction(alvo: "equipe" | "expedicao" | "eu"): Promise<TestState> {
+export async function sendTestAction(alvo: "equipe" | "expedicao" | "eu", regionalId?: string): Promise<TestState> {
   const me = await requirePermission("integracoes.gerenciar");
   const cfg = messagingConfig();
   let dest;
   if (alvo === "eu") {
-    if (!cfg.app) return { error: "Falta configurar o app do Feishu (FEISHU_APP_ID e FEISHU_APP_SECRET)." };
+    if (!cfg.app) return { error: "Falta configurar o app/bot da J&T (FEISHU_BOT_APP_ID e FEISHU_BOT_APP_SECRET)." };
     const u = await db.user.findUnique({ where: { id: me.id }, select: { feishuOpenId: true } });
     if (!u?.feishuOpenId) return { error: "Seu usuário não tem o open_id do Feishu. Preencha em Usuários → seu cadastro." };
     dest = [{ channel: "user" as const, target: u.feishuOpenId }];
   } else {
-    dest = await destinations(db, alvo, []);
+    // Com a regional: testa o caminho que os avisos daquela regional realmente fazem (grupo dela ou o geral).
+    const regional = regionalId ? await db.regional.findUnique({ where: { id: regionalId }, select: { feishuStaffChatId: true, feishuShippingChatId: true } }) : null;
+    dest = await destinations(db, alvo, [], null, regional);
     if (!dest.length)
       return {
         error:
           alvo === "expedicao"
-            ? "Nenhum destino para a expedição: configure o webhook do grupo da expedição ou o da equipe."
-            : "Nenhum destino para a equipe: configure o webhook do grupo, o chat do grupo ou o app do Feishu.",
+            ? "Nenhum destino para a expedição: configure o app/bot da J&T e o grupo da expedição (ou o da equipe)."
+            : "Nenhum destino para a equipe: configure o app/bot da J&T e o grupo da equipe (FEISHU_STAFF_CHAT_ID ou o da regional).",
       };
   }
   await db.$transaction(async (tx) => {

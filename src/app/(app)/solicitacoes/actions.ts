@@ -1,16 +1,21 @@
 "use server";
 
+import { liberarNovoPedido } from "@/modules/solicitacoes/limites.service";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePermission, requireUser } from "@/lib/auth/session";
 import { firstIssue, runAction, type FormState } from "@/lib/action-result";
 import {
   aprovarSchema,
+  cancelarItemSchema,
   comentarioSchema,
   criarSchema,
+  editarQuantidadeSchema,
   motivoSchema,
   separarSchema,
   textoSchema,
+  voltarSchema,
+  transferirSchema,
 } from "@/modules/solicitacoes/schemas";
 import * as svc from "@/modules/solicitacoes/service";
 import { flushFeishuSoon } from "@/lib/feishu/flush";
@@ -48,6 +53,24 @@ export async function aprovarAction(_: FormState, f: FormData): Promise<FormStat
   return r.error ? r : { ok: true, message: "Aprovada. O estoque foi reservado." };
 }
 
+export async function cancelarItemAction(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requirePermission("solicitacoes.aprovar");
+  const p = cancelarItemSchema.safeParse(form(f));
+  if (!p.success) return { error: firstIssue(p.error) };
+  const r = await runAction("solicitacao.cancelarItem", () => svc.cancelarItem(user, p.data));
+  if (!r.error) refresh(p.data.id);
+  return r.error ? r : { ok: true, message: "Item cancelado. Quem pediu foi avisado." };
+}
+
+export async function editarQuantidadeAction(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requirePermission("solicitacoes.aprovar");
+  const p = editarQuantidadeSchema.safeParse(form(f));
+  if (!p.success) return { error: firstIssue(p.error) };
+  const r = await runAction("solicitacao.editarQuantidade", () => svc.editarQuantidade(user, p.data));
+  if (!r.error) refresh(p.data.id);
+  return r.error ? r : { ok: true, message: "Quantidade alterada." };
+}
+
 export async function recusarAction(_: FormState, f: FormData): Promise<FormState> {
   const user = await requirePermission("solicitacoes.aprovar");
   const p = motivoSchema.safeParse(form(f));
@@ -79,8 +102,11 @@ export async function comentarAction(_: FormState, f: FormData): Promise<FormSta
   const user = await requireUser();
   const p = comentarioSchema.safeParse(form(f));
   if (!p.success) return { error: firstIssue(p.error) };
-  const r = await runAction("solicitacao.comentar", () => svc.comentar(user, p.data.id, p.data.text));
-  if (!r.error) revalidatePath(`/solicitacoes/${p.data.id}`);
+  const r = await runAction("solicitacao.comentar", () => svc.comentar(user, p.data.id, p.data.text, p.data.anexoId));
+  if (!r.error) {
+    flushFeishuSoon(); // sem isto a mensagem só saía do sistema no próximo evento de outro pedido
+    revalidatePath(`/solicitacoes/${p.data.id}`);
+  }
   return r;
 }
 
@@ -99,4 +125,37 @@ export async function separarAction(_: FormState, f: FormData): Promise<FormStat
   const r = await runAction("solicitacao.separar", () => svc.separar(user, p.data));
   if (!r.error) refresh(p.data.id);
   return r.error ? r : { ok: true, message: "Separada. Já aparece na fila da expedição." };
+}
+
+/** S16: libera um pedido novo para a base (o anterior continua em andamento). */
+export async function liberarNovoPedidoAction(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requirePermission("solicitacoes.liberar");
+  const id = String(f.get("id") ?? "");
+  const r = await runAction("solicitacao.liberar-novo", () => liberarNovoPedido(user, id));
+  if (!r.error) refresh(id);
+  return r.error ? r : { ok: true, message: "Liberado: a base já pode fazer um novo pedido." };
+}
+
+/** S25: volta o pedido para uma etapa anterior (Admin/Dev). */
+export async function voltarEtapaAction(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requirePermission("solicitacoes.liberar");
+  const p = voltarSchema.safeParse(form(f));
+  if (!p.success) return { error: firstIssue(p.error) };
+  const r = await runAction("solicitacao.voltar", async () => {
+    await svc.voltarEtapa(user, p.data);
+  });
+  if (!r.error) refresh(p.data.id);
+  return r.error ? r : { ok: true, message: "Etapa desfeita. Quem precisa refazer foi avisado." };
+}
+
+/** S26: passa o pedido (aguardando aprovação) para outra base, de qualquer regional (Admin/Dev). */
+export async function transferirAction(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requirePermission("solicitacoes.liberar");
+  const p = transferirSchema.safeParse(form(f));
+  if (!p.success) return { error: firstIssue(p.error) };
+  const r = await runAction("solicitacao.transferir", async () => {
+    await svc.transferirAlmoxarifado(user, p.data);
+  });
+  if (!r.error) refresh(p.data.id);
+  return r.error ? r : { ok: true, message: "Pedido transferido: agora é atendido pelo outro almoxarifado." };
 }

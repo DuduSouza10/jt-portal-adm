@@ -21,6 +21,7 @@ import { NavIcon } from "@/components/nav-icons";
 import { ChartTooltip } from "@/components/chart-tooltip";
 import { Sparkline } from "@/components/sparkline";
 import { StatusBadge } from "./solicitacoes/badges";
+import { InformarBaseForm } from "./informar-base-form";
 
 type User = Awaited<ReturnType<typeof requireUser>>;
 type Sol = { resumo: Awaited<ReturnType<typeof resumoSolicitacoes>>; recentes: Awaited<ReturnType<typeof solicitacoesRecentes>> };
@@ -64,6 +65,8 @@ export default async function HomePage() {
       </div>
 
       {(sol || can(user, "estoque.ver")) && <Resumo user={user} t={t} sol={sol} />}
+
+      {user.profile.key === "aguardando" && <InformarBaseForm user={user} />}
 
       {items.length === 0 && <EmptyState>{t(user.profile.key === "aguardando" ? "inicio.aguardandoLiberacao" : "inicio.semAcesso")}</EmptyState>}
 

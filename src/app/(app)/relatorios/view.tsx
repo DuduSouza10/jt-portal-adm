@@ -1,3 +1,4 @@
+import { FiltroForm } from "@/components/filtro-form";
 import { SelectBox } from "@/components/ui/combobox";
 import Link from "next/link";
 import { AlarmClock, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Download, Hourglass, Package, PackageCheck, Receipt, Timer, TrendingDown, TrendingUp, Truck, Wallet, X } from "lucide-react";
@@ -25,7 +26,7 @@ import {
   type StageKey,
   type StageSummary,
 } from "@/modules/relatorios/sla";
-import { countInPeriod, filtroOptions, openOrderLines, openOrders, ordersInPeriod, shippedStats, spendLines, stockValue, type Filtro, type ReportOrder } from "@/modules/relatorios/queries";
+import { maisPedidos, countInPeriod, filtroOptions, openOrderLines, openOrders, ordersInPeriod, shippedStats, spendLines, stockValue, type Filtro, type ReportOrder } from "@/modules/relatorios/queries";
 import { ChartTooltip } from "@/components/chart-tooltip";
 import { Grafico3D } from "@/components/charts/grafico-3d";
 import { dayCalendarGrid, spendMonthGrid, valorPorBase, type ValorBase } from "@/modules/relatorios/graficos";
@@ -115,6 +116,8 @@ export async function RelatoriosView({
     shippedStats(user, anterior.start, anterior.end, filtro),
     ver.consumo ? openOrderLines(user, filtro) : Promise.resolve([]),
   ]);
+  // Insumos mais pedidos no mês (geral e por base): pedido, não enviado; vale para a visão "Tudo".
+  const pedidos = visao === "tudo" ? await maisPedidos(user, start, end, filtro) : null;
   const linhas = linhas6.filter((l) => monthKeyOf(l.shippedAt) === key);
   const geral = summarize(orders, now, bh, targets);
   const porBase = summarizeBy(orders, (o) => o.base, now, bh, targets);
@@ -248,7 +251,7 @@ export async function RelatoriosView({
             </Link>
           ))}
         </nav>
-        <form className="flex flex-wrap items-center gap-2">
+        <FiltroForm className="flex flex-wrap items-center gap-2">
           {visao !== "tudo" && <input type="hidden" name="visao" value={visao} />}
           <div className="flex items-center gap-1">
             <Button asChild variant="outline" size="icon" aria-label={t("relatorios.mesAnterior")}>
@@ -299,9 +302,6 @@ export async function RelatoriosView({
               ))}
             </SelectBox>
           )}
-          <Button type="submit" variant="outline">
-            {t("comum.filtrar")}
-          </Button>
           {filtroAtivo.length > 0 && (
             <Button asChild variant="ghost">
               <Link href={`${basePath}${query({ regional: undefined, base: undefined, almox: undefined })}`}>
@@ -309,7 +309,7 @@ export async function RelatoriosView({
               </Link>
             </Button>
           )}
-        </form>
+        </FiltroForm>
         <p className="text-sm text-muted-foreground">
           <span className="font-medium text-foreground">{mesLabel}</span>
           {mesAtual && <> · {t("relatorios.mesEmAndamento", { dia: now.toLocaleDateString(t.locale, { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }) })}</>}
@@ -465,6 +465,68 @@ export async function RelatoriosView({
             </TableBody>
           </Table>
         </section>
+      )}
+
+      {pedidos && pedidos.geral.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="overflow-hidden rounded-[14px] border bg-card shadow-xs">
+            <h2 className="px-[18px] pt-4 text-[15px] font-semibold">{t("relatorios.maisPedidosMes")}</h2>
+            <p className="px-[18px] pb-2 text-xs text-muted-foreground">{t("relatorios.maisPedidosMesNota")}</p>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-[18px]">{t("relatorios.produto")}</TableHead>
+                  <TableHead className="text-right">{t("relatorios.quantidade")}</TableHead>
+                  <TableHead className="text-right">{t("relatorios.pedidos")}</TableHead>
+                  <TableHead className="w-1/4 pr-[18px]" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pedidos.geral.map((x) => (
+                  <TableRow key={x.id}>
+                    <TableCell className="pl-[18px]">
+                      <span className="font-medium">{x.name}</span> <span className="font-mono text-xs text-muted-foreground">{x.code}</span>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {nf.format(x.quantity)} <span className="text-xs text-muted-foreground">{x.unit}</span>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{nf.format(x.pedidos)}</TableCell>
+                    <TableCell className="pr-[18px]">
+                      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${(x.quantity / pedidos.geral[0].quantity) * 100}%` }} />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </section>
+          <section className="overflow-hidden rounded-[14px] border bg-card shadow-xs">
+            <h2 className="px-[18px] pt-4 text-[15px] font-semibold">{t("relatorios.maisPedidosBase")}</h2>
+            <p className="px-[18px] pb-2 text-xs text-muted-foreground">{t("relatorios.maisPedidosBaseNota")}</p>
+            <div className="max-h-[520px] divide-y overflow-y-auto">
+              {pedidos.porBase.map((b) => (
+                <div key={b.id} className="px-[18px] py-3">
+                  <p className="text-sm">
+                    <span className="font-semibold">{b.code}</span> <span className="text-muted-foreground">{b.name}</span>
+                  </p>
+                  <ol className="mt-1 space-y-0.5 text-sm">
+                    {b.produtos.map((p, i) => (
+                      <li key={p.id} className="flex justify-between gap-3">
+                        <span className="truncate">
+                          <span className="text-muted-foreground">{i + 1}.</span> {p.name}
+                        </span>
+                        <span className="shrink-0 tabular-nums">
+                          {nf.format(p.quantity)} <span className="text-xs text-muted-foreground">{p.unit}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
       )}
 
       {/* ---------------- Por dia e tabelas */}

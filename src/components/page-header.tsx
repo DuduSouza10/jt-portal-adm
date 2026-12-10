@@ -1,16 +1,7 @@
-import Link from "next/link";
-import { ArrowLeft, Inbox } from "lucide-react";
+import { Inbox } from "lucide-react";
+import { BackLink } from "./back-link";
 
-export function BackLink({ href, label }: { href: string; label: string }) {
-  return (
-    <Link
-      href={href}
-      className="inline-flex items-center gap-1 rounded-md text-[13px] text-muted-foreground transition-colors hover:text-foreground"
-    >
-      <ArrowLeft className="size-4" /> {label}
-    </Link>
-  );
-}
+export { BackLink };
 
 /** Título da página + descrição opcional + ações à direita. */
 export function PageHeader({

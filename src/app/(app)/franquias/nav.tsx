@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 import { PageHeader } from "@/components/page-header";
 
-/** Cabeçalho e sub-abas da aba Franquias: Solicitações, Solicitar lacres, Estoque e Relatórios. */
+/** Cabeçalho e sub-abas da aba Franquias: Solicitações, Solicitar insumos, Solicitar lacres, Estoque e Relatórios. */
 export async function FranquiasNav({ user, current }: { user: Actor; current: string }) {
   const t = await getT();
   const items = [

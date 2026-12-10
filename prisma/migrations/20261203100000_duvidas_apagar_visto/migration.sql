@@ -1,0 +1,2 @@
+ALTER TABLE "DuvidaMensagem" ADD COLUMN "apagadaEm" TIMESTAMP(3);
+ALTER TABLE "User" ADD COLUMN "duvidasVistoEm" TIMESTAMP(3);

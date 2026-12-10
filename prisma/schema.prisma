@@ -22,15 +22,15 @@ datasource db {
 
 /// Regional da J&T (ex.: MG, SPN). Agrupa bases.
 model Regional {
-  id                 String   @id @default(cuid())
-  code               String   @unique // sigla, sempre maiúscula
-  name               String
-  feishuDepartmentId String?  @unique // "Subsidiária X" no Feishu (login pelo Feishu, E11)
+  id                   String   @id @default(cuid())
+  code                 String   @unique // sigla, sempre maiúscula
+  name                 String
+  feishuDepartmentId   String?  @unique // "Subsidiária X" no Feishu (login pelo Feishu, E11)
   feishuStaffChatId    String? // oc_... grupo da EQUIPE desta regional (aprovação, separação, lembretes, resumo)
   feishuShippingChatId String? // oc_... grupo da EXPEDIÇÃO desta regional (pronto para envio, separados parados)
-  active             Boolean  @default(true)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  active               Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   bases Base[]
   users UserRegional[]
@@ -73,6 +73,7 @@ model Base {
   solicitacoesAtendidas Solicitacao[]     @relation("SolicitacaoAlmoxarifado")
   cicloPedido           CicloBase?
   bloqueiosProduto      BloqueioProduto[]
+  liberacoesDia         LiberacaoDia[]
 
   @@index([regionalId])
   @@index([type, active])
@@ -142,8 +143,18 @@ model User {
   solicitacaoEventos  SolicitacaoEvento[]
 
   // dúvidas (balão de ajuda)
-  duvidas         DuvidaMensagem[] @relation("DuvidaDe")
-  duvidasEscritas DuvidaMensagem[] @relation("DuvidaAutor")
+  /// Dúvidas (E27): conversa arquivada pela equipe nesta hora. Mensagem nova depois disso desarquiva sozinha.
+  duvidasArquivadasEm DateTime?
+  /// E29: a pessoa respondeu o aviso "Sua base está certa?" (sim, ou não e chamou a equipe). Null = aviso aparece.
+  baseConfirmadaEm    DateTime?
+  /// Dúvidas: última vez que a pessoa abriu a conversa no balão. Só a equipe vê o "Visto"; a equipe ler não marca nada.
+  duvidasVistoEm      DateTime?
+  duvidas             DuvidaMensagem[] @relation("DuvidaDe")
+  duvidasEscritas     DuvidaMensagem[] @relation("DuvidaAutor")
+
+  // modo suporte (E31)
+  suportesPedidos   SuporteAcesso[] @relation("SuporteQuemVe")
+  suportesRecebidos SuporteAcesso[] @relation("SuporteAlvo")
 
   @@index([profileId])
   @@index([active, name])
@@ -167,6 +178,30 @@ model UserRegional {
 
   @@id([userId, regionalId])
   @@index([regionalId])
+}
+
+enum SuporteStatus {
+  PEDIDO
+  LIBERADO
+  RECUSADO
+  ENCERRADO
+}
+
+/// E31: Admin/Dev pede para ver o sistema como a pessoa vê; ela libera por um tempo. Só visualização.
+model SuporteAcesso {
+  id           String        @id @default(cuid())
+  suporteId    String
+  alvoId       String
+  status       SuporteStatus @default(PEDIDO)
+  createdAt    DateTime      @default(now())
+  respondidoEm DateTime?
+  expiraEm     DateTime?
+  encerradoEm  DateTime?
+  suporte      User          @relation("SuporteQuemVe", fields: [suporteId], references: [id], onDelete: Cascade)
+  alvo         User          @relation("SuporteAlvo", fields: [alvoId], references: [id], onDelete: Cascade)
+
+  @@index([alvoId, status])
+  @@index([suporteId, status])
 }
 
 /// Sessões no banco (não JWT): desativar um usuário derruba as sessões na hora.
@@ -396,6 +431,9 @@ enum SolicitacaoEventoTipo {
   CRIADA
   STATUS
   COMENTARIO
+  ITEM_CANCELADO // quem aprova tirou um item do pedido (S17); o motivo vai na nota
+  TRANSFERIDA // Admin/Dev passou o pedido para outra base (S26); a nota traz de → para
+  QUANTIDADE_ALTERADA // quem aprova mudou a quantidade pedida de um item (S21); a nota traz de → para
 }
 
 /// Pedido de insumos de uma base.
@@ -420,14 +458,16 @@ model Solicitacao {
   shippingNotes   String?
   shipmentPhotoId String? // uma foto pode valer para vários pedidos da mesma viagem
 
-  approvedAt      DateTime?
-  separationAt    DateTime? // começou a separar
-  separatedAt     DateTime?
-  shippedAt       DateTime?
-  receivedAt      DateTime?
-  statusChangedAt DateTime  @default(now())
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  approvedAt           DateTime?
+  separationAt         DateTime? // começou a separar
+  separatedAt          DateTime?
+  shippedAt            DateTime?
+  receivedAt           DateTime?
+  statusChangedAt      DateTime  @default(now())
+  /// S16: liberado para a base fazer outro pedido com este ainda em andamento (deixa de travar).
+  novoPedidoLiberadoEm DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   base          Base                @relation("SolicitacaoBase", fields: [baseId], references: [id])
   almoxarifado  Base?               @relation("SolicitacaoAlmoxarifado", fields: [almoxarifadoId], references: [id])
@@ -435,6 +475,7 @@ model Solicitacao {
   shipmentPhoto ShipmentPhoto?      @relation(fields: [shipmentPhotoId], references: [id], onDelete: SetNull)
   itens         SolicitacaoItem[]
   eventos       SolicitacaoEvento[]
+  cartoesFeishu FeishuCartao[]
 
   @@index([baseId, createdAt])
   @@index([status, almoxarifadoId])
@@ -443,14 +484,17 @@ model Solicitacao {
 }
 
 model SolicitacaoItem {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   solicitacaoId String
   produtoId     String
   requested     Int // pedido pela base
   approved      Int? // aprovado (pode ser menor)
   separated     Int? // separado (pode ser menor que o aprovado: pedido parcial)
   /// Custo unitário (R$) no envio (custo médio do almoxarifado naquele momento). Base do "gasto por base".
-  unitCost      Decimal? @db.Decimal(14, 4)
+  unitCost      Decimal?  @db.Decimal(14, 4)
+  /// S17: item tirado do pedido por quem aprova, ainda aguardando aprovação. Fica no histórico, mas não conta para estoque, limite nem envio.
+  cancelledAt   DateTime?
+  cancelNote    String?
 
   solicitacao Solicitacao @relation(fields: [solicitacaoId], references: [id], onDelete: Cascade)
   produto     Produto     @relation(fields: [produtoId], references: [id])
@@ -468,20 +512,25 @@ model SolicitacaoEvento {
   toStatus      SolicitacaoStatus?
   note          String?
   actorId       String?
+  /// Foto ou áudio da mensagem (some em 7 dias; anexoTipo fica para mostrar "apagado").
+  anexoId       String?
+  anexoTipo     String?
   createdAt     DateTime              @default(now())
 
   solicitacao Solicitacao @relation(fields: [solicitacaoId], references: [id], onDelete: Cascade)
   actor       User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  anexo       Anexo?      @relation(fields: [anexoId], references: [id], onDelete: SetNull)
 
   @@index([solicitacaoId, createdAt])
 }
 
 /// Foto do carregamento, tirada na expedição. Fica no banco (reduzida no celular, ~200 KB).
 model ShipmentPhoto {
-  id        String   @id @default(cuid())
-  mime      String
-  data      Bytes
-  createdAt DateTime @default(now())
+  id             String   @id @default(cuid())
+  mime           String
+  data           Bytes
+  feishuImageKey String? // código da imagem no Feishu: o cartão do pedido enviado mostra a foto
+  createdAt      DateTime @default(now())
 
   solicitacoes Solicitacao[]
 
@@ -521,9 +570,11 @@ enum OutboxStatus {
 model FeishuOutbox {
   id            String       @id @default(cuid())
   event         String // ex.: solicitacao.criar
-  channel       String // webhook | chat | user
-  target        String? // chat_id / open_id / "expedicao" (webhook da expedição)
+  channel       String // chat | user (os webhooks deixaram de ser usados em 2026-11-25)
+  target        String? // chat_id (oc_...) / open_id (ou_...)
   payload       Json // cartão interativo
+  refId         String? // solicitação a que o cartão pertence: mudanças de status editam o MESMO cartão (FeishuCartao)
+  soAtualiza    Boolean      @default(false) // só edita o cartão que já existe; se não existir (ou for velho demais), não envia outro
   status        OutboxStatus @default(PENDING)
   attempts      Int          @default(0)
   nextAttemptAt DateTime     @default(now())
@@ -533,6 +584,23 @@ model FeishuOutbox {
 
   @@index([status, nextAttemptAt])
   @@index([createdAt])
+  @@index([refId])
+}
+
+/// Cartão de uma solicitação que já está no Feishu, um por destino (grupo ou pessoa). Guarda o message_id para
+/// que cada mudança de status edite o mesmo cartão em vez de mandar outro. O Feishu só deixa editar até 14 dias.
+model FeishuCartao {
+  id            String   @id @default(cuid())
+  solicitacaoId String
+  channel       String // chat | user
+  target        String
+  messageId     String // om_...
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  solicitacao Solicitacao @relation(fields: [solicitacaoId], references: [id], onDelete: Cascade)
+
+  @@unique([solicitacaoId, channel, target])
 }
 
 /// Lembretes e resumos já enviados, para não repetir.
@@ -564,18 +632,36 @@ model Setting {
 /// S1: ciclo de 3 meses da base (tipo BASE; franquia não tem). Enquanto ativo, a base não abre pedido novo.
 /// Começa ao pedir e recomeça a contar do ENVIO. Cai se o pedido de origem for recusado ou cancelado.
 model CicloBase {
-  baseId              String    @id
-  blockedUntil        DateTime
-  sourceSolicitacaoId String?
-  reason              String
-  revokedAt           DateTime?
-  updatedById         String?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  baseId               String    @id
+  blockedUntil         DateTime
+  sourceSolicitacaoId  String?
+  /// S20 (franquia): pedido de insumos e pedido de lacres do ciclo. A franquia só fica bloqueada depois dos dois.
+  insumosSolicitacaoId String?
+  lacresSolicitacaoId  String?
+  reason               String
+  revokedAt            DateTime?
+  updatedById          String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   base Base @relation(fields: [baseId], references: [id], onDelete: Cascade)
 
   @@index([blockedUntil])
+}
+
+/// S23: liberação de urgência. Dev/Admin libera uma base própria para pedir fora de segunda e terça, só no dia `dia`
+/// (AAAA-MM-DD, horário de Brasília). No dia seguinte a liberação deixa de valer sozinha.
+model LiberacaoDia {
+  id          String   @id @default(cuid())
+  baseId      String
+  dia         String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  base Base @relation(fields: [baseId], references: [id], onDelete: Cascade)
+
+  @@unique([baseId, dia])
+  @@index([dia])
 }
 
 /// S3: produto bloqueado para uma base até `blockedUntil` (limite do período atingido, ou bloqueio manual).
@@ -605,16 +691,39 @@ model BloqueioProduto {
 
 /// Mensagem da conversa de dúvidas de UM usuário (solicitanteId). daEquipe = resposta da equipe.
 model DuvidaMensagem {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   solicitanteId String
   autorId       String?
   texto         String
-  daEquipe      Boolean  @default(false)
-  createdAt     DateTime @default(now())
+  daEquipe      Boolean   @default(false)
+  /// Mensagem do assistente (E26): "resposta" (resolveu) ou "chamou" (passou para a equipe). Null = pessoa.
+  bot           String?
+  anexoId       String?
+  anexoTipo     String?
+  createdAt     DateTime  @default(now())
+  /// Mensagem apagada (pelo autor ou pela equipe): some o texto e o anexo, fica "Mensagem apagada".
+  apagadaEm     DateTime?
 
-  solicitante User  @relation("DuvidaDe", fields: [solicitanteId], references: [id], onDelete: Cascade)
-  autor       User? @relation("DuvidaAutor", fields: [autorId], references: [id], onDelete: SetNull)
+  solicitante User   @relation("DuvidaDe", fields: [solicitanteId], references: [id], onDelete: Cascade)
+  autor       User?  @relation("DuvidaAutor", fields: [autorId], references: [id], onDelete: SetNull)
+  anexo       Anexo? @relation(fields: [anexoId], references: [id], onDelete: SetNull)
 
   @@index([solicitanteId, createdAt])
+  @@index([createdAt])
+}
+
+/// Foto ou áudio enviado no chat (mensagens do pedido e dúvidas). Apagado depois de 7 dias (S25) para não
+/// lotar o banco; a mensagem fica, com "anexo apagado".
+model Anexo {
+  id        String   @id @default(cuid())
+  donoId    String
+  mime      String
+  tamanho   Int
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  eventos SolicitacaoEvento[]
+  duvidas DuvidaMensagem[]
+
   @@index([createdAt])
 }

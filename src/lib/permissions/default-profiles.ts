@@ -2,11 +2,15 @@ import type { Permission } from "./catalog";
 import type { Scope } from "./check";
 
 /**
- * Tipos de acesso padrão (criados/atualizados pelo seed).
- * Mudar as permissões padrão: edite aqui → `npm run db:seed`.
+ * Tipos de acesso padrão (criados pelo seed quando ainda não existem; ver sync-profiles.ts).
+ * Estes valores valem para banco NOVO. Em produção o seed não regrava tipo de acesso que já existe, para não desfazer o
+ * que o Dev marcou em "Tipos de acesso": mudou o padrão aqui? Avise o Dev para ajustar a permissão na tela.
  * O teste default-profiles.test.ts garante que o Administrador consegue conceder todos os outros (exceto Dev)
  * e que os perfis operacionais (Base, Franquia, Expedição) ficam só na sua parte (regra E9).
  */
+/** Chave do tipo de acesso "Supervisor": base escolhida por ele fica exclusiva (E19). */
+export const SUPERVISOR_KEY = "supervisor";
+
 export type DefaultProfile = {
   key: string;
   name: string;
@@ -29,7 +33,7 @@ export const DEFAULT_PROFILES: DefaultProfile[] = [
     description: "Administração geral: usuários, estrutura, estoque e operação.",
     scope: "GLOBAL",
     permissions: [
-      "usuarios.ver", "usuarios.editar", "usuarios.excluir", "perfis.gerenciar", "estrutura.ver", "estrutura.editar", "bases.escolher", "auditoria.ver", "integracoes.gerenciar", "configuracoes.editar",
+      "usuarios.ver", "usuarios.editar", "usuarios.excluir", "perfis.gerenciar", "suporte.ver_como", "estrutura.ver", "estrutura.editar", "bases.escolher", "auditoria.ver", "integracoes.gerenciar", "comunicados.enviar", "configuracoes.editar",
       "estoque.ver", "estoque.movimentar", "estoque.inventario",
       "produtos.ver", "produtos.editar", "produtos.excluir", "produtos.precos", "produtos.precificar",
       "solicitacoes.criar", "solicitacoes.ver", "solicitacoes.aprovar", "solicitacoes.excluir", "solicitacoes.liberar",
@@ -42,7 +46,7 @@ export const DEFAULT_PROFILES: DefaultProfile[] = [
     description: "Acompanha e aprova as solicitações das bases da sua regional.",
     scope: "REGIONAL",
     // produtos.precos: vê os valores (R$) nos relatórios (decisão do Diogo, 2026-11-13; igual ao protótipo).
-    permissions: ["estrutura.ver", "produtos.ver", "produtos.precos", "solicitacoes.ver", "solicitacoes.aprovar", "estoque.ver", "relatorios.ver"],
+    permissions: ["estrutura.ver", "produtos.ver", "produtos.precos", "solicitacoes.ver", "estoque.ver", "relatorios.ver"],
   },
   {
     key: "almoxarifado",
@@ -70,13 +74,23 @@ export const DEFAULT_PROFILES: DefaultProfile[] = [
     permissions: [],
   },
   {
-    // RM / supervisor (decisão do Diogo, 2026-11-24): ele mesmo escolhe em "Minhas bases" as bases e
-    // franquias que acompanha; vê os relatórios e as solicitações delas e aprova os pedidos.
-    key: "rm-supervisor",
-    name: "RM / Supervisor",
-    description: "Escolhe as próprias bases e franquias, vê os relatórios delas e aprova os pedidos.",
+    // RM (decisão do Diogo, 2026-11-24; separado do supervisor a pedido do Eduardo, 2026-11-25): ele mesmo escolhe
+    // em "Minhas bases" as bases e franquias que acompanha; vê os relatórios e as solicitações delas e aprova os pedidos.
+    // A escolha do RM não tira a base de ninguém: todas aparecem para ele.
+    key: "rm",
+    name: "RM",
+    description: "Escolhe as próprias bases e franquias (todas aparecem), vê os relatórios delas e aprova os pedidos.",
     scope: "BASE",
-    permissions: ["bases.escolher", "solicitacoes.ver", "solicitacoes.aprovar", "relatorios.ver", "franquias.ver", "produtos.precos"],
+    permissions: ["bases.escolher", "solicitacoes.ver", "relatorios.ver", "franquias.ver", "produtos.precos"],
+  },
+  {
+    // Supervisor: igual ao RM, mas a base que um supervisor salva em "Minhas bases" some para os outros
+    // supervisores (cada base tem um supervisor só). Ver `escolherMinhasBases`.
+    key: SUPERVISOR_KEY,
+    name: "Supervisor",
+    description: "Escolhe as próprias bases e franquias (cada uma só com um supervisor), vê os relatórios delas e aprova os pedidos.",
+    scope: "BASE",
+    permissions: ["bases.escolher", "solicitacoes.ver", "relatorios.ver", "franquias.ver", "produtos.precos"],
   },
   {
     key: "base",

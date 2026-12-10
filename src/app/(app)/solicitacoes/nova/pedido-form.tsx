@@ -6,7 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox, SelectBox } from "@/components/ui/combobox";
-import type { ComboOption } from "@/components/ui/combobox-rules";
+import { normalize, type ComboOption } from "@/components/ui/combobox-rules";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/form-field";
@@ -15,37 +15,49 @@ import type { FormState } from "@/lib/action-result";
 import { criarAction } from "../actions";
 
 type Produto = { id: string; code: string; name: string; unit: string };
-type Base = { id: string; code: string; name: string; regionalId: string; pedePessoas: boolean; cicloAte: string | null };
+type Base = { id: string; code: string; name: string; regionalId: string; pedePessoas: boolean; cicloAte: string | null; emAndamento: string | null; jaFez?: "INSUMOS" | "LACRES" | null; foraDoDia?: boolean };
 type Linha = { key: number; produtoId: string; livre: string; quantity: string };
 
 /**
  * disponivel: por regional, quanto de cada produto há nos almoxarifados dela (S11). A lista só mostra o que
  * o almoxarifado da regional da base tem, e a quantidade não passa do disponível (o servidor confere de novo).
  */
-export function PedidoForm({ bases, produtos: todos, disponivel }: { bases: Base[]; produtos: Produto[]; disponivel: Record<string, Record<string, number>> }) {
+export function PedidoForm({
+  bases,
+  produtos: todos,
+  disponivel,
+  almoxes,
+}: {
+  bases: Base[];
+  produtos: Produto[];
+  /** Ids dos produtos que têm saldo, por regional. Só isso: a quantidade em estoque não vai para a base nem para a franquia. */
+  disponivel: Record<string, string[]>;
+  /** Códigos dos almoxarifados ativos de cada regional (só para explicar quando não há nada). */
+  almoxes: Record<string, string[]>;
+}) {
   const t = useT();
   const tm = useServerMessage();
   const { state, pending, formProps } = useKeepForm<FormState>(criarAction, {});
   const nextKey = useRef(1);
   const [baseId, setBaseId] = useState(bases.length === 1 ? bases[0].id : "");
   const base = bases.find((b) => b.id === baseId);
-  const disp = useMemo(() => (base ? (disponivel[base.regionalId] ?? {}) : {}), [base, disponivel]);
-  const produtos = useMemo(() => todos.filter((p) => (disp[p.id] ?? 0) > 0), [todos, disp]);
+  const temSaldo = useMemo(() => new Set(base ? (disponivel[base.regionalId] ?? []) : []), [base, disponivel]);
+  const produtos = useMemo(() => todos.filter((p) => temSaldo.has(p.id)), [todos, temSaldo]);
   const [linhas, setLinhas] = useState<Linha[]>([{ key: 0, produtoId: "", livre: "", quantity: "" }]);
 
   // Sugestões do campo "Insumos": busca por código ou nome, mostrando o saldo da regional da base.
   const opcoes = useMemo<ComboOption[]>(
-    () => produtos.map((p) => ({ value: p.id, label: p.name, hint: p.code, description: p.unit, meta: t("solicitacoes.nova.disponivel", { n: disp[p.id] }) })),
-    [produtos, disp, t],
+    () => produtos.map((p) => ({ value: p.id, label: p.name, hint: p.code, description: p.unit })),
+    [produtos],
   );
   const byId = useMemo(() => new Map(produtos.map((p) => [p.id, p])), [produtos]);
 
   // Trocou de base: o saldo muda, então tira da lista o que não existe mais na nova regional.
   const trocarBase = (id: string) => {
     const novo = bases.find((b) => b.id === id);
-    const dispNovo = novo ? (disponivel[novo.regionalId] ?? {}) : {};
+    const dispNovo = new Set(novo ? (disponivel[novo.regionalId] ?? []) : []);
     setBaseId(id);
-    setLinhas((ls) => ls.map((l) => ((dispNovo[l.produtoId] ?? 0) > 0 ? l : { ...l, produtoId: "" })));
+    setLinhas((ls) => ls.map((l) => (dispNovo.has(l.produtoId) ? l : { ...l, produtoId: "" })));
   };
   const update = (key: number, patch: Partial<Linha>) => setLinhas((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const addLinha = () => setLinhas((ls) => [...ls, { key: nextKey.current++, produtoId: "", livre: "", quantity: "" }]);
@@ -53,9 +65,8 @@ export function PedidoForm({ bases, produtos: todos, disponivel }: { bases: Base
   const itens = linhas.filter((l) => l.produtoId).map((l) => ({ produtoId: l.produtoId, quantity: Number(l.quantity) }));
   const outros = linhas.filter((l) => !l.produtoId && l.livre).map((l) => ({ nome: l.livre, quantity: Number(l.quantity) }));
   const soQtd = linhas.some((l) => !l.produtoId && !l.livre && l.quantity); // quantidade sem insumo
-  const acima = itens.some((i) => i.quantity > (disp[i.produtoId] ?? 0));
   const invalid =
-    itens.length + outros.length === 0 || [...itens, ...outros].some((i) => !(i.quantity > 0)) || soQtd || !!base?.cicloAte || acima;
+    itens.length + outros.length === 0 || [...itens, ...outros].some((i) => !(i.quantity > 0)) || soQtd || !!base?.cicloAte || !!base?.emAndamento || !!base?.jaFez || !!base?.foraDoDia;
 
   return (
     <form {...formProps} className="space-y-4">
@@ -97,15 +108,37 @@ export function PedidoForm({ bases, produtos: todos, disponivel }: { bases: Base
         </Field>
       </div>
 
+      {base?.foraDoDia && (
+        <Alert>
+          <AlertDescription className="text-foreground">{t("solicitacoes.nova.foraDoDia")}</AlertDescription>
+        </Alert>
+      )}
+
       {base?.cicloAte && (
         <Alert>
-          <AlertDescription className="text-foreground">{t("solicitacoes.nova.noCiclo", { data: base.cicloAte })}</AlertDescription>
+          <AlertDescription className="text-foreground">{t(base.jaFez ? "solicitacoes.nova.noCicloFranquia" : "solicitacoes.nova.noCiclo", { data: base.cicloAte })}</AlertDescription>
+        </Alert>
+      )}
+
+      {base?.jaFez && !base.cicloAte && (
+        <Alert>
+          <AlertDescription className="text-foreground">{t(base.jaFez === "LACRES" ? "solicitacoes.nova.jaFezLacres" : "solicitacoes.nova.jaFezInsumos")}</AlertDescription>
+        </Alert>
+      )}
+
+      {base?.emAndamento && !base.jaFez && (
+        <Alert>
+          <AlertDescription className="text-foreground">{t("solicitacoes.nova.emAndamento", { n: base.emAndamento })}</AlertDescription>
         </Alert>
       )}
 
       {base && produtos.length === 0 && (
         <Alert>
-          <AlertDescription className="text-foreground">{t("solicitacoes.nova.semEstoqueRegional")}</AlertDescription>
+          <AlertDescription className="text-foreground">
+            {almoxes[base.regionalId]?.length
+              ? t("solicitacoes.nova.semEstoqueRegional", { almox: almoxes[base.regionalId].join(", ") })
+              : t("solicitacoes.nova.semAlmoxRegional")}
+          </AlertDescription>
         </Alert>
       )}
 
@@ -113,6 +146,10 @@ export function PedidoForm({ bases, produtos: todos, disponivel }: { bases: Base
         <p className="text-sm font-medium">{t("solicitacoes.nova.insumos")}</p>
         {linhas.map((l, i) => {
           const p = byId.get(l.produtoId);
+          // O que foi digitado existe no cadastro e tem saldo em outro almoxarifado, mas não no da regional desta base (S11).
+          const q = normalize(l.livre.trim());
+          const semSaldoAqui = !!base && !l.produtoId && q.length > 0 && todos.some((x) => !temSaldo.has(x.id) && normalize(`${x.code} ${x.name}`).includes(q));
+          const textoLivre = t(semSaldoAqui ? "solicitacoes.nova.semSaldoRegional" : "solicitacoes.nova.foraCadastro");
           return (
             <div key={l.key} className="flex items-start gap-2">
               <div className="flex-1">
@@ -122,16 +159,16 @@ export function PedidoForm({ bases, produtos: todos, disponivel }: { bases: Base
                   onValueChange={(v) => update(l.key, { produtoId: v, ...(v && { livre: "" }) })}
                   freeText={l.livre}
                   onFreeTextChange={(txt) => update(l.key, { livre: txt })}
+                  freeDescription={semSaldoAqui ? t("solicitacoes.nova.semSaldoRegional") : undefined}
                   placeholder={t("solicitacoes.nova.buscaPh")}
                   aria-label={t("solicitacoes.nova.produtoN", { n: i + 1 })}
                   emptyText={base ? t("solicitacoes.nova.semInsumos") : t("solicitacoes.nova.escolhaBaseInsumos")}
                 />
-                {!l.produtoId && l.livre && <p className="mt-1 text-xs text-muted-foreground">{t("solicitacoes.nova.foraCadastro")}</p>}
+                {!l.produtoId && l.livre && <p className="mt-1 text-xs text-muted-foreground">{textoLivre}</p>}
               </div>
               <Input
                 type="number"
                 min={1}
-                max={p ? disp[p.id] : undefined}
                 step={1}
                 inputMode="numeric"
                 value={l.quantity}
@@ -148,11 +185,6 @@ export function PedidoForm({ bases, produtos: todos, disponivel }: { bases: Base
               />
               <span className="w-24 pt-1 text-xs text-muted-foreground">
                 {p?.unit}
-                {p && (
-                  <span className={`block ${Number(l.quantity) > (disp[p.id] ?? 0) ? "font-medium text-destructive" : ""}`}>
-                    {t("solicitacoes.nova.disponivel", { n: disp[p.id] ?? 0 })}
-                  </span>
-                )}
               </span>
               <Button
                 type="button"

@@ -23,6 +23,7 @@ export const PERMISSION_GROUPS = [
       { key: "usuarios.editar", label: "Criar e editar usuários", description: "Inclui redefinir senha e desativar." },
       { key: "usuarios.excluir", label: "Excluir usuários", description: "Apaga de vez quem não tem histórico." },
       { key: "perfis.gerenciar", label: "Gerenciar tipos de acesso", description: "Criar perfis e mudar permissões." },
+      { key: "suporte.ver_como", label: "Modo suporte: ver o sistema como a pessoa", description: "Só com a pessoa liberando, por 30 minutos e sem alterar nada. Só Admin e Dev." },
     ],
   },
   {
@@ -47,6 +48,14 @@ export const PERMISSION_GROUPS = [
     owner: "núcleo",
     permissions: [
       { key: "integracoes.gerenciar", label: "Feishu: ver mensagens, testar e reenviar", description: "Página Administração → Feishu." },
+    ],
+  },
+  {
+    module: "comunicados",
+    label: "Comunicados",
+    owner: "núcleo",
+    permissions: [
+      { key: "comunicados.enviar", label: "Enviar comunicado pelo bot do Feishu", description: "Página Administração → Comunicados: vai para os grupos das bases e no privado. Só Admin e Dev." },
     ],
   },
   {
@@ -92,7 +101,7 @@ export const PERMISSION_GROUPS = [
       { key: "solicitacoes.ver", label: "Ver solicitações", description: "Dentro do alcance do perfil." },
       { key: "solicitacoes.aprovar", label: "Aprovar, recusar e editar itens" },
       { key: "solicitacoes.excluir", label: "Excluir solicitações" },
-      { key: "solicitacoes.liberar", label: "Liberar ciclo de 3 meses e produtos bloqueados", description: "Tela Solicitações → Ciclos e bloqueios." },
+      { key: "solicitacoes.liberar", label: "Liberar o ciclo e produtos bloqueados", description: "Tela Solicitações → Ciclos e bloqueios." },
     ],
   },
   {

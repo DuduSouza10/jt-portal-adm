@@ -1,14 +1,17 @@
 import "server-only";
+import { lacreDaFranquia } from "./rules";
+import { usarAnexo } from "@/modules/anexos/service";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { DomainError } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
-import { can, canAccessBase, canAny } from "@/lib/permissions/check";
-import { baixarReserva, entradaFranquia, liberarReserva, reservar, STOCK_TX } from "@/modules/estoque/api";
-import { formatNumber, planQuantities, TO, transitionError, type Acao } from "./rules";
-import type { AprovarInput, CriarInput, EnvioInput, SepararInput } from "./schemas";
+import { can, canAccessAlmoxarifado, canAccessBase, canAny } from "@/lib/permissions/check";
+import { baixarReserva, entradaFranquia, estornarBaixa, estornarEntradaFranquia, liberarReserva, reservar, STOCK_TX } from "@/modules/estoque/api";
+import { cancelarItemError, editarQuantidadeError, ETAPAS, formatNumber, planQuantities, STATUS_LABEL, TO, transitionError, voltarError, type Acao, type OutroItem } from "./rules";
+import type { AprovarInput, CancelarItemInput, CriarInput, EditarQuantidadeInput, EnvioInput, SepararInput, TransferirInput, VoltarInput } from "./schemas";
 import { notificar } from "./notify";
+import { fotoNoFeishu, purgeOldShipmentPhotos } from "./fotos";
 import * as limites from "./limites.service";
 import { getPedidoSettings } from "@/lib/settings";
 
@@ -25,13 +28,13 @@ type Loaded = Prisma.SolicitacaoGetPayload<{ include: typeof withBases }>;
 /** Pode ver a solicitação? Pela base (quem pede/aprova) ou pelo almoxarifado que atende (separação/expedição). */
 export function canSee(user: CurrentUser, s: { base: BaseRef; almoxarifado: BaseRef | null }) {
   if (can(user, "solicitacoes.ver") && canAccessBase(user, s.base)) return true;
-  return !!s.almoxarifado && canAny(user, ["expedicao.separar", "expedicao.enviar"]) && canAccessBase(user, s.almoxarifado);
+  return !!s.almoxarifado && canAny(user, ["expedicao.separar", "expedicao.enviar"]) && canAccessAlmoxarifado(user, s.almoxarifado);
 }
 
 /** Quem pode executar cada ação (além de o status permitir). */
 export function allowed(user: CurrentUser, acao: Acao, s: { base: BaseRef; almoxarifado: BaseRef | null; createdById: string }) {
   const naBase = canAccessBase(user, s.base);
-  const noAlmox = !!s.almoxarifado && canAccessBase(user, s.almoxarifado);
+  const noAlmox = !!s.almoxarifado && canAccessAlmoxarifado(user, s.almoxarifado);
   switch (acao) {
     case "aprovar":
     case "recusar":
@@ -92,8 +95,10 @@ async function transition(
   await notificar(tx, s.id, { tipo: "status", from: s.status, to, nota: note, parcial: data.partial === true }, user);
 }
 
-/** Pedido com itens digitados fora do cadastro (texto livre). */
-const temOutros = (s: { outrosItens: unknown }) => Array.isArray(s.outrosItens) && s.outrosItens.length > 0;
+/** Itens digitados fora do cadastro (texto livre), com a posição original (é ela que identifica o item ao cancelar). */
+const listaOutros = (s: { outrosItens: unknown }) => (Array.isArray(s.outrosItens) ? (s.outrosItens as OutroItem[]) : []);
+/** Pedido com itens digitados fora do cadastro que ainda valem (S17: os cancelados não contam). */
+const temOutros = (s: { outrosItens: unknown }) => listaOutros(s).some((o) => !o.cancelado);
 
 function plan(linhas: Parameters<typeof planQuantities>[0], informado: Record<string, number>, etapa: string, permitirVazio = false) {
   try {
@@ -121,6 +126,10 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros">
     if (produtos.length !== ids.length) throw new DomainError("Produto não encontrado.");
     const inativo = produtos.find((p) => !p.active);
     if (inativo) throw new DomainError(`${inativo.code} não está mais disponível para pedido.`);
+    // S24 (decisão do Diogo, 2026-11-30; substitui a parte de insumos da S20): franquia só pede LACRES
+    // (Door-to-Door/DZ e First Mile/FB). Nada de insumo, nem item fora do cadastro.
+    if (base.type === "FRANQUIA" && (produtos.some((p) => !lacreDaFranquia(p)) || (input.outros?.length ?? 0) > 0))
+      throw new DomainError("Franquia só pode pedir lacres. Use Solicitar lacres.");
     // S11: só pede o que o almoxarifado da regional da base tem disponível agora.
     const disp = await tx.stockBalance.findMany({
       where: { produtoId: { in: ids }, base: { type: "ALMOXARIFADO", active: true, regionalId: base.regionalId } },
@@ -130,10 +139,11 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros">
       const tem = disp.filter((d) => d.produtoId === it.produtoId).reduce((s, d) => s + Math.max(0, d.quantity - d.reserved), 0);
       if (it.quantity > tem) {
         const p = produtos.find((x) => x.id === it.produtoId)!;
-        throw new DomainError(tem > 0 ? `${p.code}: só há ${tem} disponível no almoxarifado da sua regional.` : `${p.code}: sem estoque no almoxarifado da sua regional.`);
+        // Não diz quanto há: base e franquia não veem a quantidade em estoque.
+        throw new DomainError(tem > 0 ? `${p.code}: quantidade acima do disponível no almoxarifado da sua regional.` : `${p.code}: sem estoque no almoxarifado da sua regional.`);
       }
     }
-    // S1–S3 (regras do portal do Eduardo): ciclo de 3 meses, nº de pessoas e limite por produto.
+    // S1–S3 (regras do portal do Eduardo) e S20: ciclo, nº de pessoas e limite por produto.
     await limites.checkBeforeCreate(tx, user, base, input.itens, produtos, input.peopleCount, cfg);
 
     const s = await tx.solicitacao.create({
@@ -182,12 +192,15 @@ export async function cancelar(user: CurrentUser, id: string, reason: string) {
   }, STOCK_TX);
 }
 
-export async function comentar(user: CurrentUser, id: string, text: string) {
+export async function comentar(user: CurrentUser, id: string, text: string, anexoId?: string) {
   const s = await db.solicitacao.findUnique({ where: { id }, include: { base: true, almoxarifado: true } });
   if (!s || !canSee(user, s)) throw new DomainError("Solicitação não encontrada.");
   await db.$transaction(async (tx) => {
-    await tx.solicitacaoEvento.create({ data: { solicitacaoId: id, type: "COMENTARIO", note: text, actorId: user.id } });
-    await notificar(tx, id, { tipo: "comentario", texto: text }, user);
+    // S25: foto ou áudio junto (some em 7 dias).
+    const anexo = await usarAnexo(tx, user, anexoId);
+    await tx.solicitacaoEvento.create({ data: { solicitacaoId: id, type: "COMENTARIO", note: text || null, actorId: user.id, ...anexo } });
+    const aviso = text || (anexo?.anexoTipo === "audio" ? "🎤 Áudio" : "📷 Foto");
+    await notificar(tx, id, { tipo: "comentario", texto: aviso }, user);
   });
 }
 
@@ -199,13 +212,15 @@ export async function aprovar(user: CurrentUser, input: AprovarInput) {
     const almox = await tx.base.findUnique({ where: { id: input.almoxarifadoId } });
     if (!almox || almox.type !== "ALMOXARIFADO" || !almox.active) throw new DomainError("Almoxarifado inválido.");
 
+    // S17: item cancelado não entra na aprovação (fica com 0 aprovado).
+    const ativos = s.itens.filter((i) => !i.cancelledAt);
     const { quantities } = plan(
-      s.itens.map((i) => ({ produtoId: i.produtoId, label: i.produto.code, max: i.requested })),
+      ativos.map((i) => ({ produtoId: i.produtoId, label: i.produto.code, max: i.requested })),
       input.quantidades,
       "aprovado",
       temOutros(s),
     );
-    for (const it of s.itens) await tx.solicitacaoItem.update({ where: { id: it.id }, data: { approved: quantities.get(it.produtoId)! } });
+    for (const it of ativos) await tx.solicitacaoItem.update({ where: { id: it.id }, data: { approved: quantities.get(it.produtoId)! } });
 
     await transition(
       tx,
@@ -226,6 +241,101 @@ export async function recusar(user: CurrentUser, id: string, reason: string) {
     const s = await load(tx, user, id, "recusar");
     await transition(tx, user, s, "recusar", { decisionNote: reason }, reason);
     await limites.onDropped(tx, s.id, user.id);
+  });
+}
+
+/**
+ * S17: quem aprova tira UM item do pedido enquanto ele aguarda aprovação, com motivo, e o solicitante é avisado.
+ * O item fica no histórico (riscado, com o motivo), mas deixa de contar para estoque, limite e envio.
+ * Não dá para tirar o último item que sobrou (nesse caso é Recusar ou Cancelar pedido).
+ * Depois da aprovação o estoque já está reservado: tirar item aí exigiria liberar a reserva item a item (não feito).
+ */
+export async function cancelarItem(user: CurrentUser, input: CancelarItemInput) {
+  return db.$transaction(async (tx) => {
+    // Duas pessoas cancelando itens do mesmo pedido ao mesmo tempo não podem sobrescrever a lista de itens digitados.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`pedido-item:${input.id}`}, 0))`;
+    const s = await tx.solicitacao.findUnique({ where: { id: input.id }, include: withBases });
+    if (!s || !canSee(user, s)) throw new DomainError("Solicitação não encontrada.");
+    if (!allowed(user, "aprovar", s)) throw new DomainError("Você não tem permissão para isso.");
+    const number = formatNumber(s.number);
+    const outros = listaOutros(s);
+    const ativos = s.itens.filter((i) => !i.cancelledAt).length + outros.filter((o) => !o.cancelado).length;
+    // Primeiro o status e se o item existe/já foi tirado; só depois "é o último que sobrou".
+    const errStatus = cancelarItemError(s.status, number, 2);
+    if (errStatus) throw new DomainError(errStatus);
+    const alvo = input.produtoId ? s.itens.find((i) => i.produtoId === input.produtoId) : outros[input.outro!];
+    if (!alvo) throw new DomainError("Item não encontrado neste pedido.");
+    if ("cancelledAt" in alvo ? alvo.cancelledAt : alvo.cancelado) throw new DomainError("Este item já foi cancelado.");
+    const errUltimo = cancelarItemError(s.status, number, ativos);
+    if (errUltimo) throw new DomainError(errUltimo);
+
+    const agora = new Date();
+    let nome: string;
+    if (input.produtoId) {
+      const it = alvo as (typeof s.itens)[number];
+      await tx.solicitacaoItem.update({ where: { id: it.id }, data: { cancelledAt: agora, cancelNote: input.reason, approved: 0 } });
+      // Se este item fez o produto atingir o limite, o bloqueio automático cai: o item não foi atendido.
+      await tx.bloqueioProduto.updateMany({
+        where: { sourceSolicitacaoId: s.id, produtoId: it.produtoId, revokedAt: null },
+        data: { revokedAt: agora, updatedById: user.id },
+      });
+      nome = `${it.produto.code} ${it.produto.name} (${it.requested} ${it.produto.unit})`;
+    } else {
+      const o = alvo as OutroItem;
+      const novo = outros.map((x, i) => (i === input.outro ? { ...x, cancelado: { motivo: input.reason, em: agora.toISOString() } } : x));
+      await tx.solicitacao.update({ where: { id: s.id }, data: { outrosItens: novo } });
+      nome = `${o.nome} (${o.quantity})`;
+    }
+    await tx.solicitacaoEvento.create({
+      data: { solicitacaoId: s.id, type: "ITEM_CANCELADO", note: `${nome}: ${input.reason}`, actorId: user.id },
+    });
+    await audit(
+      { actorId: user.id, action: "solicitacao.cancelarItem", entity: "Solicitacao", entityId: s.id, summary: `${number} (${s.base.code}): item cancelado, ${nome} · ${input.reason}` },
+      tx,
+    );
+    await notificar(tx, s.id, { tipo: "itemCancelado", item: nome, motivo: input.reason }, user);
+  });
+}
+
+/**
+ * S21: quem aprova muda a quantidade pedida de UM item enquanto o pedido aguarda aprovação (para mais ou para menos),
+ * sem justificativa. Fica no histórico do pedido (quem, quando, de → para) para todos que abrirem o pedido.
+ * Antes da aprovação não há reserva de estoque, então basta gravar a nova quantidade: a aprovação, o limite e o envio
+ * já partem dela.
+ */
+export async function editarQuantidade(user: CurrentUser, input: EditarQuantidadeInput) {
+  return db.$transaction(async (tx) => {
+    // Mesmo trava do cancelar item: edições simultâneas não sobrescrevem a lista de itens digitados.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`pedido-item:${input.id}`}, 0))`;
+    const s = await tx.solicitacao.findUnique({ where: { id: input.id }, include: withBases });
+    if (!s || !canSee(user, s)) throw new DomainError("Solicitação não encontrada.");
+    if (!allowed(user, "aprovar", s)) throw new DomainError("Você não tem permissão para isso.");
+    const number = formatNumber(s.number);
+    const outros = listaOutros(s);
+    const alvo = input.produtoId ? s.itens.find((i) => i.produtoId === input.produtoId) : outros[input.outro!];
+    if (!alvo) throw new DomainError("Item não encontrado neste pedido.");
+    if ("cancelledAt" in alvo ? alvo.cancelledAt : alvo.cancelado) throw new DomainError("Este item já foi cancelado.");
+    const atual = "requested" in alvo ? alvo.requested : alvo.quantity;
+    const err = editarQuantidadeError(s.status, number, atual, input.quantity);
+    if (err) throw new DomainError(err);
+
+    let nome: string;
+    if (input.produtoId) {
+      const it = alvo as (typeof s.itens)[number];
+      await tx.solicitacaoItem.update({ where: { id: it.id }, data: { requested: input.quantity } });
+      nome = `${it.produto.code} ${it.produto.name} (${it.produto.unit})`;
+    } else {
+      const o = alvo as OutroItem;
+      const novo = outros.map((x, i) => (i === input.outro ? { ...x, quantity: input.quantity } : x));
+      await tx.solicitacao.update({ where: { id: s.id }, data: { outrosItens: novo } });
+      nome = o.nome;
+    }
+    const resumo = `${nome}: ${atual} → ${input.quantity}`;
+    await tx.solicitacaoEvento.create({ data: { solicitacaoId: s.id, type: "QUANTIDADE_ALTERADA", note: resumo, actorId: user.id } });
+    await audit(
+      { actorId: user.id, action: "solicitacao.editarQuantidade", entity: "Solicitacao", entityId: s.id, summary: `${number} (${s.base.code}): quantidade alterada, ${resumo}` },
+      tx,
+    );
   });
 }
 
@@ -267,7 +377,7 @@ export async function lookupParaEnvio(user: CurrentUser, code: { id: string } | 
     include: { base: true, almoxarifado: true },
   });
   if (!s || !canSee(user, s)) throw new DomainError("Pedido não encontrado.");
-  if (!s.almoxarifado || !canAccessBase(user, s.almoxarifado)) throw new DomainError(`${formatNumber(s.number)} é de outro almoxarifado.`);
+  if (!s.almoxarifado || !canAccessAlmoxarifado(user, s.almoxarifado)) throw new DomainError(`${formatNumber(s.number)} é de outro almoxarifado.`);
   const err = transitionError("enviar", s.status, formatNumber(s.number));
   if (err) throw new DomainError(err);
   return s.id;
@@ -308,12 +418,67 @@ async function enviarUm(user: CurrentUser, id: string, data: EnvioInput & { phot
     const baixas = await tx.stockMovement.findMany({
       where: { refType: "solicitacao", refId: s.id, type: "BAIXA" },
       select: { produtoId: true, unitCost: true },
+      orderBy: { createdAt: "desc" }, // S25: depois de um estorno há mais de uma baixa; vale a mais recente
     });
     for (const b of baixas) {
       const item = s.itens.find((i) => i.produtoId === b.produtoId);
       if (item && b.unitCost != null) await tx.solicitacaoItem.update({ where: { id: item.id }, data: { unitCost: b.unitCost } });
     }
     return formatNumber(s.number);
+  }, STOCK_TX);
+}
+
+// ------------------------------------------------------------------ Voltar etapa (S25)
+
+/**
+ * S25: Admin/Dev (`solicitacoes.liberar`) volta o pedido para uma etapa anterior, para refazer o que foi feito errado.
+ * Desfaz o que cada etapa deixou: recebimento (estoque da franquia), envio (baixa do estoque, viagem e foto), separação
+ * (quantidades separadas) e aprovação (reserva do estoque, almoxarifado e quantidades aprovadas). Tudo na mesma
+ * transação: se o estoque não permitir (ex.: a franquia já usou o que recebeu), nada muda.
+ */
+export async function voltarEtapa(user: CurrentUser, input: VoltarInput) {
+  return db.$transaction(async (tx) => {
+    if (!can(user, "solicitacoes.liberar")) throw new DomainError("Você não tem permissão para isso.");
+    const s = await tx.solicitacao.findUnique({ where: { id: input.id }, include: withBases });
+    if (!s || !canAccessBase(user, s.base)) throw new DomainError("Solicitação não encontrada.");
+    const numero = formatNumber(s.number);
+    const err = voltarError(s.status, input.para, numero);
+    if (err) throw new DomainError(err);
+
+    const de = ETAPAS.indexOf(s.status);
+    const para = ETAPAS.indexOf(input.para);
+    const resumo = `Voltou de "${STATUS_LABEL[s.status]}" para "${STATUS_LABEL[input.para]}"`;
+    const motivoEstoque = `${resumo} (${numero})`;
+    const temReserva = s.itens.some((i) => (i.approved ?? 0) > 0); // pedido só com texto livre não mexe em estoque
+
+    // Estoque, do fim para o começo: primeiro o recebimento, depois o envio, por fim a reserva.
+    if (de >= 5 && para < 5 && s.base.type === "FRANQUIA") await estornarEntradaFranquia(tx, { solicitacaoId: s.id, actorId: user.id, motivo: motivoEstoque });
+    if (de >= 4 && para < 4 && temReserva) await estornarBaixa(tx, { solicitacaoId: s.id, actorId: user.id, manterReserva: para > 0, motivo: motivoEstoque });
+    if (de < 4 && para === 0) await liberarReserva(tx, { solicitacaoId: s.id, actorId: user.id });
+
+    // O que cada etapa que ficou para trás tinha gravado no pedido.
+    const data: Prisma.SolicitacaoUncheckedUpdateManyInput = { status: input.para, statusChangedAt: new Date() };
+    if (de >= 5) data.receivedAt = null;
+    if (de >= 4 && para < 4) Object.assign(data, { shippedAt: null, tripId: null, shipmentPhotoId: null, volumes: null, shippingNotes: null });
+    if (de >= 3 && para < 3) Object.assign(data, { separatedAt: null, partial: false });
+    if (de >= 2 && para < 2) data.separationAt = null;
+    if (para === 0) Object.assign(data, { approvedAt: null, almoxarifadoId: null, decisionNote: null });
+    const r = await tx.solicitacao.updateMany({ where: { id: s.id, status: s.status }, data });
+    if (r.count !== 1) throw new DomainError(`${numero} acabou de ser alterada por outra pessoa. Recarregue a página.`);
+
+    if (de >= 4 && para < 4) await tx.solicitacaoItem.updateMany({ where: { solicitacaoId: s.id }, data: { unitCost: null } });
+    if (de >= 3 && para < 3) await tx.solicitacaoItem.updateMany({ where: { solicitacaoId: s.id }, data: { separated: null } });
+    if (para === 0) await tx.solicitacaoItem.updateMany({ where: { solicitacaoId: s.id }, data: { approved: null } });
+
+    await tx.solicitacaoEvento.create({
+      data: { solicitacaoId: s.id, type: "STATUS", fromStatus: s.status, toStatus: input.para, note: [resumo, input.note].filter(Boolean).join(" · "), actorId: user.id },
+    });
+    await audit(
+      { actorId: user.id, action: "solicitacao.voltar", entity: "Solicitacao", entityId: s.id, summary: `${numero} (${s.base.code}): ${s.status} → ${input.para} (voltou etapa)${input.note ? ` · ${input.note}` : ""}` },
+      tx,
+    );
+    await notificar(tx, s.id, { tipo: "voltou", from: s.status, to: input.para, nota: input.note }, user);
+    return numero;
   }, STOCK_TX);
 }
 
@@ -328,7 +493,9 @@ export async function enviarLote(user: CurrentUser, input: EnvioInput, photo: { 
   if (!PHOTO_TYPES.includes(photo.mime)) throw new DomainError("A foto precisa ser JPG, PNG ou WEBP.");
   if (photo.data.byteLength > MAX_PHOTO_BYTES) throw new DomainError("Foto grande demais (máximo 3 MB).");
   const ids = [...new Set(input.ids)];
-  const saved = await db.shipmentPhoto.create({ data: { mime: photo.mime, data: Buffer.from(photo.data) }, select: { id: true } });
+  await purgeOldShipmentPhotos();
+  const feishuImageKey = await fotoNoFeishu(photo); // antes dos pedidos: o aviso de cada um já sai com a foto
+  const saved = await db.shipmentPhoto.create({ data: { mime: photo.mime, data: Buffer.from(photo.data), feishuImageKey }, select: { id: true } });
   const shipped: string[] = [];
   const failed: { id: string; error: string }[] = [];
   for (const id of ids) {
@@ -351,4 +518,31 @@ export async function loadPhoto(user: CurrentUser, id: string) {
   });
   if (!photo || !photo.solicitacoes.some((s) => canSee(user, s))) return null;
   return { mime: photo.mime, data: photo.data };
+}
+
+// ------------------------------------------------------------------ Transferir para outra regional (S26)
+
+/**
+ * S26: Admin/Dev (`solicitacoes.liberar`) passa um pedido que ainda aguarda aprovação para o almoxarifado de outra
+ * regional atender (ex.: a base é de MG, mas quem atende é SPN). A base continua a mesma; o pedido passa a aparecer na
+ * regional do almoxarifado (selo e filtro da lista) e a aprovação já vem com esse almoxarifado escolhido.
+ */
+export async function transferirAlmoxarifado(user: CurrentUser, input: TransferirInput) {
+  return db.$transaction(async (tx) => {
+    if (!can(user, "solicitacoes.liberar")) throw new DomainError("Você não tem permissão para isso.");
+    const s = await tx.solicitacao.findUnique({ where: { id: input.id }, include: { ...withBases, base: { include: { regional: { select: { code: true } } } }, almoxarifado: { include: { regional: { select: { code: true } } } } } });
+    if (!s || !canAccessBase(user, s.base)) throw new DomainError("Solicitação não encontrada.");
+    const numero = formatNumber(s.number);
+    if (s.status !== "PENDENTE") throw new DomainError(`${numero} já saiu de "Aguardando aprovação". Use Voltar etapa antes de transferir.`);
+    const novo = await tx.base.findFirst({ where: { id: input.almoxarifadoId, active: true, type: "ALMOXARIFADO" }, include: { regional: { select: { code: true } } } });
+    if (!novo) throw new DomainError("Escolha o almoxarifado que vai atender.");
+    if (novo.id === s.almoxarifadoId) throw new DomainError("O pedido já está com este almoxarifado.");
+    const r = await tx.solicitacao.updateMany({ where: { id: s.id, status: "PENDENTE" }, data: { almoxarifadoId: novo.id } });
+    if (r.count !== 1) throw new DomainError(`${numero} acabou de ser alterada por outra pessoa. Recarregue a página.`);
+    const de = s.almoxarifado?.regional.code ?? s.base.regional.code;
+    const resumo = `Atendimento passou de ${de} para ${novo.regional.code} (${novo.code})`;
+    await tx.solicitacaoEvento.create({ data: { solicitacaoId: s.id, type: "TRANSFERIDA", note: [resumo, input.note].filter(Boolean).join(" · "), actorId: user.id } });
+    await audit({ actorId: user.id, action: "solicitacao.transferir", entity: "Solicitacao", entityId: s.id, summary: `${numero} (${s.base.code}): ${resumo}${input.note ? ` · ${input.note}` : ""}` }, tx);
+    return numero;
+  });
 }

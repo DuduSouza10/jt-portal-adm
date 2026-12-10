@@ -26,9 +26,12 @@ export default async function FranquiasPage(props: PageProps<"/franquias">) {
         basePath="/franquias"
         header={
           can(user, "solicitacoes.criar") ? (
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button asChild variant="outline">
+                <Link href="/franquias/lacres">{t("franquias.abas.lacres")}</Link>
+              </Button>
               <Button asChild>
-                <Link href="/solicitacoes/nova">{t("solicitacoes.solicitar")}</Link>
+                <Link href="/franquias/lacres">{t("solicitacoes.lacres.titulo")}</Link>
               </Button>
             </div>
           ) : (

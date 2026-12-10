@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
+import { can, canAccessBase } from "@/lib/permissions/check";
+import { ChatAnexo, ChatComposer } from "@/components/chat-composer";
+import { FotoEnvio } from "@/components/foto-envio";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, Printer, Truck } from "lucide-react";
+import { Check, Printer, Truck, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 import { prioridadeText, statusText } from "@/i18n/labels";
-import { ETAPAS, formatNumber, transitionError, type Acao } from "@/modules/solicitacoes/rules";
+import { ETAPAS, etapasParaVoltar, FOTO_ENVIO_DIAS, formatNumber, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
 import { almoxarifadosAtivos, disponivelPorAlmox, getSolicitacao } from "@/modules/solicitacoes/queries";
 import { allowed, canSee } from "@/modules/solicitacoes/service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -19,13 +22,18 @@ import { PriorityBadge, StatusBadge } from "../badges";
 import {
   aprovarAction,
   cancelarAction,
+  cancelarItemAction,
+  editarQuantidadeAction,
   comentarAction,
+  liberarNovoPedidoAction,
   iniciarSeparacaoAction,
   receberAction,
   recusarAction,
   separarAction,
+  voltarEtapaAction,
+  transferirAction,
 } from "../actions";
-import { BotaoForm, QuantidadesForm, TextoForm } from "./forms";
+import { BotaoForm, CancelarItemForm, EditarQuantidadeForm, QuantidadesForm, TextoForm, TransferirForm, VoltarEtapaForm } from "./forms";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -43,15 +51,22 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
   const number = formatNumber(s.number);
   const pode = (a: Acao) => allowed(user, a, s) && !transitionError(a, s.status, number);
   // Itens digitados que não estão no cadastro (texto livre).
-  const outros = Array.isArray(s.outrosItens) ? (s.outrosItens as { nome: string; quantity: number }[]) : [];
+  const outros = Array.isArray(s.outrosItens) ? (s.outrosItens as OutroItem[]) : [];
   const itensAprovados = s.itens.filter((i) => (i.approved ?? 0) > 0);
+  // S17: itens cancelados ficam à mostra (riscados, com o motivo) mas não entram na aprovação.
+  const itensValem = s.itens.filter((i) => !i.cancelledAt);
+  const valem = itensValem.length + outros.filter((o) => !o.cancelado).length;
+  const podeTirarItem = pode("aprovar") && valem > 1;
+  // S21: quem aprova muda a quantidade pedida enquanto o pedido aguarda aprovação.
+  const podeEditarQtd = pode("aprovar");
 
   const [almoxarifados, disponivel] = pode("aprovar")
-    ? await Promise.all([almoxarifadosAtivos(), disponivelPorAlmox(s.itens.map((i) => i.produtoId))])
+    ? await Promise.all([almoxarifadosAtivos(), disponivelPorAlmox(s.itens.filter((i) => !i.cancelledAt).map((i) => i.produtoId))])
     : [[], {}];
   // Almoxarifado da mesma regional da base vem primeiro e já escolhido.
   const almoxOrdenados = [...almoxarifados].sort((a, b) => Number(b.regionalId === s.base.regionalId) - Number(a.regionalId === s.base.regionalId));
-  const almoxDefault = almoxOrdenados.find((a) => a.regionalId === s.base.regionalId)?.id;
+  // S26: transferido para outro almoxarifado antes da aprovação: ele já vem escolhido.
+  const almoxDefault = s.almoxarifadoId ?? almoxOrdenados.find((a) => a.regionalId === s.base.regionalId)?.id;
 
   const etapaAtual = ETAPAS.indexOf(s.status);
   const encerrada = s.status === "RECUSADA" || s.status === "CANCELADA";
@@ -69,13 +84,13 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
           allowed(user, "separar", s) && (
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline">
-                <Link href={`/solicitacoes/${s.id}/guia`} target="_blank">
+                <Link href={`/solicitacoes/${s.id}/guia`}>
                   <Printer /> {t("solicitacoes.detalhe.imprimirGuia")}
                 </Link>
               </Button>
-              {(s.status === "SEPARADA" || s.status === "ENVIADA" || s.status === "RECEBIDA") && (
+              {s.status === "EM_SEPARACAO" && (
                 <Button asChild variant="outline">
-                  <Link href={`/solicitacoes/${s.id}/etiqueta`} target="_blank">
+                  <Link href={`/solicitacoes/${s.id}/etiqueta`}>
                     <Printer /> {t("solicitacoes.etiqueta.botao")}
                   </Link>
                 </Button>
@@ -140,12 +155,25 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                 {s.itens.map((i) => (
                   <TableRow key={i.id}>
                     <TableCell>
-                      <span className="font-medium">{i.produto.code}</span> {i.produto.name}
-                      <span className="ml-1 text-xs text-muted-foreground">({i.produto.unit})</span>
+                      <div className={cn(i.cancelledAt && "text-muted-foreground line-through")}>
+                        <span className="font-medium">{i.produto.code}</span> {i.produto.name}
+                        <span className="ml-1 text-xs text-muted-foreground">({i.produto.unit})</span>
+                      </div>
+                      {i.cancelledAt && (
+                        <p className="text-xs text-destructive">
+                          {t("solicitacoes.detalhe.itemCancelado")}: {i.cancelNote}
+                        </p>
+                      )}
+                      {!i.cancelledAt && (podeEditarQtd || podeTirarItem) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                          {podeEditarQtd && <EditarQuantidadeForm id={s.id} action={editarQuantidadeAction} produtoId={i.produtoId} atual={i.requested} />}
+                          {podeTirarItem && <CancelarItemForm id={s.id} action={cancelarItemAction} produtoId={i.produtoId} />}
+                        </div>
+                      )}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{i.requested}</TableCell>
-                    <TableCell className="text-right tabular-nums">{i.approved ?? "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{i.separated ?? "—"}</TableCell>
+                    <TableCell className={cn("text-right tabular-nums", i.cancelledAt && "text-muted-foreground line-through")}>{i.requested}</TableCell>
+                    <TableCell className="text-right tabular-nums">{i.cancelledAt ? "—" : (i.approved ?? "—")}</TableCell>
+                    <TableCell className="text-right tabular-nums">{i.cancelledAt ? "—" : (i.separated ?? "—")}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -153,21 +181,45 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
           </Card>
 
           {outros.length > 0 && (
-            <Card className="border-warning/40 bg-warning/5">
-              <CardHeader>
-                <CardTitle className="text-base">{t("solicitacoes.detalhe.outrosTitulo")}</CardTitle>
+            <Card className="gap-0 overflow-hidden border-warning/40 py-0">
+              <CardHeader className="gap-1 border-b border-warning/30 bg-warning/5 py-4">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <TriangleAlert className="size-4 text-warning" aria-hidden />
+                  {t("solicitacoes.detalhe.outrosTitulo")}
+                  <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold text-warning tabular-nums">{outros.length}</span>
+                </CardTitle>
                 <p className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.outrosAjuda")}</p>
               </CardHeader>
-              <CardContent>
-                <ul className="divide-y text-sm">
+              {/* Mesma tabela dos insumos acima: nome à esquerda, quantidade alinhada à direita, "Cancelar item" abaixo do nome. */}
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("solicitacoes.detalhe.col.insumo")}</TableHead>
+                    <TableHead className="w-28 text-right">{t("solicitacoes.detalhe.col.pedido")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {outros.map((o, i) => (
-                    <li key={i} className="flex items-center justify-between gap-3 py-1.5">
-                      <span className="min-w-0 truncate font-medium">{o.nome}</span>
-                      <span className="shrink-0 tabular-nums">{o.quantity}</span>
-                    </li>
+                    <TableRow key={i}>
+                      <TableCell className="whitespace-normal">
+                        <div className={cn("font-medium", o.cancelado && "text-muted-foreground line-through")}>{o.nome}</div>
+                        {o.cancelado && (
+                          <p className="text-xs text-destructive">
+                            {t("solicitacoes.detalhe.itemCancelado")}: {o.cancelado.motivo}
+                          </p>
+                        )}
+                        {!o.cancelado && (podeEditarQtd || podeTirarItem) && (
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {podeEditarQtd && <EditarQuantidadeForm id={s.id} action={editarQuantidadeAction} outro={i} atual={o.quantity} />}
+                            {podeTirarItem && <CancelarItemForm id={s.id} action={cancelarItemAction} outro={i} />}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className={cn("text-right align-top tabular-nums", o.cancelado && "text-muted-foreground line-through")}>{o.quantity}</TableCell>
+                    </TableRow>
                   ))}
-                </ul>
-              </CardContent>
+                </TableBody>
+              </Table>
             </Card>
           )}
 
@@ -198,11 +250,15 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                 )}
                 {s.volumes && <p>{t("solicitacoes.detalhe.volumes", { n: s.volumes })}</p>}
                 {s.shippingNotes && <p>{s.shippingNotes}</p>}
-                {s.shipmentPhotoId && (
-                  <a href={`/api/fotos-envio/${s.shipmentPhotoId}`} target="_blank" rel="noreferrer" className="inline-block pt-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/api/fotos-envio/${s.shipmentPhotoId}`} alt={t("solicitacoes.detalhe.fotoCarregamento")} className="h-40 rounded-md border object-cover" />
-                  </a>
+                {s.shipmentPhotoId ? (
+                  <div className="pt-2">
+                    <p className="pb-1 font-medium">{t("solicitacoes.detalhe.fotoCarregamento")}</p>
+                    <div className="w-64 max-w-full overflow-hidden rounded-md border">
+                      <FotoEnvio id={s.shipmentPhotoId} alt={t("fotosEnvios.alt", { pedidos: formatNumber(s.number) })} arquivo={`envio-${formatNumber(s.number)}.jpg`} />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="pt-2 text-xs text-muted-foreground">{t("fotosEnvios.apagada", { n: FOTO_ENVIO_DIAS })}</p>
                 )}
                 {s.receivedAt && <p className="pt-2 font-medium">{t("solicitacoes.detalhe.recebidaEm", { data: fmtDateTime(s.receivedAt, t.locale) })}</p>}
               </CardContent>
@@ -227,12 +283,13 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                         <p className="text-[11px] font-medium opacity-75">
                           {e.actor?.name ?? t("comum.sistema")} · {fmtDateTime(e.createdAt, t.locale)}
                         </p>
-                        <p className="whitespace-pre-wrap">{e.note}</p>
+                        {e.note && <p className="whitespace-pre-wrap">{e.note}</p>}
+                        <ChatAnexo id={e.anexoId} tipo={e.anexoTipo} apagado={t("chat.apagado")} />
                       </div>
                     );
                   })}
               </div>
-              <TextoForm id={s.id} action={comentarAction} name="text" label="" placeholder={t("solicitacoes.detalhe.mensagemPh")} submitLabel={t("solicitacoes.detalhe.enviarMensagem")} required />
+              <ChatComposer action={comentarAction} hidden={{ id: s.id }} placeholder={t("solicitacoes.detalhe.mensagemPh")} />
             </CardContent>
           </Card>
 
@@ -246,7 +303,17 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                   <li key={e.id} className="border-l-2 pl-3">
                     <p>
                       <span className="font-medium">
-                        {e.type === "CRIADA" ? t("solicitacoes.detalhe.criada") : e.type === "COMENTARIO" ? t("solicitacoes.detalhe.comentario") : statusText(t, e.toStatus!)}
+                        {e.type === "CRIADA"
+                          ? t("solicitacoes.detalhe.criada")
+                          : e.type === "COMENTARIO"
+                            ? t("solicitacoes.detalhe.comentario")
+                            : e.type === "ITEM_CANCELADO"
+                              ? t("solicitacoes.detalhe.itemCanceladoEvento")
+                              : e.type === "TRANSFERIDA"
+                                ? t("solicitacoes.detalhe.transferidaEvento")
+                              : e.type === "QUANTIDADE_ALTERADA"
+                                ? t("solicitacoes.detalhe.quantidadeAlteradaEvento")
+                                : statusText(t, e.toStatus!)}
                       </span>
                       <span className="text-muted-foreground">
                         {" "}
@@ -262,18 +329,56 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
         </div>
 
         <div className="space-y-4">
+          {/* S16: quem libera pode deixar a base pedir de novo com este pedido ainda em andamento. */}
+          {can(user, "solicitacoes.liberar") && ["PENDENTE", "APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA"].includes(s.status) && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("solicitacoes.detalhe.liberarNovoTitulo")}</CardTitle>
+                <p className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.liberarNovoTexto", { base: s.base.code })}</p>
+              </CardHeader>
+              <CardContent>
+                <BotaoForm id={s.id} action={liberarNovoPedidoAction} label={t("solicitacoes.detalhe.liberarNovoBotao")} variant="outline" />
+              </CardContent>
+            </Card>
+          )}
+          {/* S26: Admin/Dev passa o pedido (aguardando aprovação) para o almoxarifado de outra regional. */}
+          {can(user, "solicitacoes.liberar") && canAccessBase(user, s.base) && s.status === "PENDENTE" && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("solicitacoes.detalhe.transferirTitulo")}</CardTitle>
+                <p className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.transferirTexto")}</p>
+              </CardHeader>
+              <CardContent>
+                <TransferirForm id={s.id} action={transferirAction} almoxarifados={(await almoxarifadosAtivos()).filter((a) => a.id !== s.almoxarifadoId).map((a) => ({ value: a.id, label: `${a.code} · ${a.name}` }))} />
+              </CardContent>
+            </Card>
+          )}
+          {/* S25: quem libera (Admin/Dev) pode voltar o pedido para uma etapa anterior e refazer. */}
+          {can(user, "solicitacoes.liberar") && canAccessBase(user, s.base) && etapasParaVoltar(s.status).length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("solicitacoes.detalhe.voltarTitulo")}</CardTitle>
+                <p className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.voltarTexto")}</p>
+              </CardHeader>
+              <CardContent>
+                <VoltarEtapaForm id={s.id} action={voltarEtapaAction} etapas={etapasParaVoltar(s.status).map((e) => ({ value: e, label: statusText(t, e) }))} />
+              </CardContent>
+            </Card>
+          )}
           {pode("aprovar") && (
             <Card>
               <CardHeader>
                 <CardTitle>{t("solicitacoes.detalhe.aprovar")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
+                {/* S21: a chave faz o formulário recomeçar com a quantidade nova quando quem aprova edita o pedido. */}
                 <QuantidadesForm
+                  key={itensValem.map((i) => i.requested).join("-")}
                   id={s.id}
                   action={aprovarAction}
                   submitLabel={t("solicitacoes.detalhe.aprovarReservar")}
                   colLabel={t("solicitacoes.detalhe.aprovar")}
-                  itens={s.itens.map((i) => ({ produtoId: i.produtoId, code: i.produto.code, name: i.produto.name, unit: i.produto.unit, max: i.requested }))}
+                  itens={itensValem.map((i) => ({ produtoId: i.produtoId, code: i.produto.code, name: i.produto.name, unit: i.produto.unit, max: i.requested }))}
                   almoxarifados={almoxOrdenados}
                   almoxDefault={almoxDefault}
                   disponivel={disponivel}

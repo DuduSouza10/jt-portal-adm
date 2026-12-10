@@ -4,6 +4,8 @@ import { requirePermission } from "@/lib/auth/session";
 import { getT } from "@/i18n/server";
 import { getSolicitacao } from "@/modules/solicitacoes/queries";
 import { allowed } from "@/modules/solicitacoes/service";
+import { BackLink } from "@/components/back-link";
+import { formatNumber } from "@/modules/solicitacoes/rules";
 import { EtiquetaEnvio } from "./etiqueta";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,22 +18,34 @@ export async function generateMetadata(): Promise<Metadata> {
  * "DE: <quem envia> (<local>)", "PARA", "<quem pediu> (<base>)", em letra grande. Vem preenchido
  * (quem separou e quem pediu) e todo campo pode ser mudado antes de imprimir.
  */
-export default async function EtiquetaPage(props: PageProps<"/solicitacoes/[id]/etiqueta">) {
+export default async function EtiquetaPage(
+  props: PageProps<"/solicitacoes/[id]/etiqueta">,
+) {
   const user = await requirePermission("expedicao.separar");
   const { id } = await props.params;
   const s = await getSolicitacao(id);
   if (!s || !s.almoxarifado || !allowed(user, "separar", s)) notFound();
 
   // Quem separou: o último evento que levou o pedido a "Separada"; se ainda não separou, quem está imprimindo.
-  const separou = [...s.eventos].reverse().find((e) => e.toStatus === "SEPARADA")?.actor?.name;
+  const separou = [...s.eventos]
+    .reverse()
+    .find((e) => e.toStatus === "SEPARADA")?.actor?.name;
   return (
-    <EtiquetaEnvio
-      inicial={{
-        deNome: (separou ?? user.name).toUpperCase(),
-        deLocal: s.almoxarifado.name.toUpperCase(),
-        paraNome: s.createdBy.name.toUpperCase(),
-        paraLocal: s.base.name.toUpperCase(),
-      }}
-    />
+    <div className="space-y-3">
+      <div className="print:hidden">
+        <BackLink
+          href={`/solicitacoes/${s.id}`}
+          label={formatNumber(s.number)}
+        />
+      </div>
+      <EtiquetaEnvio
+        inicial={{
+          deNome: (separou ?? user.name).toUpperCase(),
+          deLocal: s.almoxarifado.name.toUpperCase(),
+          paraNome: s.createdBy.name.toUpperCase(),
+          paraLocal: s.base.name.toUpperCase(),
+        }}
+      />
+    </div>
   );
 }
