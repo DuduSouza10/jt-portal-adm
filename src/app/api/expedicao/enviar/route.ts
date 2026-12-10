@@ -24,7 +24,7 @@ export async function POST(req: Request) {
 
   const photo = form.get("photo");
   if (!(photo instanceof File) || !photo.size) return Response.json({ error: "Tire a foto do envio." }, { status: 400 });
-  if (!PHOTO_TYPES.includes(photo.type)) return Response.json({ error: "A foto precisa ser JPG, PNG ou WebP." }, { status: 400 });
+  if (!PHOTO_TYPES.includes(photo.type)) return Response.json({ error: "A foto precisa ser JPG, PNG ou WEBP." }, { status: 400 });
   if (photo.size > MAX_PHOTO_BYTES) return Response.json({ error: "Foto muito grande (máx. 3 MB)." }, { status: 400 });
 
   try {

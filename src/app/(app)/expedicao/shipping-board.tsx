@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -85,6 +85,7 @@ export function ShippingBoard({
   const [tripId, setTripId] = useState("");
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [photoUrl, setPhotoUrl] = useState("");
+  const [arrastando, setArrastando] = useState(false);
   const [volumes, setVolumes] = useState("");
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState("");
@@ -150,15 +151,31 @@ export function ShippingBoard({
     });
   }
 
-  async function onPhoto(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  /** Foto do envio: tirada, escolhida, arrastada ou colada (Ctrl+V). */
+  async function usarFoto(file: File | null | undefined) {
     if (!file) return;
+    if (!file.type.startsWith("image/")) return setFormError(tm("A foto precisa ser JPG, PNG ou WEBP."));
     const blob = await compressPhoto(file);
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     setPhoto(blob);
     setPhotoUrl(URL.createObjectURL(blob));
     setFormError("");
   }
+
+  // Ctrl+V vale na tela toda enquanto há pedido escolhido. Texto colado num campo (ex.: ID da viagem) segue normal,
+  // mesmo quando a cópia também traz uma imagem (Excel faz isso).
+  useEffect(() => {
+    if (!chosen.length || pending) return;
+    const colar = (e: ClipboardEvent) => {
+      const img = [...(e.clipboardData?.items ?? [])].find((i) => i.kind === "file" && i.type.startsWith("image/"))?.getAsFile();
+      const emCampo = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      if (!img || (emCampo && e.clipboardData?.getData("text/plain"))) return;
+      e.preventDefault();
+      void usarFoto(img);
+    };
+    document.addEventListener("paste", colar);
+    return () => document.removeEventListener("paste", colar);
+  });
 
   function clearForm() {
     if (photoUrl) URL.revokeObjectURL(photoUrl);
@@ -224,7 +241,23 @@ export function ShippingBoard({
           {scanError && <p className="text-sm font-medium text-destructive">{scanError}</p>}
 
           {chosen.length > 0 && (
-            <div className="space-y-3 rounded-lg border bg-accent/40 p-3">
+            <div
+              className={cn("space-y-3 rounded-lg border bg-accent/40 p-3", arrastando && "border-primary ring-2 ring-primary/40")}
+              onDragOver={(e) => {
+                if (!e.dataTransfer.types.includes("Files")) return;
+                e.preventDefault();
+                setArrastando(true);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setArrastando(false);
+              }}
+              onDrop={(e) => {
+                if (!e.dataTransfer.types.includes("Files")) return;
+                e.preventDefault();
+                setArrastando(false);
+                if (!pending) void usarFoto(e.dataTransfer.files[0]);
+              }}
+            >
               <p className="text-sm font-medium">
                 {chosen.length === 1 ? t("solicitacoes.expedicao.umParaEnviar") : t("solicitacoes.expedicao.nMesmaViagem", { n: chosen.length })}
               </p>
@@ -270,7 +303,7 @@ export function ShippingBoard({
               </div>
               <div className="space-y-1">
                 <Label htmlFor="photo">{t("solicitacoes.expedicao.fotoEnvio")}</Label>
-                <input ref={photoRef} id="photo" type="file" accept="image/*" capture="environment" onChange={onPhoto} className="sr-only" />
+                <input ref={photoRef} id="photo" type="file" accept="image/*" capture="environment" onChange={(e) => void usarFoto(e.target.files?.[0])} className="sr-only" />
                 {photoUrl ? (
                   <div className="flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -287,9 +320,10 @@ export function ShippingBoard({
                     className="h-16 w-full border-dashed text-base"
                     onClick={() => photoRef.current?.click()}
                   >
-                    <Camera className="size-5" /> {t("solicitacoes.expedicao.tirarFoto")}
+                    <Camera className="size-5" /> {arrastando ? t("solicitacoes.expedicao.soltarFoto") : t("solicitacoes.expedicao.tirarFoto")}
                   </Button>
                 )}
+                <p className="hidden text-xs text-muted-foreground sm:block">{t("solicitacoes.expedicao.fotoDica")}</p>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="snotes">{t("solicitacoes.detalhe.observacaoOpc")}</Label>

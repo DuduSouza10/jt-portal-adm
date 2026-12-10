@@ -1063,6 +1063,8 @@ export const zhCN: Messages = {
       fotoAlt: "发货照片",
       tirarOutra: "重拍",
       tirarFoto: "拍照",
+      soltarFoto: "在此松开图片",
+      fotoDica: "也可以把图片拖到这里，或按 Ctrl+V 粘贴。",
       confirmar: "确认发货（{n}）",
       prontos: "待装车（{n}）",
       nenhum: "没有等待发货的已拣货申领单。",
