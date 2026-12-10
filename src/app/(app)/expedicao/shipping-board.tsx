@@ -177,15 +177,19 @@ export function ShippingBoard({
     return () => document.removeEventListener("paste", colar);
   });
 
-  function clearForm() {
+  function removerFoto() {
     if (photoUrl) URL.revokeObjectURL(photoUrl);
-    setSelected([]);
-    setTripId("");
     setPhoto(null);
     setPhotoUrl("");
+    if (photoRef.current) photoRef.current.value = ""; // senão escolher o mesmo arquivo de novo não faz nada
+  }
+
+  function clearForm() {
+    removerFoto();
+    setSelected([]);
+    setTripId("");
     setVolumes("");
     setNotes("");
-    if (photoRef.current) photoRef.current.value = "";
   }
 
   function confirm() {
@@ -305,11 +309,14 @@ export function ShippingBoard({
                 <Label htmlFor="photo">{t("solicitacoes.expedicao.fotoEnvio")}</Label>
                 <input ref={photoRef} id="photo" type="file" accept="image/*" capture="environment" onChange={(e) => void usarFoto(e.target.files?.[0])} className="sr-only" />
                 {photoUrl ? (
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={photoUrl} alt={t("solicitacoes.expedicao.fotoAlt")} className="size-24 rounded-md border object-cover" />
                     <Button type="button" variant="outline" onClick={() => photoRef.current?.click()}>
                       <Camera /> {t("solicitacoes.expedicao.tirarOutra")}
+                    </Button>
+                    <Button type="button" variant="ghost" onClick={removerFoto} disabled={pending}>
+                      <X /> {t("solicitacoes.expedicao.removerFoto")}
                     </Button>
                   </div>
                 ) : (
