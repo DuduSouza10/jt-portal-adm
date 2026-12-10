@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission, requireUser } from "@/lib/auth/session";
 import { runAction, type FormState } from "@/lib/action-result";
+import { flushFeishuSoon } from "@/lib/feishu/flush";
 import { apagarDuvida, arquivarDuvida, AVISO_FOLGA_S, marcarDuvidasVistas, conversa, enviarDuvida, novosAvisosDuvida, responderDuvida } from "@/modules/duvidas/service";
 
 /** Balão: a conversa do próprio usuário. */
@@ -16,13 +17,16 @@ export async function minhaConversaAction() {
 /** Balão: manda uma dúvida. */
 export async function enviarDuvidaAction(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
-  return runAction("duvida.enviar", () => enviarDuvida(user, String(form.get("texto") ?? ""), String(form.get("anexoId") ?? "") || undefined));
+  const r = await runAction("duvida.enviar", () => enviarDuvida(user, String(form.get("texto") ?? ""), String(form.get("anexoId") ?? "") || undefined));
+  if (!r.error) flushFeishuSoon();
+  return r;
 }
 
 /** Tela da equipe: responde a conversa de um usuário. */
 export async function responderDuvidaAction(solicitanteId: string, _: FormState, form: FormData): Promise<FormState> {
   const actor = await requirePermission("duvidas.responder");
   const r = await runAction("duvida.responder", () => responderDuvida(actor, solicitanteId, String(form.get("texto") ?? ""), String(form.get("anexoId") ?? "") || undefined));
+  if (!r.error) flushFeishuSoon();
   revalidatePath("/admin/duvidas");
   return r;
 }

@@ -125,13 +125,24 @@ describe("avisos das solicitações", () => {
     expect([fila.channel, fila.target]).toEqual(["chat", "oc_geral_teste"]);
   });
 
-  it("comentário de quem é da base vai para quem aprova e para o almoxarifado", async () => {
+  it("comentário de quem é da base vai para o suporte (no privado), quem aprova e o almoxarifado", async () => {
     const antes = (await notifs("gestor")).length;
     await comentar(u.base, id, "Pode mandar hoje?");
     expect((await notifs("gestor")).length).toBe(antes + 1);
-    expect((await notifs("almox")).at(-1)).toMatch(/Novo comentário/);
+    expect((await notifs("almox")).at(-1)).toMatch(/mandou mensagem/);
+    // O Dev fica fora dos outros avisos, mas recebe as mensagens: no sino e no privado do Feishu.
+    expect((await notifs("dev")).at(-1)).toMatch(/mandou mensagem/);
+    const doDev = await db.feishuOutbox.findMany({ where: { createdAt: { gte: started }, event: "solicitacao.comentario.suporte", target: `ou_${t}dev` } });
+    expect(doDev.map((x) => x.channel)).toEqual(["user"]);
     // Neste teste só há o grupo geral: aprovação, separação e expedição caem no mesmo grupo e recebem um cartão só.
-    expect(await db.feishuOutbox.count({ where: { createdAt: { gte: started }, event: { startsWith: "solicitacao.comentario" } } })).toBe(1);
+    expect(await db.feishuOutbox.count({ where: { createdAt: { gte: started }, event: { startsWith: "solicitacao.comentario" }, channel: "chat" } })).toBe(1);
+  });
+
+  it("resposta da equipe vai para a base, não volta para o suporte", async () => {
+    const antes = (await notifs("gestor")).length;
+    await comentar(u.dev, id, "Sai amanhã.");
+    expect((await notifs("base")).at(-1)).toMatch(/Nova mensagem/);
+    expect((await notifs("gestor")).length).toBe(antes);
   });
 
   it("a página da notificação aponta para a solicitação", async () => {
