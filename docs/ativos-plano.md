@@ -31,8 +31,9 @@ Vercel, para nada encostar no banco de produção; tirar essa linha quando for p
 
 1. **O Diogo conferir na tela.** Os testes do Claude passaram (ver abaixo).
 2. Foto: hoje fica no banco (`AtivoFoto.data`). Passar para o armazenamento de arquivos antes de publicar.
-3. Feishu: pegar o link da Base, listar os campos reais e conferir `CAMPOS_FEISHU`; só a plaqueta está confirmada.
-   O campo de pessoa usa o ID do Feishu, não o nome; quem nunca entrou pelo Feishu aparece como pendência.
+3. Feishu: os nomes dos campos já são os reais (ver "Tabela da matriz"). Faltam o link da Base em si, o nosso aplicativo
+   liberado nela e o código que envia. O campo de pessoa usa o ID do Feishu, não o nome; quem nunca entrou pelo Feishu
+   aparece como pendência.
 4. Carga inicial dos ativos e o centro de custo de cada base.
 5. Decidir: o pedido de ativo segue o limite de um pedido por ciclo da base? Hoje segue, porque é o mesmo pedido.
 6. Decidir: o almoxarifado pode separar um ativo que está em outra regional ou em uso em outra base? Hoje pode: a tela
@@ -48,6 +49,26 @@ Vercel, para nada encostar no banco de produção; tirar essa linha quando for p
   voltar etapa e refazer. No computador e no celular (a câmera de verdade não foi testada, só plaqueta digitada).
 - Corrigido nos testes: a janela "Seu pedido chegou?" não mostrava os ativos; a Expedição contava ativo como insumo; a
   página do pedido passava da largura do celular.
+
+### Tabela da matriz (vista em 2026-12-10, só leitura)
+
+A página "Ajuste Inventário de ativos" pesquisa pela plaqueta e **edita o registro** pelo botão Salvar. Serve para uma pessoa
+conferir ou corrigir à mão; para o sistema gravar é preciso a API da Base.
+
+| Nosso dado | Campo da matriz | Observação |
+|---|---|---|
+| Plaqueta | `Plaqueta 资产标签` | texto, é a chave da busca |
+| Centro de custo da base | `CC` | opção de lista, no formato `NOME - código` |
+| Situação | `Status Ativo 活動狀態` | EM OPERAÇÃO, ESTOQUE, OCIOSO, BAIXA POR VENDA / FURTO/ROUBO / MANUTENÇÃO |
+| Responsável | `Usuario (Uso Proprio) 挂账人` | membro do Feishu |
+| Descrição | `Descrição do bem 资产名称` | a lista deles é maior que a nossa; algumas com chinês (ex.: `MESA 操作台`) |
+| Estado | `Estado de Conservação 自然保育狀況` | NOVO, BOM, REGULAR, SUCATA, EM MANUTENCÃO |
+| Marca, modelo, série, IMEI, NF | `Marca 牌子`, `Modelo 型号`, `Nº de Série 序列号`, `IMEI (celulares) IMEI（手机）`, `N° da Nota Fiscal do ativo` | texto |
+| Local | `Local de Utlizacão` | texto |
+| Foto da plaqueta | `Foto da Placa de Patrimônio 遗产牌照照片` | anexo; hoje não enviamos |
+
+`V_Filial`, `V_Descrição_CC`, `V_Cidade` e `V_Estado` são calculados a partir do `CC`: mudando o CC, a filial muda sozinha.
+As listas têm opções erradas ou soltas (ex.: centros de custo dentro de "Status Ativo"): nunca criar opção nova, só usar as que existem.
 
 ### Continuar em outro computador
 

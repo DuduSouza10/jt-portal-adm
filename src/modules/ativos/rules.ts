@@ -27,20 +27,25 @@ export function erroParaSeparar(a: { plaqueta: string; status: AtivoStatus; esta
 // ------------------------------------------------------------------ Feishu Base da matriz
 
 /**
- * Nome dos campos na tabela da matriz. A PLAQUETA veio confirmada no pedido; os outros são os nomes em português do
- * pedido e precisam ser conferidos com a lista real de campos antes de ligar o envio.
+ * Nome dos campos na tabela da matriz, copiados da página "Ajuste Inventário de ativos" em 2026-12-10 (os erros de
+ * acento são de lá). Antes de ligar o envio, conferir de novo pela API: o nome precisa ser idêntico.
  */
 export const CAMPOS_FEISHU = {
   plaqueta: "Plaqueta 资产标签",
-  centroCusto: "Centro de Custo",
-  status: "Status Ativo",
-  usuario: "Usuário (Uso Próprio)",
+  centroCusto: "CC",
+  status: "Status Ativo 活動狀態",
+  usuario: "Usuario (Uso Proprio) 挂账人",
 } as const;
 
 /** "Reservado" é só nosso: para a matriz, vale o status que o ativo tinha antes da separação. */
 export type StatusMatriz = Exclude<AtivoStatus, "RESERVADO">;
 
-/** A matriz não tem "reservado" nem "em trânsito": quando sai para a base, já é EM OPERAÇÃO no nome da pessoa. */
+/**
+ * Opções conferidas na matriz: ESTOQUE, EM OPERAÇÃO e OCIOSO. "BAIXA" sozinha não existe lá: são três (por venda, por
+ * furto/roubo e por manutenção), então dar baixa vai precisar do motivo antes de poder ser enviada.
+ *
+ * A matriz não tem "reservado" nem "em trânsito": quando sai para a base, já é EM OPERAÇÃO no nome da pessoa.
+ */
 export const STATUS_FEISHU: Record<StatusMatriz, string> = {
   ESTOQUE: "ESTOQUE",
   EM_OPERACAO: "EM OPERAÇÃO",
