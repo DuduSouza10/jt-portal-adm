@@ -45,8 +45,10 @@ Vercel, para nada encostar no banco de produção; tirar essa linha quando for p
 - `src/modules/ativos/ativos.integration.test.ts` (16 testes): passo a passo completo, pedido só com ativo, cancelar ativo,
   plaqueta ou foto faltando, baixa/sucata/manutenção, plaqueta repetida, descrição diferente, dois pedidos disputando o
   mesmo ativo, voltar etapa a partir de cada ponto, alcance e foto.
+- Com um ativo real (foto da etiqueta como imagem da câmera): o QR traz só a plaqueta, e a câmera leu no cadastro e na
+  separação. Pedido de base de SPN atendido por MG (Transferir pedido), com a simulação batendo com o registro da matriz.
 - Na tela, com banco local e os usuários do seed: cadastrar, pedir insumo + notebook, aprovar, separar, enviar, receber,
-  voltar etapa e refazer. No computador e no celular (a câmera de verdade não foi testada, só plaqueta digitada).
+  voltar etapa e refazer. No computador e no celular.
 - Corrigido nos testes: a janela "Seu pedido chegou?" não mostrava os ativos; a Expedição contava ativo como insumo; a
   página do pedido passava da largura do celular.
 
@@ -68,6 +70,12 @@ conferir ou corrigir à mão; para o sistema gravar é preciso a API da Base.
 | Foto da plaqueta | `Foto da Placa de Patrimônio 遗产牌照照片` | anexo; hoje não enviamos |
 
 `V_Filial`, `V_Descrição_CC`, `V_Cidade` e `V_Estado` são calculados a partir do `CC`: mudando o CC, a filial muda sozinha.
+**Plaqueta repetida existe de verdade na matriz:** o ativo real do teste tem dois registros, de bens diferentes. O envio precisa
+achar exatamente um; com mais de um, usar a descrição do bem para decidir e, se ainda houver dúvida, parar e avisar uma pessoa.
+
+A nossa lista de descrições (16) é menor que a deles: faltou, por exemplo, CONTROLADOR DE ACESSO. Completar com a lista da
+matriz antes da carga inicial.
+
 As listas têm opções erradas ou soltas (ex.: centros de custo dentro de "Status Ativo"): nunca criar opção nova, só usar as que existem.
 
 ### Continuar em outro computador
