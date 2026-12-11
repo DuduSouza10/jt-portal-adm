@@ -48,6 +48,10 @@ const ZH: [string, string][] = [
   ["O ativo {x} não está mais reservado para este pedido.", "资产 {x} 已不再为此申领单保留。"],
   ["O ativo {x} já foi movimentado depois deste pedido. Não dá para voltar a etapa.", "资产 {x} 在此申领单之后已发生变动，无法退回步骤。"],
   ["O ativo {x} acabou de ser alterado por outra pessoa. Recarregue a página.", "资产 {x} 刚被其他人修改，请刷新页面。"],
+  ['O ativo {x} está em {base}. Marque "Mudar para esta base" para trazer.', "资产 {x} 目前在 {base}。如需转入请勾选“转到此网点”。"],
+  ["O ativo {x} está em {base}, fora do seu alcance.", "资产 {x} 目前在 {base}，超出你的权限范围。"],
+  ["O ativo {x} está em um pedido ou em baixa: não dá para mudar a base pela planilha.", "资产 {x} 正在申领单中或已报废，不能通过表格更换网点。"],
+  ["Esta pendência não existe mais.", "该待处理项已不存在。"],
   // ------------------------------------------------------------- Comunicados (E33)
   ["O bot do Feishu não está configurado.", "飞书机器人尚未配置。"],
   ["Ninguém para receber: nenhuma base com grupo no Feishu e ninguém que entrou pelo Feishu.", "没有接收人：没有网点配置飞书群，也没有人通过飞书登录。"],

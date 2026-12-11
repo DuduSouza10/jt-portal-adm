@@ -6,7 +6,7 @@ import { DomainError } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import { can, canAccessBase } from "@/lib/permissions/check";
 import { erroParaSeparar, simularFeishu, type StatusMatriz } from "./rules";
-import type { CadastrarAtivoInput, SepararAtivoInput } from "./schemas";
+import type { CadastrarAtivoInput, ImportarAtivosInput, SepararAtivoInput } from "./schemas";
 
 type Tx = Prisma.TransactionClient;
 
@@ -30,7 +30,7 @@ async function mover(
   a: AtivoCompleto,
   tipo: AtivoMovTipo,
   para: { status: AtivoStatus; baseId?: string; responsavelId?: string | null },
-  extra: { solicitacaoId: string; nota?: string; /** Status de antes da separação (o que a matriz conhece). */ statusAntes: AtivoStatus },
+  extra: { solicitacaoId?: string; nota?: string; /** Status de antes da separação (o que a matriz conhece). */ statusAntes: AtivoStatus },
 ) {
   const r = await tx.ativo.updateMany({ where: { id: a.id, status: a.status, baseId: a.baseId }, data: para });
   if (r.count !== 1) throw new DomainError(`O ativo ${a.plaqueta} acabou de ser alterado por outra pessoa. Recarregue a página.`);
@@ -58,7 +58,7 @@ async function mover(
   if (Object.keys(campos).length) await tx.feishuSyncAtivo.create({ data: { ativoId: a.id, campos, pendencias } });
 }
 
-export async function cadastrarAtivo(user: CurrentUser, input: CadastrarAtivoInput) {
+export async function cadastrarAtivo(user: CurrentUser, { pendenciaId, ...input }: CadastrarAtivoInput) {
   if (!can(user, "ativos.operar")) throw new DomainError("Você não tem permissão para isso.");
   return db.$transaction(async (tx) => {
     const base = await tx.base.findUnique({ where: { id: input.baseId } });
@@ -67,11 +67,99 @@ export async function cadastrarAtivo(user: CurrentUser, input: CadastrarAtivoInp
     if (!tipo?.active) throw new DomainError("Escolha a descrição do bem.");
     const existe = await tx.ativo.findUnique({ where: { plaqueta: input.plaqueta }, select: { id: true } });
     if (existe) throw new DomainError(`A plaqueta ${input.plaqueta} já está cadastrada.`);
-    const a = await tx.ativo.create({ data: input });
+    // Item da planilha já está em uso na base; cadastro comum entra em estoque.
+    const a = await tx.ativo.create({ data: { ...input, ...(pendenciaId && base.type !== "ALMOXARIFADO" && { status: "EM_OPERACAO" as const }) } });
     await tx.ativoMovimentacao.create({ data: { ativoId: a.id, tipo: "CADASTRO", baseDepois: base.code, actorId: user.id, actorNome: user.name } });
+    if (pendenciaId) {
+      // Veio de "Sem plaqueta": leva as fotos da planilha e tira da lista.
+      const p = await tx.ativoPendencia.findUnique({ where: { id: pendenciaId }, include: { base: true } });
+      if (!p || !canAccessBase(user, p.base)) throw new DomainError("Esta pendência não existe mais.");
+      await tx.ativoFoto.updateMany({ where: { pendenciaId }, data: { ativoId: a.id, pendenciaId: null } });
+      await tx.ativoPendencia.delete({ where: { id: pendenciaId } });
+    }
     await audit({ actorId: user.id, action: "ativo.cadastrar", entity: "Ativo", entityId: a.id, summary: `${a.plaqueta} (${tipo.nome}) cadastrado em ${base.code}` }, tx);
     return a;
   });
+}
+
+// ------------------------------------------------------------------ Importação da planilha de inventário (A6)
+
+export type ResultadoImportacao = { plaqueta: string; id?: string; resultado: "novo" | "atualizado" | "mudou" | "igual" | "erro"; erro?: string };
+
+/** Uma linha da planilha. Cada uma na sua transação: um erro não derruba as outras. */
+async function importarUm(user: CurrentUser, base: { id: string; code: string; type: string }, i: ImportarAtivosInput["itens"][number], arquivo: string): Promise<ResultadoImportacao> {
+  return db.$transaction(async (tx) => {
+    const status: AtivoStatus = base.type === "ALMOXARIFADO" ? "ESTOQUE" : "EM_OPERACAO";
+    let a = await tx.ativo.findUnique({ where: { plaqueta: i.plaqueta }, include: comTudo });
+    const fotos = (ativoId: string) => tx.ativoFoto.updateMany({ where: { id: { in: i.fotoIds }, ativoId: null, pendenciaId: null, createdById: user.id }, data: { ativoId } });
+    if (!a) {
+      const tipo = await tx.ativoTipo.findUnique({ where: { id: i.tipoId } });
+      if (!tipo?.active) throw new DomainError("Escolha a descrição do bem.");
+      const novo = await tx.ativo.create({
+        data: { plaqueta: i.plaqueta, tipoId: i.tipoId, baseId: base.id, status, estado: i.estado ?? "BOM", serie: i.serie, local: i.local, observacao: i.observacao },
+      });
+      await tx.ativoMovimentacao.create({ data: { ativoId: novo.id, tipo: "CADASTRO", baseDepois: base.code, actorId: user.id, actorNome: user.name, nota: `Planilha: ${arquivo}` } });
+      await audit({ actorId: user.id, action: "ativo.importar", entity: "Ativo", entityId: novo.id, summary: `${novo.plaqueta} (${tipo.nome}) cadastrado em ${base.code} pela planilha ${arquivo}` }, tx);
+      await fotos(novo.id);
+      return { plaqueta: i.plaqueta, id: novo.id, resultado: "novo" };
+    }
+
+    let mudou = false;
+    if (a.baseId !== base.id) {
+      // Planilha antiga não pode desfazer uma transferência: só muda se a pessoa marcou, vendo onde o ativo está.
+      if (!i.mudarBase) throw new DomainError(`O ativo ${a.plaqueta} está em ${a.base.code}. Marque "Mudar para esta base" para trazer.`);
+      if (!canAccessBase(user, a.base)) throw new DomainError(`O ativo ${a.plaqueta} está em ${a.base.code}, fora do seu alcance.`);
+      if (a.status === "BAIXA" || a.status === "RESERVADO" || a.status === "EM_TRANSITO") throw new DomainError(`O ativo ${a.plaqueta} está em um pedido ou em baixa: não dá para mudar a base pela planilha.`);
+      await mover(tx, user, a, "INVENTARIO", { status, baseId: base.id, responsavelId: null }, { statusAntes: a.status, nota: `Planilha: ${arquivo}` });
+      a = await tx.ativo.findUniqueOrThrow({ where: { id: a.id }, include: comTudo });
+      mudou = true;
+    }
+    // Só o que veio preenchido e diferente. Célula vazia nunca apaga o que já está no sistema.
+    const de = a;
+    const dados = Object.fromEntries((["serie", "local", "estado", "observacao"] as const).filter((c) => i[c] && i[c] !== de[c]).map((c) => [c, i[c]]));
+    if (Object.keys(dados).length) {
+      await tx.ativo.update({ where: { id: a.id }, data: dados });
+      const nota = Object.keys(dados).map((c) => `${c}: ${de[c as "serie"] ?? "—"} → ${dados[c]}`).join(" · ");
+      if (!mudou) await tx.ativoMovimentacao.create({ data: { ativoId: a.id, tipo: "INVENTARIO", baseAntes: a.base.code, baseDepois: a.base.code, actorId: user.id, actorNome: user.name, nota: `${nota} (planilha: ${arquivo})`.slice(0, 500) } });
+      await audit({ actorId: user.id, action: "ativo.importar", entity: "Ativo", entityId: a.id, summary: `${a.plaqueta}: ${nota}`.slice(0, 500) }, tx);
+    }
+    if (!(await tx.ativoFoto.count({ where: { ativoId: a.id } }))) await fotos(a.id);
+    return { plaqueta: i.plaqueta, id: a.id, resultado: mudou ? "mudou" : Object.keys(dados).length ? "atualizado" : "igual" };
+  });
+}
+
+export async function importarAtivos(user: CurrentUser, input: ImportarAtivosInput) {
+  if (!can(user, "ativos.operar")) throw new DomainError("Você não tem permissão para isso.");
+  const base = await db.base.findUnique({ where: { id: input.baseId } });
+  if (!base?.active || base.type === "FRANQUIA" || !canAccessBase(user, base)) throw new DomainError("Base não encontrada.");
+  const resultados: ResultadoImportacao[] = [];
+  for (const i of input.itens) {
+    try {
+      resultados.push(await importarUm(user, base, i, input.arquivo));
+    } catch (e) {
+      if (!(e instanceof DomainError)) throw e;
+      resultados.push({ plaqueta: i.plaqueta, resultado: "erro", erro: e.message });
+    }
+  }
+  if (input.pendencias)
+    await db.$transaction(async (tx) => {
+      // Subiu a mesma planilha de novo: a lista dela é refeita, sem repetir.
+      await tx.ativoPendencia.deleteMany({ where: { baseId: base.id, arquivo: input.arquivo } });
+      for (const { fotoIds, ...p } of input.pendencias!) {
+        const { id } = await tx.ativoPendencia.create({ data: { ...p, baseId: base.id, arquivo: input.arquivo, createdById: user.id } });
+        if (fotoIds.length) await tx.ativoFoto.updateMany({ where: { id: { in: fotoIds }, ativoId: null, pendenciaId: null, createdById: user.id }, data: { pendenciaId: id } });
+      }
+      await audit({ actorId: user.id, action: "ativo.importarPendencias", entity: "Base", entityId: base.id, summary: `${base.code}: ${input.pendencias!.length} item(ns) pendente(s) da planilha ${input.arquivo}` }, tx);
+    }, { timeout: 30_000 });
+  return resultados;
+}
+
+export async function descartarPendencia(user: CurrentUser, id: string) {
+  if (!can(user, "ativos.operar")) throw new DomainError("Você não tem permissão para isso.");
+  const p = await db.ativoPendencia.findUnique({ where: { id }, include: { base: true } });
+  if (!p || !canAccessBase(user, p.base)) throw new DomainError("Esta pendência não existe mais.");
+  await db.ativoPendencia.delete({ where: { id } });
+  await audit({ actorId: user.id, action: "ativo.descartarPendencia", entity: "Base", entityId: p.baseId, summary: `${p.base.code}: descartou "${p.nome}" (linha ${p.linha} de ${p.arquivo})` });
 }
 
 // ------------------------------------------------------------------ Ativos dentro do pedido de insumos (A1 a A5)

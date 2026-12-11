@@ -77,8 +77,9 @@ model Base {
 
   // módulo ativos
   /// Opção EXATA do centro de custo no Feishu Base da matriz (ex.: "ABC 01 SP - 000000").
-  centroCusto String?
-  ativos      Ativo[]
+  centroCusto     String?
+  ativos          Ativo[]
+  ativosPendentes AtivoPendencia[]
 
   @@index([regionalId])
   @@index([type, active])
@@ -765,6 +766,7 @@ enum AtivoMovTipo {
   ENVIO
   RECEBIMENTO
   ESTORNO
+  INVENTARIO // planilha de inventário: mudou a base ou os dados
 }
 
 /// Lista oficial de descrições (Notebook, PDA...).
@@ -774,8 +776,9 @@ model AtivoTipo {
   solicitavel Boolean @default(true) // aparece em "Solicitar insumos"
   active      Boolean @default(true)
 
-  ativos Ativo[]
-  linhas SolicitacaoAtivo[]
+  ativos     Ativo[]
+  linhas     SolicitacaoAtivo[]
+  pendencias AtivoPendencia[]
 }
 
 /// Uma plaqueta = um ativo. Base, responsável e status só mudam pelas funções de movimentação, nunca pela ficha.
@@ -854,17 +857,44 @@ model SolicitacaoAtivo {
 /// Foto da plaqueta, tirada na separação. PROVISÓRIO no banco (piloto): antes de publicar vai para o armazenamento de arquivos.
 model AtivoFoto {
   id            String   @id @default(cuid())
-  ativoId       String? // null = enviada, mas a separação ainda não foi confirmada
+  ativoId       String? // null = enviada, mas a separação (ou a importação) ainda não foi confirmada
+  pendenciaId   String?
   solicitacaoId String?
   mime          String
   data          Bytes
   createdById   String
   createdAt     DateTime @default(now())
 
-  ativo Ativo? @relation(fields: [ativoId], references: [id])
+  ativo     Ativo?          @relation(fields: [ativoId], references: [id])
+  pendencia AtivoPendencia? @relation(fields: [pendenciaId], references: [id], onDelete: Cascade)
 
   @@index([ativoId])
+  @@index([pendenciaId])
   @@index([createdAt])
+}
+
+/// Item da planilha de inventário que não virou ativo (sem plaqueta, número duvidoso...). Some quando é cadastrado.
+model AtivoPendencia {
+  id          String       @id @default(cuid())
+  baseId      String
+  tipoId      String?
+  nome        String // como veio na planilha
+  motivo      String // SEM_PLAQUETA, SUSPEITA, DIVERGENTE, SEM_TIPO, REPETIDA
+  lida        String? // o que estava na coluna da plaqueta
+  serie       String?
+  local       String?
+  estado      AtivoEstado?
+  observacao  String?
+  arquivo     String
+  linha       Int
+  createdById String
+  createdAt   DateTime     @default(now())
+
+  base  Base        @relation(fields: [baseId], references: [id])
+  tipo  AtivoTipo?  @relation(fields: [tipoId], references: [id])
+  fotos AtivoFoto[]
+
+  @@index([baseId])
 }
 
 /// Fila da sincronização com o Feishu Base da matriz. Hoje só SIMULACAO: registra o que mudaria lá, sem enviar nada.

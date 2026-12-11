@@ -26,6 +26,12 @@ Vercel, para nada encostar no banco de produção; tirar essa linha quando for p
   avisa se a descrição for diferente da pedida.
 - Envio troca base e responsável; recebimento põe em operação; "Voltar etapa" desfaz tudo.
 - `/ativos/sincronizacao`: mostra o que mudaria na matriz, em **simulação**. Ainda não existe código que envie.
+- **Importar planilha de inventário** (`/ativos/importar`): o navegador lê os .xlsx do modelo "Preencher" (de qualquer tamanho),
+  tira as fotos e lê o QR das etiquetas. A prévia mostra tudo antes de gravar. Plaqueta nova entra; a que já existe só recebe
+  o que veio preenchido; a que está em outra base só muda se a pessoa marcar. Código em `planilha.ts` e `importacao-rules.ts`.
+- **Ativos sem plaqueta** (`/ativos/pendencias`): decisão do Diogo. O que veio sem plaqueta, fora do padrão de 10 caracteres,
+  repetido ou com o QR diferente do digitado fica aqui, por base, com as fotos. "Cadastrar" já leva tudo preenchido. Subir a
+  mesma planilha (mesmo nome) refaz a lista dela.
 
 ### Falta
 
@@ -49,6 +55,10 @@ Vercel, para nada encostar no banco de produção; tirar essa linha quando for p
   separação. Pedido de base de SPN atendido por MG (Transferir pedido), com a simulação batendo com o registro da matriz.
 - Na tela, com banco local e os usuários do seed: cadastrar, pedir insumo + notebook, aprovar, separar, enviar, receber,
   voltar etapa e refazer. No computador e no celular.
+- Importação: 3 planilhas reais (61 itens, 120 fotos) em menos de 1 minuto: 40 ativos novos e 21 pendências. Subir de novo não
+  duplicou nada.
+- Segundo ativo real, de ponta a ponta: pedido de uma base de SPN atendido por MG, e o registro da matriz alterado à mão pela
+  página deles com o que a simulação mandava (CC, status e usuário).
 - Corrigido nos testes: a janela "Seu pedido chegou?" não mostrava os ativos; a Expedição contava ativo como insumo; a
   página do pedido passava da largura do celular.
 
@@ -69,7 +79,8 @@ conferir ou corrigir à mão; para o sistema gravar é preciso a API da Base.
 | Local | `Local de Utlizacão` | texto |
 | Foto da plaqueta | `Foto da Placa de Patrimônio 遗产牌照照片` | anexo; hoje não enviamos |
 
-`V_Filial`, `V_Descrição_CC`, `V_Cidade` e `V_Estado` são calculados a partir do `CC`: mudando o CC, a filial muda sozinha.
+`V_Filial`, `V_Descrição_CC`, `V_Cidade` e `V_Estado` são calculados a partir do `CC`: mudando o CC, a filial muda sozinha
+(num dos testes ela continuou SR-MG com CC de SP: é o cadastro do CC na matriz, não dá para mudar por aqui).
 **Plaqueta repetida existe de verdade na matriz:** o ativo real do teste tem dois registros, de bens diferentes. O envio precisa
 achar exatamente um; com mais de um, usar a descrição do bem para decidir e, se ainda houver dúvida, parar e avisar uma pessoa.
 

@@ -51,6 +51,26 @@ export function getAtivo(actor: Actor, id: string) {
   });
 }
 
+/** Itens das planilhas que ficaram sem plaqueta, por base. */
+export function listarPendencias(actor: Actor, baseId?: string) {
+  const base = baseScopeWhere(actor);
+  return db.ativoPendencia.findMany({
+    where: { ...(base && { base }), ...(baseId && { baseId }) },
+    orderBy: [{ base: { code: "asc" } }, { arquivo: "asc" }, { linha: "asc" }],
+    include: { base: { select: { id: true, code: true, name: true } }, tipo: { select: { nome: true } }, fotos: { select: { id: true }, orderBy: { createdAt: "asc" } } },
+  });
+}
+
+export function contarPendencias(actor: Actor) {
+  const base = baseScopeWhere(actor);
+  return db.ativoPendencia.count({ where: base ? { base } : {} });
+}
+
+/** Onde cada plaqueta da planilha já está no sistema. */
+export function situacaoDasPlaquetas(plaquetas: string[]) {
+  return db.ativo.findMany({ where: { plaqueta: { in: plaquetas } }, select: { plaqueta: true, status: true, baseId: true, base: { select: { code: true } }, tipo: { select: { nome: true } } } });
+}
+
 export async function numerosDosPedidos(ids: (string | null)[]) {
   const rows = await db.solicitacao.findMany({ where: { id: { in: ids.filter((x) => x !== null) } }, select: { id: true, number: true } });
   return new Map(rows.map((r) => [r.id, r.number]));

@@ -6,8 +6,9 @@ import { requirePermission } from "@/lib/auth/session";
 import { firstIssue, runAction, type FormState } from "@/lib/action-result";
 import { db } from "@/lib/db";
 import { erroParaSeparar, normalizarPlaqueta } from "@/modules/ativos/rules";
-import { cadastrarAtivoSchema } from "@/modules/ativos/schemas";
-import { cadastrarAtivo } from "@/modules/ativos/service";
+import { situacaoDasPlaquetas } from "@/modules/ativos/queries";
+import { cadastrarAtivoSchema, importarAtivosSchema } from "@/modules/ativos/schemas";
+import { cadastrarAtivo, descartarPendencia, importarAtivos, type ResultadoImportacao } from "@/modules/ativos/service";
 
 export type PlaquetaAchada =
   | { ok: true; plaqueta: string; tipoId: string; tipo: string; marca: string | null; modelo: string | null; base: string; responsavel: string | null }
@@ -35,4 +36,33 @@ export async function cadastrarAtivoAction(_: FormState, f: FormData): Promise<F
   if (r.error) return r;
   revalidatePath("/ativos");
   redirect(`/ativos/${id}`);
+}
+
+/** Importação: onde cada plaqueta da planilha já está. */
+export async function conferirPlaquetasAction(plaquetas: string[]) {
+  await requirePermission("ativos.operar");
+  if (!Array.isArray(plaquetas)) return [];
+  const lista = [...new Set(plaquetas.slice(0, 2000).map((p) => normalizarPlaqueta(String(p).slice(0, 40))))];
+  return (await situacaoDasPlaquetas(lista)).map((a) => ({ plaqueta: a.plaqueta, status: a.status, baseId: a.baseId, base: a.base.code, tipo: a.tipo.nome }));
+}
+
+/** Grava um pedaço da planilha. Devolve o que aconteceu com cada plaqueta. */
+export async function importarAtivosAction(dados: unknown): Promise<{ error?: string; resultados?: ResultadoImportacao[] }> {
+  const user = await requirePermission("ativos.operar");
+  const p = importarAtivosSchema.safeParse(dados);
+  if (!p.success) return { error: firstIssue(p.error) };
+  let resultados: ResultadoImportacao[] = [];
+  const r = await runAction("ativo.importar", async () => {
+    resultados = await importarAtivos(user, p.data);
+  });
+  if (r.error) return { error: r.error };
+  revalidatePath("/ativos");
+  return { resultados };
+}
+
+export async function descartarPendenciaAction(id: string): Promise<FormState> {
+  const user = await requirePermission("ativos.operar");
+  const r = await runAction("ativo.descartarPendencia", () => descartarPendencia(user, String(id)));
+  revalidatePath("/ativos/pendencias");
+  return r;
 }

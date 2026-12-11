@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus, RefreshCw } from "lucide-react";
+import { FileSpreadsheet, Plus, RefreshCw, TriangleAlert } from "lucide-react";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions/check";
@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/card";
 import { SelectBox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { listarAtivos, PAGE_SIZE, tiposDeAtivo } from "@/modules/ativos/queries";
+import { contarPendencias, listarAtivos, PAGE_SIZE, tiposDeAtivo } from "@/modules/ativos/queries";
 import { ATIVO_STATUS } from "@/modules/ativos/rules";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -31,10 +31,12 @@ export default async function AtivosPage(props: PageProps<"/ativos">) {
   const regional = param(sp, "regional") ?? "";
   const status = ATIVO_STATUS.find((s) => s === param(sp, "status"));
   const page = pageParam(sp);
-  const [{ rows, total }, tipos, regionais] = await Promise.all([
+  const opera = can(user, "ativos.operar");
+  const [{ rows, total }, tipos, regionais, pendentes] = await Promise.all([
     listarAtivos(user, { q: q || undefined, tipoId: tipo || undefined, regionalId: regional || undefined, status, page }),
     tiposDeAtivo(),
     db.regional.findMany({ where: { active: true }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
+    opera ? contarPendencias(user) : 0,
   ]);
 
   return (
@@ -51,7 +53,21 @@ export default async function AtivosPage(props: PageProps<"/ativos">) {
                 </Link>
               </Button>
             )}
-            {can(user, "ativos.operar") && (
+            {pendentes > 0 && (
+              <Button asChild variant="outline">
+                <Link href="/ativos/pendencias">
+                  <TriangleAlert /> {t("ativos.pendencias.titulo")} ({pendentes})
+                </Link>
+              </Button>
+            )}
+            {opera && (
+              <Button asChild variant="outline">
+                <Link href="/ativos/importar">
+                  <FileSpreadsheet /> {t("ativos.importar.titulo")}
+                </Link>
+              </Button>
+            )}
+            {opera && (
               <Button asChild>
                 <Link href="/ativos/novo">
                   <Plus /> {t("ativos.novo.titulo")}

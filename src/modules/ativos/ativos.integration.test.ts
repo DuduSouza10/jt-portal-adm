@@ -12,7 +12,8 @@ import { aprovar, cancelarItem, criar, enviarLote, iniciarSeparacao, receber, se
 import { lerFotoPlaqueta, salvarFotoPlaqueta } from "./fotos";
 import { getAtivo, listarAtivos } from "./queries";
 import { CAMPOS_FEISHU } from "./rules";
-import { cadastrarAtivo } from "./service";
+import type { ImportarAtivosInput } from "./schemas";
+import { cadastrarAtivo, descartarPendencia, importarAtivos } from "./service";
 
 const tag = `AT${Date.now().toString(36).toUpperCase()}`;
 const NOTEBOOK = "tipo_notebook";
@@ -56,10 +57,10 @@ const syncs = (ativoId: string) => db.feishuSyncAtivo.findMany({ where: { ativoI
 
 let seq = 0;
 const novaPlaqueta = () => `HQ${String(Date.now() % 1_000_000).padStart(6, "0")}${String(++seq).padStart(3, "0")}`;
-const cadastrar = (over: { tipoId?: string; plaqueta?: string; baseId?: string; estado?: AtivoEstado } = {}) =>
+const cadastrar = (over: { tipoId?: string; plaqueta?: string; baseId?: string; estado?: AtivoEstado; pendenciaId?: string } = {}) =>
   cadastrarAtivo(almoxPerfil(), {
     plaqueta: novaPlaqueta(), tipoId: NOTEBOOK, baseId: almox, estado: "BOM",
-    local: null, marca: null, modelo: null, serie: null, imei: null, notaFiscal: null, observacao: null, ...over,
+    local: null, marca: null, modelo: null, serie: null, imei: null, notaFiscal: null, observacao: null, pendenciaId: null, ...over,
   });
 const foto = async (user = almoxPerfil()) => (await salvarFotoPlaqueta(user, new File([JPG], "plaqueta.jpg", { type: "image/jpeg" }))).id;
 
@@ -91,6 +92,7 @@ afterAll(async () => {
   await db.feishuSyncAtivo.deleteMany({ where: { ativoId: { in: ativos } } });
   await db.ativoMovimentacao.deleteMany({ where: { ativoId: { in: ativos } } });
   await db.ativoFoto.deleteMany({ where: { createdById: { in: [equipeId, pedinteId] } } });
+  await db.ativoPendencia.deleteMany({ where: { baseId: { in: baseIds } } });
   await db.ativo.deleteMany({ where: { id: { in: ativos } } });
   await db.shipmentPhoto.deleteMany({ where: { solicitacoes: { none: {} } } });
   await db.stockMovement.deleteMany({ where: { baseId: { in: baseIds } } });
@@ -309,7 +311,7 @@ describe("cadastro, alcance e fotos", () => {
     await expect(cadastrar({ plaqueta: a.plaqueta })).rejects.toThrow(/já está cadastrada/);
     const longe = await db.base.create({ data: { code: `${tag}-L${n}`, name: "Longe", regionalId: outraRegional } });
     await expect(cadastrar({ baseId: longe.id })).rejects.toThrow(/Base não encontrada/);
-    await expect(cadastrarAtivo(pedinte(), { plaqueta: novaPlaqueta(), tipoId: NOTEBOOK, baseId: base, estado: "BOM", local: null, marca: null, modelo: null, serie: null, imei: null, notaFiscal: null, observacao: null })).rejects.toThrow(/permissão/);
+    await expect(cadastrarAtivo(pedinte(), { plaqueta: novaPlaqueta(), tipoId: NOTEBOOK, baseId: base, estado: "BOM", local: null, marca: null, modelo: null, serie: null, imei: null, notaFiscal: null, observacao: null, pendenciaId: null })).rejects.toThrow(/permissão/);
   });
 
   it("cada um só vê os ativos do próprio alcance", async () => {
@@ -328,5 +330,80 @@ describe("cadastro, alcance e fotos", () => {
     expect(f.solicitacaoId).toBe(id);
     expect(await lerFotoPlaqueta(pedinte(), f.id)).not.toBeNull(); // quem pediu
     expect(await lerFotoPlaqueta(actor({ id: "outro", scope: "BASE", baseIds: [franquia], permissions: ["solicitacoes.ver", "ativos.ver"] }), f.id)).toBeNull();
+  });
+});
+
+describe("importação da planilha de inventário", () => {
+  type Item = ImportarAtivosInput["itens"][number];
+  type Pend = NonNullable<ImportarAtivosInput["pendencias"]>[number];
+  const item = (over: Partial<Item> = {}): Item => ({ plaqueta: novaPlaqueta(), tipoId: NOTEBOOK, mudarBase: false, serie: null, local: null, estado: null, observacao: null, fotoIds: [], ...over });
+  const pend = (over: Partial<Pend> = {}): Pend => ({ nome: "MESA", tipoId: null, motivo: "SEM_PLAQUETA", lida: null, linha: 5, serie: null, local: null, estado: null, observacao: null, fotoIds: [], ...over });
+  const importar = (itens: Item[], over: Partial<ImportarAtivosInput> = {}, user = almoxPerfil()) => importarAtivos(user, { baseId: base, arquivo: "BASE.xlsx", itens, pendencias: null, ...over });
+
+  it("novo entra em operação na base, com a foto; de novo não muda nem duplica", async () => {
+    const i = item({ local: "Sala", fotoIds: [await foto()] });
+    const [r] = await importar([i]);
+    expect(r.resultado).toBe("novo");
+    expect(await ativo(r.id!)).toMatchObject({ baseId: base, status: "EM_OPERACAO", local: "Sala", estado: "BOM" });
+    expect(await db.ativoFoto.count({ where: { ativoId: r.id } })).toBe(1);
+    expect((await importar([i]))[0].resultado).toBe("igual");
+    expect(await historico(r.id!)).toEqual(["CADASTRO"]);
+    const [noAlmox] = await importar([item()], { baseId: almox });
+    expect((await ativo(noAlmox.id!)).status).toBe("ESTOQUE");
+  });
+
+  it("atualiza só o que veio preenchido, sem trocar o tipo", async () => {
+    const a = await cadastrar({ estado: "NOVO" });
+    const [r] = await importar([item({ plaqueta: a.plaqueta, tipoId: PDA, serie: "S1" })], { baseId: almox });
+    expect(r.resultado).toBe("atualizado");
+    expect(await ativo(a.id)).toMatchObject({ serie: "S1", estado: "NOVO", tipoId: NOTEBOOK });
+    expect(await historico(a.id)).toEqual(["CADASTRO", "INVENTARIO"]);
+  });
+
+  it("ativo de outra base só muda com confirmação, e um erro não derruba os outros", async () => {
+    const a = await cadastrar();
+    const r = await importar([item({ plaqueta: a.plaqueta }), item()]);
+    expect(r.map((x) => x.resultado)).toEqual(["erro", "novo"]);
+    expect((await ativo(a.id)).baseId).toBe(almox);
+    expect((await importar([item({ plaqueta: a.plaqueta, mudarBase: true })]))[0].resultado).toBe("mudou");
+    expect(await ativo(a.id)).toMatchObject({ baseId: base, status: "EM_OPERACAO", responsavelId: null });
+    expect(await syncs(a.id)).toHaveLength(1);
+  });
+
+  it("não puxa ativo reservado num pedido nem de base fora do alcance", async () => {
+    const a = await cadastrar();
+    await separarCom(await ateSeparacao(), [a.plaqueta]);
+    expect((await importar([item({ plaqueta: a.plaqueta, mudarBase: true })]))[0].erro).toMatch(/pedido ou em baixa/);
+    const longe = await db.base.create({ data: { code: `${tag}-L${n}`, name: "Longe", regionalId: outraRegional } });
+    const b = await cadastrar();
+    await db.ativo.update({ where: { id: b.id }, data: { baseId: longe.id } });
+    expect((await importar([item({ plaqueta: b.plaqueta, mudarBase: true })]))[0].erro).toMatch(/fora do seu alcance/);
+  });
+
+  it("recusa franquia, base de outra regional e quem não opera ativos", async () => {
+    const longe = await db.base.create({ data: { code: `${tag}-L${n}`, name: "Longe", regionalId: outraRegional } });
+    await expect(importar([item()], { baseId: franquia })).rejects.toThrow(/Base não encontrada/);
+    await expect(importar([item()], { baseId: longe.id })).rejects.toThrow(/Base não encontrada/);
+    await expect(importar([item()], {}, pedinte())).rejects.toThrow(/permissão/);
+  });
+
+  it("pendências: refaz a lista do mesmo arquivo, cadastra levando a foto e descarta", async () => {
+    const f = await foto();
+    await importar([], { pendencias: [pend({ fotoIds: [f] }), pend({ linha: 6 })] });
+    await importar([], { arquivo: "OUTRA.xlsx", pendencias: [pend({ nome: "CADEIRA" })] });
+    await importar([], { pendencias: [pend({ fotoIds: [await foto()] })] });
+    const lista = await db.ativoPendencia.findMany({ where: { baseId: base }, orderBy: { nome: "asc" }, include: { fotos: true } });
+    expect(lista.map((p) => p.nome)).toEqual(["CADEIRA", "MESA"]);
+    expect(await db.ativoFoto.findUnique({ where: { id: f } })).toBeNull(); // a foto da lista antiga foi junto
+
+    const [cadeira, mesa] = lista;
+    expect(await lerFotoPlaqueta(almoxPerfil(), mesa.fotos[0].id)).not.toBeNull();
+    expect(await lerFotoPlaqueta(pedinte(), mesa.fotos[0].id)).toBeNull();
+    const a = await cadastrar({ baseId: base, pendenciaId: mesa.id });
+    expect((await ativo(a.id)).status).toBe("EM_OPERACAO");
+    expect((await db.ativoFoto.findUniqueOrThrow({ where: { id: mesa.fotos[0].id } })).ativoId).toBe(a.id);
+    await expect(descartarPendencia(pedinte(), cadeira.id)).rejects.toThrow(/permissão/);
+    await descartarPendencia(almoxPerfil(), cadeira.id);
+    expect(await db.ativoPendencia.count({ where: { baseId: base } })).toBe(0);
   });
 });

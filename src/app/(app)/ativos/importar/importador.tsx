@@ -1,0 +1,395 @@
+"use client";
+
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { FileSpreadsheet, TriangleAlert, Upload, X } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SelectBox } from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
+import { useServerMessage, useT } from "@/i18n/client";
+import { cn } from "@/lib/utils";
+import { conciliarPlaqueta, plaquetaPadrao, reconhecerBase, reconhecerEstado, reconhecerTipo, semNumero, type Motivo } from "@/modules/ativos/importacao-rules";
+import { lerPlanilhaAtivos, PlanilhaInvalida } from "@/modules/ativos/planilha";
+import { normalizarPlaqueta, type AtivoEstado } from "@/modules/ativos/rules";
+import { conferirPlaquetasAction, importarAtivosAction } from "../actions";
+import { criarLeitorDeFotos } from "./ler-fotos";
+
+type Tipo = { id: string; nome: string };
+type Base = { id: string; code: string; name: string };
+type NoSistema = Awaited<ReturnType<typeof conferirPlaquetasAction>>[number];
+type Item = {
+  key: string;
+  linha: number;
+  nome: string;
+  lida: string;
+  plaqueta: string;
+  motivo: Motivo | null;
+  sugestao: string | null;
+  foto: "CONFIRMADA" | "LIDA" | null;
+  tipoId: string;
+  serie: string | null;
+  local: string | null;
+  estado: AtivoEstado | null;
+  observacao: string | null;
+  fotos: { blob: Blob; url: string }[];
+  mudarBase: boolean;
+};
+type Planilha = { key: string; arquivo: string; baseLida: string; responsavel: string; baseId: string; itens: Item[] };
+type Situacao = { tipo: "pendencia"; motivo: Motivo; onde?: undefined } | { tipo: "novo" | "atualizar" | "outraBase" | "preso"; onde?: NoSistema };
+
+const PEDACO = 20;
+const ENVIOS_JUNTOS = 4;
+const opcional = (s: string) => (semNumero(s) ? null : s.slice(0, 300));
+const COR: Record<Situacao["tipo"], string> = {
+  pendencia: "border-warning/50 bg-warning/10 text-warning",
+  novo: "border-success/40 bg-success/10 text-success",
+  atualizar: "border-border bg-muted text-muted-foreground",
+  outraBase: "border-primary/40 bg-primary/10 text-primary",
+  preso: "border-warning/50 bg-warning/10 text-warning",
+};
+
+/**
+ * A6: lê as planilhas de inventário no navegador (dados, fotos e QR das etiquetas), mostra a prévia para conferir e
+ * só então grava. O que não tem plaqueta certa vira pendência da base.
+ */
+export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
+  const t = useT();
+  const tm = useServerMessage();
+  const entrada = useRef<HTMLInputElement>(null);
+  const [planilhas, setPlanilhas] = useState<Planilha[]>([]);
+  const [noSistema, setNoSistema] = useState<Record<string, NoSistema>>({});
+  const [progresso, setProgresso] = useState("");
+  const [avisos, setAvisos] = useState<string[]>([]);
+  const [soPendencias, setSoPendencias] = useState(false);
+  const [fim, setFim] = useState<{ novos: number; atualizados: number; mudaram: number; iguais: number; pendentes: number; erros: string[] } | null>(null);
+  const ocupado = !!progresso;
+
+  async function conferir(plaquetas: string[]) {
+    const lista = plaquetas.filter(Boolean);
+    if (!lista.length) return;
+    const achados = await conferirPlaquetasAction(lista);
+    setNoSistema((m) => ({ ...m, ...Object.fromEntries(achados.map((a) => [a.plaqueta, a])) }));
+  }
+
+  async function ler(arquivos: File[]) {
+    setFim(null);
+    const erros: string[] = [];
+    const lidas: Planilha[] = [];
+    const leitor = await criarLeitorDeFotos();
+    for (const arquivo of arquivos) {
+      try {
+        setProgresso(t("ativos.importar.abrindo", { arquivo: arquivo.name }));
+        const p = lerPlanilhaAtivos(new Uint8Array(await arquivo.arrayBuffer()));
+        const itens: Item[] = [];
+        for (const [n, l] of p.linhas.entries()) {
+          setProgresso(t("ativos.importar.lendo", { arquivo: arquivo.name, n: n + 1, total: p.linhas.length }));
+          const fotos: Item["fotos"] = [];
+          const qrs: string[] = [];
+          for (const caminho of l.fotos.slice(0, 3)) {
+            const bytes = p.foto(caminho);
+            // Já confirmou com uma foto: as outras só são reduzidas.
+            const f = bytes && (await leitor(bytes, conciliarPlaqueta(l.plaqueta, qrs).foto !== "CONFIRMADA"));
+            if (!f) continue;
+            fotos.push({ blob: f.blob, url: URL.createObjectURL(f.blob) });
+            if (f.qr) qrs.push(f.qr);
+          }
+          itens.push({
+            key: `${arquivo.name}#${l.linha}`,
+            linha: l.linha,
+            nome: l.nome.slice(0, 200),
+            lida: l.plaqueta.slice(0, 300),
+            ...conciliarPlaqueta(l.plaqueta, qrs),
+            tipoId: reconhecerTipo(l.nome, tipos)?.id ?? "",
+            serie: opcional(l.serie),
+            local: opcional(l.local),
+            estado: reconhecerEstado(l.estado),
+            observacao: opcional(l.observacao),
+            fotos,
+            mudarBase: false,
+          });
+        }
+        lidas.push({ key: arquivo.name, arquivo: arquivo.name.slice(0, 200), baseLida: p.base, responsavel: p.responsavel, baseId: reconhecerBase(p.base, arquivo.name, bases)?.id ?? "", itens });
+      } catch (e) {
+        erros.push(`${arquivo.name}: ${t(e instanceof PlanilhaInvalida && e.message === "modelo" ? "ativos.importar.erroModelo" : "ativos.importar.erroArquivo")}`);
+      }
+    }
+    try {
+      await conferir(lidas.flatMap((p) => p.itens.map((i) => i.plaqueta)));
+    } catch {
+      erros.push(t("ativos.importar.erroEnvio"));
+    }
+    setPlanilhas((ps) => [...ps.filter((p) => !lidas.some((l) => l.key === p.key)), ...lidas]);
+    setAvisos(erros);
+    setProgresso("");
+  }
+
+  const mudar = (key: string, patch: Partial<Item>) => setPlanilhas((ps) => ps.map((p) => ({ ...p, itens: p.itens.map((i) => (i.key === key ? { ...i, ...patch } : i)) })));
+
+  /** Número corrigido na mão ou aceito da foto: vale o que a pessoa disse, se tiver o formato da etiqueta. */
+  function corrigir(i: Item, digitado: string) {
+    const plaqueta = normalizarPlaqueta(digitado);
+    const certa = plaquetaPadrao(plaqueta);
+    mudar(i.key, { plaqueta, motivo: certa ? null : plaqueta ? "SUSPEITA" : "SEM_PLAQUETA", foto: null, ...(certa && { sugestao: null }) });
+    if (certa) void conferir([plaqueta]).catch(() => setAvisos([t("ativos.importar.erroEnvio")]));
+  }
+
+  const primeira = new Map<string, string>(); // plaqueta → item que fica com ela
+  for (const i of planilhas.flatMap((p) => p.itens)) if (i.plaqueta && !i.motivo && !primeira.has(i.plaqueta)) primeira.set(i.plaqueta, i.key);
+  function situacao(p: Planilha, i: Item): Situacao {
+    if (i.motivo) return { tipo: "pendencia", motivo: i.motivo };
+    if (primeira.get(i.plaqueta) !== i.key) return { tipo: "pendencia", motivo: "REPETIDA" };
+    if (!i.tipoId) return { tipo: "pendencia", motivo: "SEM_TIPO" };
+    const onde = noSistema[i.plaqueta];
+    if (!onde) return { tipo: "novo" };
+    if (onde.baseId === p.baseId) return { tipo: "atualizar", onde };
+    return { tipo: onde.status === "BAIXA" || onde.status === "RESERVADO" || onde.status === "EM_TRANSITO" ? "preso" : "outraBase", onde };
+  }
+  const todos = planilhas.flatMap((p) => p.itens.map((i) => situacao(p, i)));
+  const conta = (tipo: Situacao["tipo"]) => todos.filter((s) => s.tipo === tipo).length;
+  const semBase = planilhas.some((p) => !p.baseId);
+
+  async function enviarFotos(i: Item) {
+    const ids: string[] = [];
+    for (const f of i.fotos) {
+      const corpo = new FormData();
+      corpo.set("arquivo", new File([f.blob], "foto.jpg", { type: "image/jpeg" }));
+      const r = await fetch("/api/ativos/fotos", { method: "POST", body: corpo });
+      if (!r.ok) throw new Error("foto");
+      ids.push(((await r.json()) as { id: string }).id);
+    }
+    return ids;
+  }
+
+  async function gravar() {
+    let falhou = false;
+    const total = { novos: 0, atualizados: 0, mudaram: 0, iguais: 0, pendentes: 0, erros: [] as string[] };
+    setAvisos([]);
+    try {
+      for (const p of planilhas) {
+        const linhas = p.itens.map((i) => ({ i, s: situacao(p, i) }));
+        const gravaveis = linhas.filter(({ i, s }) => s.tipo === "novo" || s.tipo === "atualizar" || (s.tipo === "outraBase" && i.mudarBase));
+        const pendentes = linhas.filter(({ s }) => s.tipo === "pendencia");
+        // Fotos: algumas por vez, para não travar a internet da base.
+        const ids = new Map<string, string[]>();
+        const fila = [...gravaveis, ...pendentes];
+        const quantos = fila.length;
+        setProgresso(t("ativos.importar.enviando", { arquivo: p.arquivo, n: 0, total: quantos }));
+        await Promise.all(
+          Array.from({ length: ENVIOS_JUNTOS }, async () => {
+            for (let x = fila.shift(); x; x = fila.shift()) {
+              ids.set(x.i.key, await enviarFotos(x.i));
+              setProgresso(t("ativos.importar.enviando", { arquivo: p.arquivo, n: ids.size, total: quantos }));
+            }
+          }),
+        );
+        const comuns = (i: Item) => ({ serie: i.serie, local: i.local, estado: i.estado, observacao: i.observacao, fotoIds: ids.get(i.key) ?? [] });
+        const itens = gravaveis.map(({ i }) => ({ plaqueta: i.plaqueta, tipoId: i.tipoId, mudarBase: i.mudarBase, ...comuns(i) }));
+        for (let n = 0; n === 0 || n < itens.length; n += PEDACO) {
+          const ultimo = n + PEDACO >= itens.length;
+          const r = await importarAtivosAction({
+            baseId: p.baseId,
+            arquivo: p.arquivo,
+            itens: itens.slice(n, n + PEDACO),
+            pendencias: ultimo ? pendentes.map(({ i, s }) => ({ nome: i.nome, tipoId: i.tipoId || null, motivo: s.tipo === "pendencia" ? s.motivo : "SEM_PLAQUETA", lida: i.lida || null, linha: i.linha, ...comuns(i) })) : null,
+          });
+          if (r.error) throw new Error(tm(r.error));
+          for (const x of r.resultados ?? []) {
+            if (x.resultado === "novo") total.novos += 1;
+            else if (x.resultado === "atualizado") total.atualizados += 1;
+            else if (x.resultado === "mudou") total.mudaram += 1;
+            else if (x.resultado === "igual") total.iguais += 1;
+            else total.erros.push(tm(x.erro ?? ""));
+          }
+        }
+        total.pendentes += pendentes.length;
+        for (const i of p.itens) for (const f of i.fotos) URL.revokeObjectURL(f.url);
+        // Planilha pronta sai da tela: se a próxima falhar, esta não é enviada de novo.
+        setPlanilhas((ps) => ps.filter((x) => x.key !== p.key));
+      }
+    } catch (e) {
+      falhou = true;
+      setAvisos([e instanceof Error && e.message && e.message !== "foto" ? e.message : t("ativos.importar.erroEnvio")]);
+    }
+    // Falhou antes de gravar qualquer coisa: só o aviso, sem "Pronto".
+    setFim(falhou && !(total.novos + total.atualizados + total.mudaram + total.iguais) ? null : total);
+    setProgresso("");
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardContent className="flex flex-wrap items-center gap-3">
+          <input
+            ref={entrada}
+            type="file"
+            accept=".xlsx"
+            multiple
+            className="sr-only"
+            aria-label={t("ativos.importar.escolher")}
+            onChange={(e) => {
+              const fs = [...(e.target.files ?? [])];
+              e.target.value = "";
+              if (fs.length) void ler(fs);
+            }}
+          />
+          <Button type="button" variant={planilhas.length ? "outline" : "default"} disabled={ocupado} onClick={() => entrada.current?.click()}>
+            <Upload /> {t("ativos.importar.escolher")}
+          </Button>
+          <p role="status" className="text-sm text-muted-foreground">
+            {progresso || t("ativos.importar.ajuda")}
+          </p>
+        </CardContent>
+      </Card>
+
+      {avisos.map((a) => (
+        <Alert key={a} variant="destructive">
+          <AlertDescription>{a}</AlertDescription>
+        </Alert>
+      ))}
+
+      {fim && (
+        <Alert>
+          <AlertDescription className="space-y-2 text-foreground">
+            <p className="font-medium">{t("ativos.importar.fim", { novos: fim.novos, atualizados: fim.atualizados, mudaram: fim.mudaram, iguais: fim.iguais, pendentes: fim.pendentes })}</p>
+            {fim.erros.map((e) => (
+              <p key={e} className="text-destructive">
+                {e}
+              </p>
+            ))}
+            <p className="flex gap-4">
+              <Link href="/ativos" className="underline">
+                {t("ativos.importar.verAtivos")}
+              </Link>
+              {fim.pendentes > 0 && (
+                <Link href="/ativos/pendencias" className="underline">
+                  {t("ativos.pendencias.titulo")}
+                </Link>
+              )}
+            </p>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {planilhas.length > 0 && !ocupado && (
+        <div className="sticky top-16 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-background/95 p-3 backdrop-blur">
+          {(["novo", "atualizar", "outraBase", "preso", "pendencia"] as const)
+            .filter((s) => conta(s) > 0)
+            .map((s) => (
+              <Badge key={s} variant="outline" className={COR[s]}>
+                {t(`ativos.importar.resumo.${s}`, { n: conta(s) })}
+              </Badge>
+            ))}
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={soPendencias} onChange={(e) => setSoPendencias(e.target.checked)} /> {t("ativos.importar.soPendencias")}
+          </label>
+          <Button type="button" className="ml-auto" disabled={semBase} onClick={() => void gravar()}>
+            {t("ativos.importar.gravar")}
+          </Button>
+          {semBase && <p className="w-full text-sm text-destructive">{t("ativos.importar.faltaBase")}</p>}
+        </div>
+      )}
+
+      {planilhas.map((p) => (
+        <Card key={p.key}>
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+              <FileSpreadsheet className="size-5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 break-words">{p.arquivo}</span>
+              <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" disabled={ocupado} aria-label={t("ativos.importar.tirar")} onClick={() => setPlanilhas((ps) => ps.filter((x) => x.key !== p.key))}>
+                <X />
+              </Button>
+            </CardTitle>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <div className="w-72 max-w-full">
+                <SelectBox value={p.baseId} disabled={ocupado} aria-label={t("ativos.campo.base")} onValueChange={(v) => setPlanilhas((ps) => ps.map((x) => (x.key === p.key ? { ...x, baseId: v } : x)))}>
+                  <option value="" disabled>
+                    {t("ativos.importar.escolhaBase")}
+                  </option>
+                  {bases.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.code} · {b.name}
+                    </option>
+                  ))}
+                </SelectBox>
+              </div>
+              <span className="text-muted-foreground">{t("ativos.importar.naPlanilha", { base: p.baseLida || "—", pessoa: p.responsavel || "—" })}</span>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {p.itens
+                .map((i) => ({ i, s: situacao(p, i) }))
+                .filter(({ s }) => !soPendencias || s.tipo === "pendencia")
+                .map(({ i, s }) => (
+                  <li key={i.key} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 py-3 lg:grid-cols-[9rem_minmax(0,1fr)_15rem_15rem]">
+                    <div className="flex gap-1">
+                      {i.fotos.slice(0, 2).map((f) => (
+                        <a key={f.url} href={f.url} target="_blank" rel="noreferrer" className="shrink-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={f.url} alt={t("ativos.separar.fotoDe", { tipo: i.nome })} className="size-16 rounded-md border object-cover" />
+                        </a>
+                      ))}
+                    </div>
+                    <div className="min-w-0 space-y-1 text-sm">
+                      <p className="font-medium break-words">{i.nome}</p>
+                      <SelectBox value={i.tipoId} disabled={ocupado} aria-label={t("ativos.campo.tipo")} onValueChange={(v) => mudar(i.key, { tipoId: v })}>
+                        <option value="" disabled>
+                          {t("ativos.importar.qualTipo")}
+                        </option>
+                        {tipos.map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.nome}
+                          </option>
+                        ))}
+                      </SelectBox>
+                      <p className="text-xs break-words text-muted-foreground">
+                        {[t("ativos.importar.linha", { n: i.linha }), i.local, i.estado && t(`ativos.estado.${i.estado}`), i.serie && `S/N ${i.serie}`, i.observacao].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <div className="col-span-2 space-y-1 text-xs lg:col-span-1">
+                      <Input
+                        value={i.plaqueta}
+                        disabled={ocupado}
+                        onChange={(e) => corrigir(i, e.target.value)}
+                        placeholder={t("ativos.importar.semPlaqueta")}
+                        aria-label={t("ativos.separar.plaquetaDe", { tipo: i.nome })}
+                        autoComplete="off"
+                        className={cn("font-mono uppercase placeholder:font-sans placeholder:normal-case", i.motivo && "border-warning")}
+                      />
+                      {i.foto && <p className="text-success">{t(`ativos.importar.foto.${i.foto}`)}</p>}
+                      {i.foto === "LIDA" && i.lida && <p className="text-muted-foreground">{t("ativos.importar.estavaEscrito", { texto: i.lida })}</p>}
+                      {i.sugestao && (
+                        <Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={() => corrigir(i, i.sugestao!)}>
+                          {t(i.motivo === "SUSPEITA" ? "ativos.importar.usarSugestao" : "ativos.importar.usarFoto", { plaqueta: i.sugestao })}
+                        </Button>
+                      )}
+                      {i.motivo === "DIVERGENTE" && plaquetaPadrao(i.plaqueta) && (
+                        <Button type="button" variant="ghost" size="sm" disabled={ocupado} onClick={() => corrigir(i, i.plaqueta)}>
+                          {t("ativos.importar.manter")}
+                        </Button>
+                      )}
+                    </div>
+                    <div className="col-span-2 space-y-1 text-xs lg:col-span-1">
+                      <Badge variant="outline" className={cn("h-auto whitespace-normal", COR[s.tipo])}>
+                        {s.tipo === "pendencia" && <TriangleAlert />}
+                        {s.tipo === "pendencia" ? t(`ativos.motivo.${s.motivo}`) : t(`ativos.importar.situacao.${s.tipo}`, { base: s.onde?.base ?? "" })}
+                      </Badge>
+                      {s.tipo === "outraBase" && (
+                        <label className="flex items-center gap-2 text-sm">
+                          <input type="checkbox" checked={i.mudarBase} disabled={ocupado} onChange={(e) => mudar(i.key, { mudarBase: e.target.checked })} /> {t("ativos.importar.mudarBase")}
+                        </label>
+                      )}
+                      {s.onde && s.onde.tipo !== tipos.find((x) => x.id === i.tipoId)?.nome && <p className="text-warning">{t("ativos.importar.tipoNoSistema", { tipo: s.onde.tipo })}</p>}
+                    </div>
+                  </li>
+                ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
