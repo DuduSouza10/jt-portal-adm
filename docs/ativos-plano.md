@@ -39,7 +39,9 @@ Vercel, para nada encostar no banco de produção; tirar essa linha quando for p
 ### Falta
 
 1. **O Diogo conferir na tela.** Os testes do Claude passaram (ver abaixo).
-2. Foto: hoje fica no banco (`AtivoFoto.data`). Passar para o armazenamento de arquivos antes de publicar.
+2. Foto: o código já grava no Supabase Storage, pasta privada `portal-ativos` (`src/lib/arquivos.ts`). **Antes de publicar:** criar a
+   chave e cadastrar `SUPABASE_URL` e `SUPABASE_SECRET_KEY` na Vercel (Production). Sem elas, na produção a foto é recusada com
+   aviso. Testado com um servidor de mentira; falta a primeira foto no Supabase de verdade.
 3. Feishu: os nomes dos campos já são os reais (ver "Tabela da matriz"). Faltam o link da Base em si, o nosso aplicativo
    liberado nela e o código que envia. O campo de pessoa usa o ID do Feishu, não o nome; quem nunca entrou pelo Feishu
    aparece como pendência.

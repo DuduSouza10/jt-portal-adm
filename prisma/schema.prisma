@@ -854,14 +854,15 @@ model SolicitacaoAtivo {
   @@index([ativoId])
 }
 
-/// Foto da plaqueta, tirada na separação. PROVISÓRIO no banco (piloto): antes de publicar vai para o armazenamento de arquivos.
+/// Foto da plaqueta. O arquivo fica no armazenamento (lib/arquivos.ts); `data` só é usado sem armazenamento (local e testes).
 model AtivoFoto {
   id            String   @id @default(cuid())
   ativoId       String? // null = enviada, mas a separação (ou a importação) ainda não foi confirmada
   pendenciaId   String?
   solicitacaoId String?
   mime          String
-  data          Bytes
+  caminho       String?
+  data          Bytes?
   createdById   String
   createdAt     DateTime @default(now())
 

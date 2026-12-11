@@ -180,7 +180,8 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
         await Promise.all(
           Array.from({ length: ENVIOS_JUNTOS }, async () => {
             for (let x = fila.shift(); x; x = fila.shift()) {
-              ids.set(x.i.key, await enviarFotos(x.i));
+              // Ativo que já tem foto fica com a dele: não manda de novo.
+              ids.set(x.i.key, x.s.onde?.temFoto ? [] : await enviarFotos(x.i));
               setProgresso(t("ativos.importar.enviando", { arquivo: p.arquivo, n: ids.size, total: quantos }));
             }
           }),

@@ -1,12 +1,14 @@
 import "server-only";
 import type { AtivoMovTipo, AtivoStatus, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { apagarArquivos } from "@/lib/arquivos";
 import { audit } from "@/lib/audit";
 import { DomainError } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import { can, canAccessBase } from "@/lib/permissions/check";
 import { erroParaSeparar, simularFeishu, type StatusMatriz } from "./rules";
 import type { CadastrarAtivoInput, ImportarAtivosInput, SepararAtivoInput } from "./schemas";
+import { tirarFotos } from "./tirar-fotos";
 
 type Tx = Prisma.TransactionClient;
 
@@ -141,16 +143,21 @@ export async function importarAtivos(user: CurrentUser, input: ImportarAtivosInp
       resultados.push({ plaqueta: i.plaqueta, resultado: "erro", erro: e.message });
     }
   }
-  if (input.pendencias)
-    await db.$transaction(async (tx) => {
-      // Subiu a mesma planilha de novo: a lista dela é refeita, sem repetir.
-      await tx.ativoPendencia.deleteMany({ where: { baseId: base.id, arquivo: input.arquivo } });
+  if (input.pendencias) {
+    // Subiu a mesma planilha de novo: a lista dela é refeita, sem repetir.
+    const antigas = (await db.ativoPendencia.findMany({ where: { baseId: base.id, arquivo: input.arquivo }, select: { id: true } })).map((p) => p.id);
+    const arquivos = await db.$transaction(async (tx) => {
+      const semDono = await tirarFotos(tx, { pendenciaId: { in: antigas } });
+      await tx.ativoPendencia.deleteMany({ where: { id: { in: antigas } } });
       for (const { fotoIds, ...p } of input.pendencias!) {
         const { id } = await tx.ativoPendencia.create({ data: { ...p, baseId: base.id, arquivo: input.arquivo, createdById: user.id } });
         if (fotoIds.length) await tx.ativoFoto.updateMany({ where: { id: { in: fotoIds }, ativoId: null, pendenciaId: null, createdById: user.id }, data: { pendenciaId: id } });
       }
       await audit({ actorId: user.id, action: "ativo.importarPendencias", entity: "Base", entityId: base.id, summary: `${base.code}: ${input.pendencias!.length} item(ns) pendente(s) da planilha ${input.arquivo}` }, tx);
+      return semDono;
     }, { timeout: 30_000 });
+    await apagarArquivos(arquivos);
+  }
   return resultados;
 }
 
@@ -158,7 +165,12 @@ export async function descartarPendencia(user: CurrentUser, id: string) {
   if (!can(user, "ativos.operar")) throw new DomainError("Você não tem permissão para isso.");
   const p = await db.ativoPendencia.findUnique({ where: { id }, include: { base: true } });
   if (!p || !canAccessBase(user, p.base)) throw new DomainError("Esta pendência não existe mais.");
-  await db.ativoPendencia.delete({ where: { id } });
+  const arquivos = await db.$transaction(async (tx) => {
+    const semDono = await tirarFotos(tx, { pendenciaId: { in: [id] } });
+    await tx.ativoPendencia.delete({ where: { id } });
+    return semDono;
+  });
+  await apagarArquivos(arquivos);
   await audit({ actorId: user.id, action: "ativo.descartarPendencia", entity: "Base", entityId: p.baseId, summary: `${p.base.code}: descartou "${p.nome}" (linha ${p.linha} de ${p.arquivo})` });
 }
 

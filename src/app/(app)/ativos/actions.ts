@@ -43,7 +43,7 @@ export async function conferirPlaquetasAction(plaquetas: string[]) {
   await requirePermission("ativos.operar");
   if (!Array.isArray(plaquetas)) return [];
   const lista = [...new Set(plaquetas.slice(0, 2000).map((p) => normalizarPlaqueta(String(p).slice(0, 40))))];
-  return (await situacaoDasPlaquetas(lista)).map((a) => ({ plaqueta: a.plaqueta, status: a.status, baseId: a.baseId, base: a.base.code, tipo: a.tipo.nome }));
+  return (await situacaoDasPlaquetas(lista)).map((a) => ({ plaqueta: a.plaqueta, status: a.status, baseId: a.baseId, base: a.base.code, tipo: a.tipo.nome, temFoto: a._count.fotos > 0 }));
 }
 
 /** Grava um pedaço da planilha. Devolve o que aconteceu com cada plaqueta. */

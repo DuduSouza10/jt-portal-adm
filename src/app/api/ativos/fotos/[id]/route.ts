@@ -7,5 +7,5 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/ativos/fotos/[i
   if (!user) return new Response("Não autenticado", { status: 401 });
   const foto = await lerFotoPlaqueta(user, id);
   if (!foto) return new Response("Foto não encontrada", { status: 404 });
-  return new Response(Buffer.from(foto.data), { headers: { "Content-Type": foto.mime, "Cache-Control": "private, max-age=86400" } });
+  return new Response(foto.bytes, { headers: { "Content-Type": foto.mime, "Cache-Control": "private, max-age=86400" } });
 }

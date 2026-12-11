@@ -2,7 +2,7 @@
  * Ativos no pedido de insumos (piloto) contra um PostgreSQL real: pedir → aprovar → separar com plaqueta e foto →
  * enviar (troca base e responsável) → receber → voltar etapa. Rode com npm run test:integration.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import type { AtivoEstado, AtivoStatus } from "@/generated/prisma/client";
 import type { CurrentUser } from "@/lib/auth/session";
@@ -447,5 +447,66 @@ describe("ativos no resumo mensal", () => {
   it("quem não pode ver ativos não recebe os números deles", async () => {
     await cadastrar();
     expect(await ver(undefined, actor({ permissions: ["relatorios.ver"] }))).toBeNull();
+  });
+});
+
+describe("fotos no armazenamento de arquivos", () => {
+  // Um Supabase Storage de mentira, na memória: estes testes nunca falam com o de verdade.
+  const arquivos = new Map<string, Uint8Array>();
+  beforeEach(() => {
+    arquivos.clear();
+    vi.stubEnv("SUPABASE_URL", "https://armazenamento.test");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "chave-de-teste");
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const caminho = new URL(url).pathname.replace(/^.*portal-ativos\/?/, "");
+      if (init.method === "POST") arquivos.set(caminho, init.body as Uint8Array);
+      else if (init.method === "DELETE") for (const p of JSON.parse(init.body as string).prefixes) arquivos.delete(p);
+      else return arquivos.has(caminho) ? new Response(arquivos.get(caminho) as Uint8Array<ArrayBuffer>) : new Response('{"message":"Object not found"}', { status: 400 });
+      return new Response("{}");
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+  const linhaPend = (fotoIds: string[]) => ({ nome: "MESA", tipoId: null, motivo: "SEM_PLAQUETA" as const, lida: null, linha: 5, serie: null, local: null, estado: null, observacao: null, fotoIds });
+  const importar = (fotoIds: string[]) => importarAtivos(almoxPerfil(), { baseId: base, arquivo: "BASE.xlsx", itens: [], pendencias: [linhaPend(fotoIds)] });
+
+  it("o banco guarda só o endereço, e quem não pode ver continua sem ver", async () => {
+    const a = await cadastrar();
+    const id = await ateSeparacao();
+    await separarCom(id, [a.plaqueta]);
+    const f = await db.ativoFoto.findFirstOrThrow({ where: { ativoId: a.id } });
+    expect(f.data).toBeNull();
+    expect([...arquivos.keys()]).toEqual([f.caminho]);
+    expect(await lerFotoPlaqueta(pedinte(), f.id)).toEqual({ mime: "image/jpeg", bytes: JPG });
+    expect(await lerFotoPlaqueta(actor({ id: "outro", scope: "BASE", baseIds: [franquia], permissions: ["solicitacoes.ver", "ativos.ver"] }), f.id)).toBeNull();
+  });
+
+  it("refazer ou descartar a pendência apaga o arquivo; cadastrar o ativo mantém", async () => {
+    await importar([await foto()]);
+    await importar([await foto()]);
+    expect(arquivos.size).toBe(1);
+    const p = await db.ativoPendencia.findFirstOrThrow({ where: { baseId: base } });
+    await cadastrar({ baseId: base, pendenciaId: p.id });
+    expect(arquivos.size).toBe(1);
+    await importar([await foto()]);
+    expect(arquivos.size).toBe(2);
+    await descartarPendencia(almoxPerfil(), (await db.ativoPendencia.findFirstOrThrow({ where: { baseId: base } })).id);
+    expect(arquivos.size).toBe(1);
+  });
+
+  it("foto que ninguém usou em 1 dia some do banco e do armazenamento", async () => {
+    const velha = await foto();
+    await db.ativoFoto.update({ where: { id: velha }, data: { createdAt: new Date(Date.now() - 25 * 3_600_000) } });
+    await foto();
+    expect(await db.ativoFoto.findUnique({ where: { id: velha } })).toBeNull();
+    expect(arquivos.size).toBe(1);
+  });
+
+  it("na produção, sem armazenamento configurado, recusa em vez de encher o banco", async () => {
+    vi.stubEnv("SUPABASE_SECRET_KEY", "");
+    vi.stubEnv("VERCEL_ENV", "production");
+    await expect(foto()).rejects.toThrow(/não está configurado/);
   });
 });

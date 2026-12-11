@@ -68,7 +68,7 @@ export function contarPendencias(actor: Actor) {
 
 /** Onde cada plaqueta da planilha já está no sistema. */
 export function situacaoDasPlaquetas(plaquetas: string[]) {
-  return db.ativo.findMany({ where: { plaqueta: { in: plaquetas } }, select: { plaqueta: true, status: true, baseId: true, base: { select: { code: true } }, tipo: { select: { nome: true } } } });
+  return db.ativo.findMany({ where: { plaqueta: { in: plaquetas } }, select: { plaqueta: true, status: true, baseId: true, base: { select: { code: true } }, tipo: { select: { nome: true } }, _count: { select: { fotos: true } } } });
 }
 
 export async function numerosDosPedidos(ids: (string | null)[]) {
