@@ -1,14 +1,49 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { baseScopeWhere, can, type Actor } from "@/lib/permissions/check";
 import { getSlaSettings } from "@/lib/settings";
 import { almoxarifadosWhere } from "@/modules/estoque/queries";
 import { lastMonths, monthKeyOf, monthRange } from "./sla";
+import { resumoAtivos } from "./resumo-ativos";
 import { consumoForaDoPadrao, ideias } from "./resumo-ideias";
 import { pontosDeAtencao, resumoConsumo, resumoEstoque, resumoPedidos, type ItemConsumo } from "./resumo-rules";
 
 const SAIU = ["SEPARADA", "ENVIADA", "RECEBIDA"] as const;
 const DIA = 86_400_000;
+
+/** Ativos do mês: quantos em cada base, o que foi enviado e o que ainda está sem plaqueta. */
+async function ativosDoMes(daBase: Prisma.BaseWhereInput, { start, end, anterior }: { start: Date; end: Date; anterior: Date }) {
+  const bases = await db.base.findMany({ where: daBase, select: { code: true, type: true } });
+  const codes = bases.map((b) => b.code);
+  const enviados = (gte: Date, lt: Date) => ({ cancelledAt: null, ativoId: { not: null }, solicitacao: { base: daBase, shippedAt: { gte, lt } } }) satisfies Prisma.SolicitacaoAtivoWhereInput;
+  const [ativos, trocas, linhas, enviadosAntes, pendencias] = await Promise.all([
+    db.ativo.findMany({
+      // Também o que já saiu destas bases depois do fim do mês: naquele dia ainda estava nelas.
+      where: { status: { not: "BAIXA" }, createdAt: { lt: end }, OR: [{ base: daBase }, { movimentacoes: { some: { createdAt: { gte: end }, baseAntes: { in: codes } } } }] },
+      select: { id: true, createdAt: true, tipo: { select: { nome: true } }, base: { select: { code: true } } },
+    }),
+    db.ativoMovimentacao.findMany({
+      where: { createdAt: { gte: start }, tipo: { in: ["ENVIO", "ESTORNO", "INVENTARIO"] }, OR: [{ baseAntes: { in: codes } }, { baseDepois: { in: codes } }] },
+      orderBy: { createdAt: "asc" },
+      select: { ativoId: true, tipo: true, baseAntes: true, baseDepois: true, createdAt: true },
+    }),
+    db.solicitacaoAtivo.findMany({ where: enviados(start, end), select: { baseAntesId: true, tipo: { select: { nome: true } }, solicitacao: { select: { base: { select: { code: true } } } } } }),
+    db.solicitacaoAtivo.count({ where: enviados(anterior, start) }),
+    db.ativoPendencia.findMany({ where: { base: daBase }, select: { motivo: true, base: { select: { code: true } } } }),
+  ]);
+  const origens = await db.base.findMany({ where: { id: { in: [...new Set(linhas.flatMap((l) => l.baseAntesId ?? []))] } }, select: { id: true, code: true } });
+  const origem = new Map(origens.map((b) => [b.id, b.code]));
+  return resumoAtivos({
+    bases: bases.map((b) => ({ code: b.code, almoxarifado: b.type === "ALMOXARIFADO" })),
+    ativos: ativos.map((a) => ({ id: a.id, tipo: a.tipo.nome, base: a.base.code, novoNoMes: a.createdAt >= start })),
+    trocasDepois: trocas.filter((m) => m.createdAt >= end),
+    envios: linhas.map((l) => ({ tipo: l.tipo.nome, de: origem.get(l.baseAntesId ?? "") ?? null, para: l.solicitacao.base.code })),
+    enviadosAntes,
+    inventario: trocas.filter((m) => m.createdAt < end && m.tipo === "INVENTARIO" && m.baseAntes && m.baseAntes !== m.baseDepois).length,
+    pendencias: pendencias.map((p) => ({ motivo: p.motivo, base: p.base.code })),
+  });
+}
 
 /** S29: tudo o que o resumo mensal mostra, do mês e da regional escolhidos, dentro do alcance de quem vê. */
 export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Date() }: { mes?: string; regionalId?: string; now?: Date }) {
@@ -21,7 +56,7 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
   const escopo = baseScopeWhere(actor);
   const daBase = { AND: [...(escopo ? [escopo] : []), ...(regionalId ? [{ regionalId }] : [])] };
 
-  const [cfg, pedidos, itens, saldos, bases, fila, aConfirmar, entregas, usuarios, basesSemUso] = await Promise.all([
+  const [cfg, pedidos, itens, saldos, bases, fila, aConfirmar, entregas, usuarios, basesSemUso, ativos] = await Promise.all([
     getSlaSettings(),
     db.solicitacao.findMany({
       where: { base: daBase, createdAt: { gte: anterior.start, lt: end } },
@@ -50,7 +85,10 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
     db.user.count({ where: { active: true, bases: { some: { base: daBase } } } }),
     // As bases pedem em ciclos de meses: não pedir NESTE mês é normal; seis meses sem nenhum pedido, não.
     db.base.count({ where: { ...daBase, active: true, type: "BASE", solicitacoes: { none: { createdAt: { gte: inicio6, lt: end } } } } }),
+    can(actor, "ativos.ver") ? ativosDoMes(daBase, { start, end, anterior: anterior.start }) : null,
   ]);
+  // Mês de antes do cadastro dos ativos: as pendências de hoje não dizem nada sobre ele.
+  const comAtivos = ativos && (ativos.total || ativos.enviados || (atual && ativos.temDados)) ? ativos : null;
 
   // Custo do envio; sem envio ainda, o custo médio atual do almoxarifado que separou.
   const pares = [...new Set(itens.filter((i) => i.unitCost == null).map((i) => i.solicitacao.almoxarifadoId).filter((x): x is string => !!x))];
@@ -94,6 +132,7 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
     consumo,
     estoque,
     excessos,
+    ativos: comAtivos,
     ideias: ideias({
       excessos,
       consumo,
@@ -103,6 +142,7 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
       fila: atual ? fila.length : 0,
       aConfirmar: atual ? aConfirmar : 0,
       basesSemUso,
+      semPlaqueta: comAtivos?.basesSemPlaqueta,
     }),
     fila: filaResumo,
     aConfirmar,
@@ -121,6 +161,7 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
       estoque: atual ? estoque : { ...estoque, emFalta: [] },
       foraDoPadrao: new Set(excessos.map((e) => e.base)).size,
       basesSemUso,
+      semPlaqueta: comAtivos?.semPlaqueta,
     }),
   };
 }

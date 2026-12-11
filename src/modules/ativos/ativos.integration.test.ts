@@ -6,6 +6,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import type { AtivoEstado, AtivoStatus } from "@/generated/prisma/client";
 import type { CurrentUser } from "@/lib/auth/session";
+import { resumoMensal } from "@/modules/relatorios/resumo";
+import { monthRange } from "@/modules/relatorios/sla";
 import { lancarEntrada } from "@/modules/estoque/service";
 import { enviadosParaConfirmar, filaExpedicao } from "@/modules/solicitacoes/queries";
 import { aprovar, cancelarItem, criar, enviarLote, iniciarSeparacao, receber, separar, voltarEtapa } from "@/modules/solicitacoes/service";
@@ -405,5 +407,45 @@ describe("importação da planilha de inventário", () => {
     await expect(descartarPendencia(pedinte(), cadeira.id)).rejects.toThrow(/permissão/);
     await descartarPendencia(almoxPerfil(), cadeira.id);
     expect(await db.ativoPendencia.count({ where: { baseId: base } })).toBe(0);
+  });
+});
+
+describe("ativos no resumo mensal", () => {
+  const { key, end } = monthRange(undefined, new Date());
+  const doisMeses = new Date(end.getTime() + 5 * 86_400_000); // já no mês seguinte
+  const ver = (now?: Date, user = actor({})) => resumoMensal(user, { mes: key, regionalId, now }).then((r) => r.ativos);
+  const naBase = async (id: string, now?: Date) => {
+    const code = (await db.base.findUniqueOrThrow({ where: { id } })).code;
+    const r = await ver(now);
+    return { total: r?.linhas.find((l) => l.base === code)?.total ?? 0, recebidos: r?.destinos.find((x) => x.base === code) };
+  };
+
+  it("o envio aparece com destino, tipo e origem; desfeito, some", async () => {
+    const a = await cadastrar();
+    const id = await ateSeparacao();
+    await separarCom(id, [a.plaqueta]);
+    expect(await naBase(almox)).toMatchObject({ total: 1 });
+    await enviar(id);
+    expect(await naBase(almox)).toMatchObject({ total: 0 });
+    expect(await naBase(base)).toEqual({ total: 1, recebidos: { base: `${tag}-B${n}`, n: 1, tipos: [{ nome: "NOTEBOOK", n: 1 }], origens: [`${tag}-ALM${n}`] } });
+    await voltarEtapa(admin(), { id, para: "SEPARADA", note: "teste" });
+    expect(await naBase(base)).toEqual({ total: 0, recebidos: undefined });
+  });
+
+  it("mês fechado mostra onde o ativo estava no fim dele, não onde está agora", async () => {
+    const a = await cadastrar();
+    const id = await ateSeparacao();
+    await separarCom(id, [a.plaqueta]);
+    await enviar(id);
+    // Finge que o envio foi no mês seguinte.
+    await db.ativoMovimentacao.updateMany({ where: { ativoId: a.id, tipo: "ENVIO" }, data: { createdAt: new Date(end.getTime() + 86_400_000) } });
+    await db.solicitacao.update({ where: { id }, data: { shippedAt: new Date(end.getTime() + 86_400_000) } });
+    expect(await naBase(almox, doisMeses)).toMatchObject({ total: 1 });
+    expect(await naBase(base, doisMeses)).toEqual({ total: 0, recebidos: undefined });
+  });
+
+  it("quem não pode ver ativos não recebe os números deles", async () => {
+    await cadastrar();
+    expect(await ver(undefined, actor({ permissions: ["relatorios.ver"] }))).toBeNull();
   });
 });

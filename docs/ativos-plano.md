@@ -32,6 +32,9 @@ Vercel, para nada encostar no banco de produção; tirar essa linha quando for p
 - **Ativos sem plaqueta** (`/ativos/pendencias`): decisão do Diogo. O que veio sem plaqueta, fora do padrão de 10 caracteres,
   repetido ou com o QR diferente do digitado fica aqui, por base, com as fotos. "Cadastrar" já leva tudo preenchido. Subir a
   mesma planilha (mesmo nome) refaz a lista dela.
+- **Ativos no Resumo mensal** (pedido do Diogo): slides "Ativos em números", "Ativos enviados no mês" (para qual base, o que foi e
+  de onde saiu) e "Ativos por base" (por tipo, sem plaqueta e a conferir), mais um ponto de atenção e uma ideia sobre as
+  plaquetas que faltam. Detalhes na S29 de `regras-de-negocio.md`.
 
 ### Falta
 
