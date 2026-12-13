@@ -17,15 +17,20 @@ export async function ConfirmarRecebimento() {
   const t = await getT();
   return (
     <ConfirmarRecebimentoDialog
-      pedidos={pedidos.map((p) => ({
-        id: p.id,
-        numero: formatNumber(p.number),
-        base: p.base.code,
-        enviadoEm: p.shippedAt ? fmtDateTime(p.shippedAt, t.locale) : "",
-        fotoId: p.shipmentPhotoId,
-        itens: p.itens.slice(0, MAX_ITENS).map((i) => `${i.produto.name}: ${i.separated} ${i.produto.unit}`),
-        mais: Math.max(0, p.itens.length - MAX_ITENS),
-      }))}
+      pedidos={pedidos.map((p) => {
+        // Ativos primeiro e sempre todos: ficam no nome de quem confirma, então nunca entram no "e mais N".
+        const ativos = p.ativos.map((a) => `${a.tipo.nome} · ${a.ativo!.plaqueta}`);
+        const vagas = Math.max(0, MAX_ITENS - ativos.length);
+        return {
+          id: p.id,
+          numero: formatNumber(p.number),
+          base: p.base.code,
+          enviadoEm: p.shippedAt ? fmtDateTime(p.shippedAt, t.locale) : "",
+          fotoId: p.shipmentPhotoId,
+          itens: [...ativos, ...p.itens.slice(0, vagas).map((i) => `${i.produto.name}: ${i.separated} ${i.produto.unit}`)],
+          mais: Math.max(0, p.itens.length - vagas),
+        };
+      })}
     />
   );
 }

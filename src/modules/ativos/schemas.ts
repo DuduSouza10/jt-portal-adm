@@ -1,0 +1,49 @@
+import { z } from "zod";
+import { optionalText } from "@/lib/form";
+import { MOTIVOS } from "./importacao-rules";
+import { ATIVO_ESTADOS, normalizarPlaqueta, plaquetaValida } from "./rules";
+
+const plaqueta = z.string().transform(normalizarPlaqueta).refine(plaquetaValida, "Plaqueta inválida. Exemplo: HQ00001234.");
+
+export const cadastrarAtivoSchema = z.object({
+  plaqueta,
+  tipoId: z.string().min(1, "Escolha a descrição do bem."),
+  baseId: z.string().min(1, "Escolha a base."),
+  estado: z.enum(["NOVO", "BOM", "REGULAR", "EM_MANUTENCAO", "SUCATA"]),
+  local: optionalText,
+  marca: optionalText,
+  modelo: optionalText,
+  serie: optionalText,
+  imei: optionalText,
+  notaFiscal: optionalText,
+  observacao: optionalText,
+  /** Cadastro de um item que estava na lista "Sem plaqueta". */
+  pendenciaId: optionalText,
+});
+export type CadastrarAtivoInput = z.infer<typeof cadastrarAtivoSchema>;
+
+/** Uma peça separada: qual linha do pedido, a plaqueta lida e a foto dela. */
+export const separarAtivoSchema = z.object({
+  linhaId: z.string().min(1),
+  plaqueta,
+  fotoId: z.string().min(1, "Tire a foto da plaqueta."),
+  /** Quem separa confirmou que vai mandar um bem de descrição diferente da pedida. */
+  confirmaTipo: z.boolean().default(false),
+});
+export type SepararAtivoInput = z.infer<typeof separarAtivoSchema>;
+
+const curto = z.string().trim().max(300).nullable();
+const daLinha = { serie: curto, local: curto, estado: z.enum(ATIVO_ESTADOS).nullable(), observacao: curto, fotoIds: z.array(z.string().min(1)).max(3) };
+
+/** Um pedaço da planilha de inventário, já conferido na tela. */
+export const importarAtivosSchema = z.object({
+  baseId: z.string().min(1, "Escolha a base."),
+  arquivo: z.string().trim().min(1).max(200),
+  itens: z.array(z.object({ plaqueta, tipoId: z.string().min(1, "Escolha a descrição do bem."), mudarBase: z.boolean(), ...daLinha })).max(50),
+  /** Vai só no último pedaço: a lista inteira do que ficou sem plaqueta. Null = ainda não mexe na lista. */
+  pendencias: z
+    .array(z.object({ nome: z.string().trim().min(1).max(200), tipoId: z.string().min(1).nullable(), motivo: z.enum(MOTIVOS), lida: curto, linha: z.number().int().min(1), ...daLinha }))
+    .max(300)
+    .nullable(),
+});
+export type ImportarAtivosInput = z.infer<typeof importarAtivosSchema>;

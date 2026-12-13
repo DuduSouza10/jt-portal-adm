@@ -92,6 +92,7 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
       createdAt: true,
       outrosItens: true,
       shipmentPhoto: { select: { feishuImageKey: true } },
+      ativos: { where: { cancelledAt: null }, select: { tipo: { select: { nome: true } }, ativo: { select: { plaqueta: true } } }, orderBy: { id: "asc" } },
       itens: { select: { requested: true, approved: true, separated: true, cancelledAt: true, produto: { select: { code: true, name: true, unit: true } } }, orderBy: { produto: { name: "asc" } } },
       base: { select: { id: true, code: true, name: true, type: true, regionalId: true, feishuChatId: true, regional: { select: GRUPOS } } },
       almoxarifado: { select: { id: true, regionalId: true, regional: { select: GRUPOS } } },
@@ -128,7 +129,7 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
         baseName: s.base.name,
         criadaEm: s.createdAt,
         itens: s.itens.map((i) => ({ codigo: i.produto.code, nome: i.produto.name, unidade: i.produto.unit, pedido: i.requested, aprovado: i.approved, separado: i.separated, cancelado: !!i.cancelledAt })),
-        outros: outros.map((o) => ({ nome: o.nome, quantity: o.quantity })),
+        outros: [...s.ativos.map((a) => ({ nome: a.tipo.nome, quantity: 1, detalhe: a.ativo ? `ativo, plaqueta ${a.ativo.plaqueta}` : "ativo" })), ...outros.map((o) => ({ nome: o.nome, quantity: o.quantity }))],
         historico,
         ultima,
       },
@@ -168,6 +169,7 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
       await enqueue(tx, evt, dest, card(c.titulo, c.cor, c.linhas, `${appUrl}${link}`, botao, foto), { refId: s.id, soAtualiza: !!a.pedeRecebimento });
       if (a.pedeRecebimento) {
         const itens = s.itens.filter((i) => !i.cancelledAt && i.separated).map((i) => `• ${escapeMd(i.produto.name)}: **${i.separated} ${i.produto.unit}**`);
+        itens.unshift(...s.ativos.filter((x) => x.ativo).map((x) => `• ${escapeMd(x.tipo.nome)}: plaqueta **${escapeMd(x.ativo!.plaqueta)}**`));
         const linhas = [
           `**Base:** ${escapeMd(s.base.code)} — ${escapeMd(s.base.name)}`,
           [...itens.slice(0, MAX_ITENS_NO_CARTAO), itens.length > MAX_ITENS_NO_CARTAO ? `… e mais ${itens.length - MAX_ITENS_NO_CARTAO}` : ""].filter(Boolean).join("\n"),

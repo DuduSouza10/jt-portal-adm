@@ -123,7 +123,7 @@ export function resumoEstoque(saldos: SaldoResumo[]) {
   };
 }
 
-export type Ponto = { tipo: "fila" | "confirmar" | "aprovacao" | "separacao" | "concentracao" | "semCusto" | "falta" | "foraDoPadrao" | "semUso" | "cancelados"; n: number; extra?: string };
+export type Ponto = { tipo: "fila" | "confirmar" | "aprovacao" | "separacao" | "concentracao" | "semCusto" | "falta" | "foraDoPadrao" | "semUso" | "cancelados" | "semPlaqueta"; n: number; extra?: string };
 
 /** Pontos de atenção gerados dos números, do mais urgente para o menos. Só entra o que merece conversa. */
 export function pontosDeAtencao(d: {
@@ -134,6 +134,8 @@ export function pontosDeAtencao(d: {
   estoque: ReturnType<typeof resumoEstoque>;
   foraDoPadrao: number;
   basesSemUso: number;
+  /** Ativos sem plaqueta agora. */
+  semPlaqueta?: number;
 }): Ponto[] {
   const out: Ponto[] = [];
   if (d.fila.n) out.push({ tipo: "fila", n: d.fila.n, extra: String(d.fila.diasMaisAntigo) });
@@ -145,6 +147,7 @@ export function pontosDeAtencao(d: {
   const maior = d.consumo?.bases[0];
   if (maior && d.consumo!.total > 0 && d.consumo!.bases.length > 2 && maior.valor / d.consumo!.total > 0.3) out.push({ tipo: "concentracao", n: Math.round((100 * maior.valor) / d.consumo!.total), extra: maior.base });
   if (d.aConfirmar) out.push({ tipo: "confirmar", n: d.aConfirmar });
+  if (d.semPlaqueta) out.push({ tipo: "semPlaqueta", n: d.semPlaqueta });
   if (d.consumo?.semCusto) out.push({ tipo: "semCusto", n: d.consumo.semCusto });
   if (d.pedidos.criados >= 5 && d.pedidos.cancelados / d.pedidos.criados > 0.15) out.push({ tipo: "cancelados", n: d.pedidos.cancelados, extra: String(Math.round((100 * d.pedidos.cancelados) / d.pedidos.criados)) });
   if (d.basesSemUso) out.push({ tipo: "semUso", n: d.basesSemUso });

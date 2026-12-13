@@ -94,6 +94,14 @@ export default async function GuiaPage(props: PageProps<"/solicitacoes/[id]/guia
                 <td className="py-2 text-right">______</td>
               </tr>
             ))}
+            {s.ativos.filter((a) => !a.cancelledAt).map((a) => (
+              <tr key={a.id} className="border-b border-black/30">
+                <td className="py-2 font-mono">{a.ativo?.plaqueta ?? "____________"}</td>
+                <td className="py-2">{a.tipo.nome}</td>
+                <td className="py-2 text-right tabular-nums">1</td>
+                <td className="py-2 text-right">______</td>
+              </tr>
+            ))}
           </tbody>
         </table>
         <footer className="grid grid-cols-2 gap-8 pt-10 text-sm">

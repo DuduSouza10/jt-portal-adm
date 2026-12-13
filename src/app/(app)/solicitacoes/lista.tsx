@@ -208,7 +208,7 @@ export async function SolicitacoesLista({
                     </TableCell>
                   )}
                   {mostraAlmox && <TableCell className="hidden text-muted-foreground md:table-cell">{r.almoxarifado?.code ?? "—"}</TableCell>}
-                  <TableCell className="hidden text-right tabular-nums sm:table-cell">{r._count.itens}</TableCell>
+                  <TableCell className="hidden text-right tabular-nums sm:table-cell">{r._count.itens + r._count.ativos}</TableCell>
                   <TableCell className="hidden text-muted-foreground lg:table-cell">{fmtDateTime(r.createdAt, t.locale)}</TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums" title={fmtDateTime(r.statusChangedAt, t.locale)}>
                     {aba.final ? <span className="whitespace-nowrap">{fmtDateTime(r.statusChangedAt, t.locale).split(" ")[0]}<span className="hidden sm:inline"> {fmtDateTime(r.statusChangedAt, t.locale).split(" ").slice(1).join(" ")}</span></span> : formatDuration(agora - r.statusChangedAt.getTime())}

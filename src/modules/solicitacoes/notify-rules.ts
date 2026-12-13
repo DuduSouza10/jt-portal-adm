@@ -164,7 +164,8 @@ export const ROTA = { suporte: "base", aprovadores: "equipe", separacao: "equipe
 
 /** Item do pedido como o cartão do Feishu mostra. */
 export type ItemResumo = { codigo: string; nome: string; unidade: string; pedido: number; aprovado: number | null; separado: number | null; cancelado?: boolean };
-export type OutroItemResumo = { nome: string; quantity: number };
+/** `detalhe` troca o "fora do cadastro" (ex.: ativo com a plaqueta). */
+export type OutroItemResumo = { nome: string; quantity: number; detalhe?: string };
 
 /** Quantos itens aparecem no cartão; o resto vira "e mais N". O cartão do Feishu tem limite de tamanho. */
 export const MAX_ITENS_NO_CARTAO = 15;
@@ -185,7 +186,7 @@ export function resumoPedido(
     if (i.separado !== null && i.separado !== (i.aprovado ?? i.pedido)) extras.push(`separado ${i.separado}`);
     return `• ${escape(i.nome)} (${escape(i.codigo)}): **${i.pedido} ${escape(i.unidade)}**${extras.length ? ` · ${extras.join(" · ")}` : ""}`;
   });
-  const linhasOutros = (p.outros ?? []).map((o) => `• ${escape(o.nome)}: **${o.quantity}** · fora do cadastro`);
+  const linhasOutros = (p.outros ?? []).map((o) => `• ${escape(o.nome)}: **${o.quantity}** · ${escape(o.detalhe ?? "fora do cadastro")}`);
   const todas = [...linhasItens, ...linhasOutros];
   const mostradas = todas.slice(0, MAX_ITENS_NO_CARTAO);
   if (todas.length > mostradas.length) mostradas.push(`• … e mais ${todas.length - mostradas.length} item(ns). Veja todos na solicitação.`);

@@ -29,6 +29,7 @@ export default async function ExpedicaoPage(props: PageProps<"/expedicao">) {
     baseCity: o.base.city,
     regional: o.base.regional.code,
     items: o._count.itens,
+    ativos: o._count.ativos,
   }));
   const shippedRows: ShippedOrder[] = shipped.map((o) => ({
     id: o.id,

@@ -77,7 +77,7 @@ export function consumoForaDoPadrao(itens: ItemConsumo[], mes: string): Excesso[
 }
 
 export type Ideia = {
-  tipo: "unidade" | "excesso" | "limite" | "negociar" | "falta" | "corte" | "fila" | "aprovacao" | "separacao" | "urgentes" | "cancelados" | "confirmar" | "semCusto" | "semUso";
+  tipo: "unidade" | "excesso" | "limite" | "negociar" | "falta" | "corte" | "fila" | "aprovacao" | "separacao" | "urgentes" | "cancelados" | "confirmar" | "semCusto" | "semUso" | "semPlaqueta";
   n: number;
   /** Quem ou o quê a ideia cita (a tela escreve o nome do insumo no idioma). */
   itens?: { base?: string; produto?: string }[];
@@ -94,6 +94,8 @@ export function ideias(d: {
   fila: number;
   aConfirmar: number;
   basesSemUso: number;
+  /** Bases com ativos sem plaqueta, da que tem mais para a que tem menos. */
+  semPlaqueta?: { nome: string; n: number }[];
 }): Ideia[] {
   const out: Ideia[] = [];
   const cita = (xs: Excesso[]) => xs.slice(0, 3).map((e) => ({ base: e.base, produto: e.produto.name }));
@@ -133,6 +135,7 @@ export function ideias(d: {
   const cancelados = d.pedidos.criados ? Math.round((100 * d.pedidos.cancelados) / d.pedidos.criados) : 0;
   if (d.pedidos.criados >= 10 && cancelados > 15) out.push({ tipo: "cancelados", n: cancelados });
   if (d.aConfirmar >= 3) out.push({ tipo: "confirmar", n: d.aConfirmar });
+  if (d.semPlaqueta?.length) out.push({ tipo: "semPlaqueta", n: d.semPlaqueta.reduce((s, b) => s + b.n, 0), itens: d.semPlaqueta.slice(0, 3).map((b) => ({ base: b.nome })) });
   if (d.verValores && d.consumo.semCusto) out.push({ tipo: "semCusto", n: d.consumo.semCusto });
   if (d.basesSemUso >= 5) out.push({ tipo: "semUso", n: d.basesSemUso });
   return out;

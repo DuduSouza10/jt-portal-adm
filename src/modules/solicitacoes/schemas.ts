@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { optionalText } from "@/lib/form";
+import { separarAtivoSchema } from "@/modules/ativos/schemas";
 
 /** JSON num campo hidden (mesmo padrão do estoque). */
 const json = <T extends z.ZodType>(schema: T) =>
@@ -37,7 +38,13 @@ export const criarSchema = z.object({
       .array(z.object({ nome: z.string().trim().min(2, "Informe o nome do insumo.").max(120, "Nome do insumo muito longo."), quantity: qty.min(1, "Quantidade mínima: 1.").max(999_999, "Quantidade muito alta.") }))
       .max(30, "Máximo de 30 itens fora do cadastro por pedido."),
   ).default([]),
-}).refine((v) => v.itens.length + v.outros.length > 0, { message: "Adicione ao menos um produto.", path: ["itens"] });
+  /** A1: ativos (notebook, PDA...) pedidos junto com os insumos. Cada unidade vira uma peça com plaqueta na separação. */
+  ativos: json(
+    z
+      .array(z.object({ tipoId: z.string().min(1, "Escolha o ativo."), quantity: qty.min(1, "Quantidade mínima: 1.").max(20, "Máximo de 20 unidades de cada ativo por pedido.") }))
+      .max(16, "Máximo de 16 tipos de ativo por pedido."),
+  ).default([]),
+}).refine((v) => v.itens.length + v.outros.length + v.ativos.length > 0, { message: "Adicione ao menos um produto.", path: ["itens"] });
 export type CriarInput = z.infer<typeof criarSchema>;
 
 /** produtoId → quantidade (aprovação e separação). */
@@ -56,7 +63,12 @@ export const motivoSchema = z.object({
   reason: z.string().trim().min(3, "Informe o motivo.").max(300),
 });
 
-export const separarSchema = z.object({ id: z.string().min(1), quantidades });
+export const separarSchema = z.object({
+  id: z.string().min(1),
+  quantidades,
+  /** A2: plaqueta e foto de cada ativo do pedido. */
+  ativos: json(z.array(separarAtivoSchema).max(320)).default([]),
+});
 export type SepararInput = z.infer<typeof separarSchema>;
 
 export const textoSchema = z.object({
@@ -97,9 +109,11 @@ export const cancelarItemSchema = z
     id: z.string().min(1),
     produtoId: z.string().min(1).optional(),
     outro: z.preprocess((v) => (v === "" || v === undefined ? undefined : v), z.coerce.number().int().min(0).optional()),
+    /** Linha de ativo do pedido (A1). */
+    ativo: z.string().min(1).optional(),
     reason: z.string().trim().min(3, "Informe o motivo.").max(300),
   })
-  .refine((v) => (v.produtoId ? 1 : 0) + (v.outro !== undefined ? 1 : 0) === 1, { message: "Item inválido.", path: ["produtoId"] });
+  .refine((v) => (v.produtoId ? 1 : 0) + (v.outro !== undefined ? 1 : 0) + (v.ativo ? 1 : 0) === 1, { message: "Item inválido.", path: ["produtoId"] });
 export type CancelarItemInput = z.infer<typeof cancelarItemSchema>;
 
 /** S25: volta o pedido para uma etapa anterior (só Admin/Dev). O motivo é opcional, mas aparece no histórico e nos avisos. */

@@ -128,7 +128,7 @@ export async function listSolicitacoes(actor: Actor, f: ListFilter) {
         statusChangedAt: true,
         base: { select: { code: true, name: true, regional: { select: { code: true } } } },
         almoxarifado: { select: { code: true, regional: { select: { code: true } } } },
-        _count: { select: { itens: true } },
+        _count: { select: { itens: true, ativos: { where: { cancelledAt: null } } } },
       },
     }),
     db.solicitacao.count({ where }),
@@ -145,6 +145,7 @@ export function getSolicitacao(id: string) {
       almoxarifado: true,
       createdBy: { select: { name: true } },
       itens: { include: { produto: true }, orderBy: { produto: { code: "asc" } } },
+      ativos: { include: { tipo: true, ativo: { select: { id: true, plaqueta: true, marca: true, modelo: true, tipoId: true, fotos: { where: { solicitacaoId: id }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } } } }, orderBy: { id: "asc" } },
       eventos: { include: { actor: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
     },
   });
@@ -181,7 +182,7 @@ export function filaSeparacao(actor: Actor) {
       separationAt: true,
       base: { select: { code: true, name: true, city: true } },
       almoxarifado: { select: { code: true } },
-      _count: { select: { itens: true } },
+      _count: { select: { itens: true, ativos: { where: { cancelledAt: null } } } },
     },
   });
 }
@@ -202,7 +203,7 @@ export async function filaExpedicao(actor: Actor) {
         partial: true,
         separatedAt: true,
         base: { select: { code: true, name: true, city: true, regional: { select: { code: true } } } },
-        _count: { select: { itens: true } },
+        _count: { select: { itens: true, ativos: { where: { cancelledAt: null } } } },
       },
     }),
     db.solicitacao.findMany({
@@ -357,6 +358,7 @@ export function enviadosParaConfirmar(actor: Actor & { id: string }) {
       shipmentPhotoId: true,
       base: { select: { code: true } },
       itens: { where: { cancelledAt: null, separated: { gt: 0 } }, orderBy: { produto: { name: "asc" } }, select: { separated: true, produto: { select: { name: true, unit: true } } } },
+      ativos: { where: { cancelledAt: null, ativoId: { not: null } }, orderBy: { id: "asc" }, select: { tipo: { select: { nome: true } }, ativo: { select: { plaqueta: true } } } },
     },
   });
 }

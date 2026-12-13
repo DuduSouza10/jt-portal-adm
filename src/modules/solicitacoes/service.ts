@@ -14,6 +14,7 @@ import { notificar } from "./notify";
 import { fotoNoFeishu, purgeOldShipmentPhotos } from "./fotos";
 import * as limites from "./limites.service";
 import { getPedidoSettings } from "@/lib/settings";
+import { enviarAtivos, estornarAtivos, incluirNoPedido, receberAtivos, separarAtivos } from "@/modules/ativos/service";
 
 type Tx = Prisma.TransactionClient;
 type BaseRef = { id: string; regionalId: string };
@@ -22,6 +23,7 @@ const withBases = {
   base: true,
   almoxarifado: true,
   itens: { include: { produto: true }, orderBy: { produtoId: "asc" } },
+  ativos: { include: { tipo: true }, orderBy: { id: "asc" } },
 } as const satisfies Prisma.SolicitacaoInclude;
 type Loaded = Prisma.SolicitacaoGetPayload<{ include: typeof withBases }>;
 
@@ -99,6 +101,7 @@ async function transition(
 const listaOutros = (s: { outrosItens: unknown }) => (Array.isArray(s.outrosItens) ? (s.outrosItens as OutroItem[]) : []);
 /** Pedido com itens digitados fora do cadastro que ainda valem (S17: os cancelados não contam). */
 const temOutros = (s: { outrosItens: unknown }) => listaOutros(s).some((o) => !o.cancelado);
+const temAtivos = (s: { ativos: { cancelledAt: Date | null }[] }) => s.ativos.some((a) => !a.cancelledAt);
 
 function plan(linhas: Parameters<typeof planQuantities>[0], informado: Record<string, number>, etapa: string, permitirVazio = false) {
   try {
@@ -110,8 +113,8 @@ function plan(linhas: Parameters<typeof planQuantities>[0], informado: Record<st
 
 // ------------------------------------------------------------------ Base
 
-export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros"> & { outros?: CriarInput["outros"] }) {
-  const input = { ...dados, outros: dados.outros ?? [] };
+export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros" | "ativos"> & Partial<Pick<CriarInput, "outros" | "ativos">>) {
+  const input = { ...dados, outros: dados.outros ?? [], ativos: dados.ativos ?? [] };
   const cfg = await getPedidoSettings();
   return db.$transaction(async (tx) => {
     const base = await tx.base.findUnique({ where: { id: input.baseId } });
@@ -128,7 +131,7 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros">
     if (inativo) throw new DomainError(`${inativo.code} não está mais disponível para pedido.`);
     // S24 (decisão do Diogo, 2026-11-30; substitui a parte de insumos da S20): franquia só pede LACRES
     // (Door-to-Door/DZ e First Mile/FB). Nada de insumo, nem item fora do cadastro.
-    if (base.type === "FRANQUIA" && (produtos.some((p) => !lacreDaFranquia(p)) || (input.outros?.length ?? 0) > 0))
+    if (base.type === "FRANQUIA" && (produtos.some((p) => !lacreDaFranquia(p)) || input.outros.length > 0 || input.ativos.length > 0))
       throw new DomainError("Franquia só pode pedir lacres. Use Solicitar lacres.");
     // S11: só pede o que o almoxarifado da regional da base tem disponível agora.
     const disp = await tx.stockBalance.findMany({
@@ -158,13 +161,14 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros">
         eventos: { create: { type: "CRIADA", toStatus: "PENDENTE", actorId: user.id, note: input.notes } },
       },
     });
+    await incluirNoPedido(tx, s.id, input.ativos);
     await audit(
       {
         actorId: user.id,
         action: "solicitacao.criar",
         entity: "Solicitacao",
         entityId: s.id,
-        summary: `${formatNumber(s.number)} criada para ${base.code}: ${ids.length} produto(s)${input.outros.length > 0 ? ` + ${input.outros.length} fora do cadastro` : ""}${input.priority === "URGENTE" ? " · URGENTE" : ""}`,
+        summary: `${formatNumber(s.number)} criada para ${base.code}: ${ids.length} produto(s)${input.outros.length > 0 ? ` + ${input.outros.length} fora do cadastro` : ""}${input.ativos.length > 0 ? ` + ${input.ativos.reduce((n, a) => n + a.quantity, 0)} ativo(s)` : ""}${input.priority === "URGENTE" ? " · URGENTE" : ""}`,
       },
       tx,
     );
@@ -178,6 +182,7 @@ export async function receber(user: CurrentUser, id: string, note: string | null
   return db.$transaction(async (tx) => {
     const s = await load(tx, user, id, "receber");
     await transition(tx, user, s, "receber", { receivedAt: new Date() }, note);
+    await receberAtivos(tx, user, s.id);
     // Franquia controla o estoque dela (K7): o que recebeu entra no estoque da franquia.
     if (s.base.type === "FRANQUIA") await entradaFranquia(tx, { solicitacaoId: s.id, franquiaId: s.baseId, actorId: user.id });
   }, STOCK_TX);
@@ -218,7 +223,7 @@ export async function aprovar(user: CurrentUser, input: AprovarInput) {
       ativos.map((i) => ({ produtoId: i.produtoId, label: i.produto.code, max: i.requested })),
       input.quantidades,
       "aprovado",
-      temOutros(s),
+      temOutros(s) || temAtivos(s),
     );
     for (const it of ativos) await tx.solicitacaoItem.update({ where: { id: it.id }, data: { approved: quantities.get(it.produtoId)! } });
 
@@ -259,11 +264,11 @@ export async function cancelarItem(user: CurrentUser, input: CancelarItemInput) 
     if (!allowed(user, "aprovar", s)) throw new DomainError("Você não tem permissão para isso.");
     const number = formatNumber(s.number);
     const outros = listaOutros(s);
-    const ativos = s.itens.filter((i) => !i.cancelledAt).length + outros.filter((o) => !o.cancelado).length;
+    const ativos = [...s.itens, ...s.ativos].filter((i) => !i.cancelledAt).length + outros.filter((o) => !o.cancelado).length;
     // Primeiro o status e se o item existe/já foi tirado; só depois "é o último que sobrou".
     const errStatus = cancelarItemError(s.status, number, 2);
     if (errStatus) throw new DomainError(errStatus);
-    const alvo = input.produtoId ? s.itens.find((i) => i.produtoId === input.produtoId) : outros[input.outro!];
+    const alvo = input.produtoId ? s.itens.find((i) => i.produtoId === input.produtoId) : input.ativo ? s.ativos.find((a) => a.id === input.ativo) : outros[input.outro!];
     if (!alvo) throw new DomainError("Item não encontrado neste pedido.");
     if ("cancelledAt" in alvo ? alvo.cancelledAt : alvo.cancelado) throw new DomainError("Este item já foi cancelado.");
     const errUltimo = cancelarItemError(s.status, number, ativos);
@@ -280,6 +285,10 @@ export async function cancelarItem(user: CurrentUser, input: CancelarItemInput) 
         data: { revokedAt: agora, updatedById: user.id },
       });
       nome = `${it.produto.code} ${it.produto.name} (${it.requested} ${it.produto.unit})`;
+    } else if (input.ativo) {
+      const a = alvo as (typeof s.ativos)[number];
+      await tx.solicitacaoAtivo.update({ where: { id: a.id }, data: { cancelledAt: agora, cancelNote: input.reason } });
+      nome = a.tipo.nome;
     } else {
       const o = alvo as OutroItem;
       const novo = outros.map((x, i) => (i === input.outro ? { ...x, cancelado: { motivo: input.reason, em: agora.toISOString() } } : x));
@@ -348,14 +357,15 @@ export async function iniciarSeparacao(user: CurrentUser, id: string) {
   });
 }
 
-export async function separar(user: CurrentUser, input: SepararInput) {
+export async function separar(user: CurrentUser, input: Omit<SepararInput, "ativos"> & Partial<Pick<SepararInput, "ativos">>) {
   return db.$transaction(async (tx) => {
     const s = await load(tx, user, input.id, "separar");
     const linhas = s.itens
       .filter((i) => (i.approved ?? 0) > 0)
       .map((i) => ({ produtoId: i.produtoId, label: i.produto.code, max: i.approved! }));
-    const { quantities, partial } = plan(linhas, input.quantidades, "separado", temOutros(s));
+    const { quantities, partial } = plan(linhas, input.quantidades, "separado", temOutros(s) || temAtivos(s));
     for (const it of s.itens) await tx.solicitacaoItem.update({ where: { id: it.id }, data: { separated: quantities.get(it.produtoId) ?? 0 } });
+    await separarAtivos(tx, user, s.id, input.ativos ?? []);
     const now = new Date();
     await transition(
       tx,
@@ -406,6 +416,8 @@ async function enviarUm(user: CurrentUser, id: string, data: EnvioInput & { phot
       },
       info,
     );
+    // A3: saiu para a base, então o ativo já passa para a base e para o nome de quem pediu.
+    await enviarAtivos(tx, user, s);
     // Sem itens do cadastro (pedido só com texto livre) não há reserva para baixar.
     if (s.itens.some((i) => (i.approved ?? 0) > 0)) {
       await baixarReserva(tx, {
@@ -455,6 +467,8 @@ export async function voltarEtapa(user: CurrentUser, input: VoltarInput) {
     if (de >= 5 && para < 5 && s.base.type === "FRANQUIA") await estornarEntradaFranquia(tx, { solicitacaoId: s.id, actorId: user.id, motivo: motivoEstoque });
     if (de >= 4 && para < 4 && temReserva) await estornarBaixa(tx, { solicitacaoId: s.id, actorId: user.id, manterReserva: para > 0, motivo: motivoEstoque });
     if (de < 4 && para === 0) await liberarReserva(tx, { solicitacaoId: s.id, actorId: user.id });
+
+    if (de >= 3) await estornarAtivos(tx, user, s, de, para, resumo);
 
     // O que cada etapa que ficou para trás tinha gravado no pedido.
     const data: Prisma.SolicitacaoUncheckedUpdateManyInput = { status: input.para, statusChangedAt: new Date() };

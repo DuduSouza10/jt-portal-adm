@@ -89,7 +89,7 @@ export function montarSlides({ t, r, onde, sigla, mesNome, now }: { t: Translato
     <section key="capa" className="flex h-full w-full flex-col justify-center px-24 text-white" style={FAIXA}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/logo-jt-express.svg" alt="J&T Express" className="h-[74px] self-start brightness-0 invert" />
-      <h1 className="pt-12 text-[62px] leading-tight font-extrabold">{t("resumo.capa")}</h1>
+      <h1 className="pt-12 text-[62px] leading-tight font-extrabold">{t(r.ativos ? "resumo.capaAtivos" : "resumo.capa")}</h1>
       <p className="text-[40px] font-semibold">{onde}</p>
       <p className="pt-5 text-[28px] first-letter:uppercase">
         {mesNome}
@@ -391,6 +391,112 @@ export function montarSlides({ t, r, onde, sigla, mesNome, now }: { t: Translato
         </Caixa>
       </Slide>,
     );
+
+  // Ativos: quantos são, o que foi enviado no mês e quantos cada base tem
+  const at = r.ativos;
+  if (at) {
+    const hoje = fmtDate(now, t.locale);
+    const barras = (xs: { nome: string; n: number }[], max: number) => xs.slice(0, max).map((x) => ({ rotulo: x.nome, valor: x.n, texto: nf.format(x.n) }));
+    const lista = (xs: { nome: string; n: number }[]) => xs.map((x) => `${x.n} ${x.nome}`).join(", ");
+    slides.push(
+      <Slide key="ativos" {...base} titulo={t("resumo.ativos.titulo")}>
+        <div className="grid grid-cols-4 gap-5">
+          <Kpi valor={nf.format(at.total)} rotulo={t("resumo.ativos.total")} detalhe={t("resumo.ativos.onde", { bases: at.nasBases, almox: at.noAlmoxarifado })} />
+          <Kpi valor={nf.format(at.enviados)} rotulo={t("resumo.ativos.enviados")} detalhe={comparado(at.enviados, at.enviadosAntes)} />
+          <Kpi valor={nf.format(at.novos)} rotulo={t("resumo.ativos.novos")} />
+          <Kpi valor={nf.format(at.semPlaqueta)} rotulo={t("resumo.ativos.semPlaqueta")} detalhe={t("resumo.ativos.hoje", { data: hoje })} />
+        </div>
+        <div className="grid grid-cols-3 gap-5 pt-5">
+          <Caixa titulo={t("resumo.ativos.basesComMais")}>{at.basesComMais.length ? <Barras itens={barras(at.basesComMais, 7)} rotulo={120} texto={45} altura={38} /> : semDados}</Caixa>
+          <Caixa titulo={t("resumo.ativos.tipos")}>{at.tipos.length ? <Barras itens={barras(at.tipos, 7)} rotulo={175} texto={45} altura={38} /> : semDados}</Caixa>
+          <Caixa titulo={t("resumo.ativos.faltaPlaqueta")}>
+            {at.basesSemPlaqueta.length ? <Barras itens={barras(at.basesSemPlaqueta, 7)} rotulo={120} texto={45} altura={38} /> : <p className="text-lg text-muted-foreground">{t("resumo.ativos.nenhumaFalta")}</p>}
+          </Caixa>
+        </div>
+      </Slide>,
+      <Slide key="ativos-envios" {...base} titulo={t("resumo.ativos.enviosTitulo")}>
+        <Sub>
+          {t("resumo.ativos.enviosSub", { n: at.enviados, bases: at.destinos.length })}
+          {at.inventario > 0 && ` ${t("resumo.ativos.inventario", { n: at.inventario })}`}
+        </Sub>
+        {at.destinos.length ? (
+          <div className="grid grid-cols-[1.7fr_1fr] gap-5">
+            <Caixa titulo={t("resumo.ativos.destinos")} className="pb-4">
+              <table className="w-full table-fixed text-[17px]">
+                <thead>
+                  <tr>
+                    <th className={cn(th, "w-[150px] text-left")}>{t("resumo.porBase.base")}</th>
+                    <th className={cn(th, "w-[90px]")}>{t("resumo.ativos.qtd")}</th>
+                    <th className={cn(th, "pl-6 text-left")}>{t("resumo.ativos.oQue")}</th>
+                    <th className={cn(th, "w-[150px] text-left")}>{t("resumo.ativos.de")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {at.destinos.slice(0, 10).map((x) => (
+                    <tr key={x.base} className="h-[36px]">
+                      <td className={cn(td, "truncate text-left font-semibold")}>{x.base}</td>
+                      <td className={cn(td, "font-bold")}>{nf.format(x.n)}</td>
+                      <td className={cn(td, "truncate pl-6 text-left text-base")}>{lista(x.tipos)}</td>
+                      <td className={cn(td, "truncate text-left text-base text-muted-foreground")}>{x.origens.join(", ") || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {at.destinos.length > 10 && <p className="pt-2 text-base text-muted-foreground">{t("resumo.ativos.maisBases", { n: at.destinos.length - 10 })}</p>}
+            </Caixa>
+            <Caixa titulo={t("resumo.ativos.maisSairam")}>
+              <Barras itens={barras(at.tiposEnviados, 10)} rotulo={235} texto={40} altura={40} />
+            </Caixa>
+          </div>
+        ) : (
+          <p className="text-2xl">{t("resumo.ativos.nenhumEnvio")}</p>
+        )}
+      </Slide>,
+    );
+    const pagsAtivos = paginas(at.linhas, 14);
+    pagsAtivos.forEach((linhas, i) => {
+      const ultima = i === pagsAtivos.length - 1;
+      const corpo = ultima ? [...linhas, { ...at.somas, base: t("resumo.porBase.total") }] : linhas;
+      slides.push(
+        <Slide key={`ativos-base-${i}`} {...base} titulo={`${t("resumo.ativos.porBase")}${pagsAtivos.length > 1 ? ` (${i + 1}/${pagsAtivos.length})` : ""}`}>
+          <Sub>{t("resumo.ativos.porBaseSub", { data: hoje })}</Sub>
+          <Caixa className="py-4">
+            <table className="w-full table-fixed text-base">
+              <thead>
+                <tr>
+                  <th className={cn(th, "w-[150px] text-left")}>{t("resumo.porBase.base")}</th>
+                  {at.colunas.map((x) => (
+                    <th key={x} className={cn(th, "px-1 text-[12px] leading-tight break-words")}>
+                      {x}
+                    </th>
+                  ))}
+                  <th className={cn(th, "text-[13px] leading-tight")}>{t("resumo.ativos.outros")}</th>
+                  <th className={th}>{t("resumo.porBase.total")}</th>
+                  <th className={cn(th, "w-[100px]")}>{t("resumo.ativos.colSemPlaqueta")}</th>
+                  <th className={cn(th, "w-[90px]")}>{t("resumo.ativos.colConferir")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {corpo.map((l, j) => (
+                  <tr key={l.base} className={cn("h-[29px]", ultima && j === corpo.length - 1 && "font-bold")}>
+                    <td className={cn(td, "truncate text-left font-semibold")}>{l.base}</td>
+                    {[...l.qtds, l.outros].map((q, k) => (
+                      <td key={k} className={cn(td, !q && "text-muted-foreground/50")}>
+                        {q || "·"}
+                      </td>
+                    ))}
+                    <td className={cn(td, "font-bold")}>{l.total}</td>
+                    <td className={cn(td, l.semPlaqueta ? "font-bold text-warning" : "text-muted-foreground/50")}>{l.semPlaqueta || "·"}</td>
+                    <td className={cn(td, !l.conferir && "text-muted-foreground/50")}>{l.conferir || "·"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Caixa>
+        </Slide>,
+      );
+    });
+  }
 
   // Consumo fora do padrão
   slides.push(

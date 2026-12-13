@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/form-field";
 import { useServerMessage, useT } from "@/i18n/client";
 import type { FormState } from "@/lib/action-result";
+import { AtivosSeparacao, type LinhaAtivo } from "./ativos-separacao";
 
 type Item = { produtoId: string; code: string; name: string; unit: string; max: number };
 type Almox = { id: string; code: string; name: string };
@@ -43,6 +44,7 @@ export function QuantidadesForm({
   almoxDefault,
   disponivel,
   colLabel,
+  ativos = [],
 }: {
   id: string;
   action: (s: FormState, f: FormData) => Promise<FormState>;
@@ -52,11 +54,14 @@ export function QuantidadesForm({
   almoxarifados?: Almox[];
   almoxDefault?: string;
   disponivel?: Record<string, Record<string, number>>;
+  /** A2: ativos a separar (cada um pede plaqueta e foto). */
+  ativos?: LinhaAtivo[];
 }) {
   const t = useT();
   const { state, pending, formProps } = useKeepForm(action, {});
   const [q, setQ] = useState<Record<string, string>>(() => Object.fromEntries(itens.map((i) => [i.produtoId, String(i.max)])));
   const [almox, setAlmox] = useState(almoxDefault ?? "");
+  const [ativosProntos, setAtivosProntos] = useState(ativos.length === 0);
   const quantidades = Object.fromEntries(Object.entries(q).map(([k, v]) => [k, Number(v)]));
   const disp = almox && disponivel ? (disponivel[almox] ?? {}) : null;
 
@@ -80,7 +85,7 @@ export function QuantidadesForm({
           </SelectBox>
         </Field>
       )}
-      <div className="divide-y rounded-lg border">
+      <div className={itens.length ? "divide-y rounded-lg border" : "hidden"}>
         <div className="flex gap-2 px-3 py-2 text-xs font-medium text-muted-foreground">
           <span className="flex-1">{t("solicitacoes.detalhe.col.insumo")}</span>
           {disp && <span className="w-20 text-right">{t("solicitacoes.forms.disponivel")}</span>}
@@ -113,13 +118,15 @@ export function QuantidadesForm({
           );
         })}
       </div>
+      {ativos.length > 0 && <AtivosSeparacao linhas={ativos} onPronto={setAtivosProntos} />}
       {almoxarifados && (
         <Field label={t("solicitacoes.detalhe.observacaoOpc")} htmlFor="note">
           <Input id="note" name="note" maxLength={300} />
         </Field>
       )}
       <Feedback state={state} />
-      <Button type="submit" size="lg" disabled={pending}>
+      {!ativosProntos && <p className="text-xs text-muted-foreground">{t("ativos.separar.falta")}</p>}
+      <Button type="submit" size="lg" disabled={pending || !ativosProntos}>
         {pending ? t("comum.salvando") : submitLabel}
       </Button>
     </form>
@@ -241,11 +248,13 @@ export function CancelarItemForm({
   action,
   produtoId,
   outro,
+  ativo,
 }: {
   id: string;
   action: (s: FormState, f: FormData) => Promise<FormState>;
   produtoId?: string;
   outro?: number;
+  ativo?: string;
 }) {
   const t = useT();
   const [aberto, setAberto] = useState(false);
@@ -261,6 +270,7 @@ export function CancelarItemForm({
       <input type="hidden" name="id" value={id} />
       {produtoId && <input type="hidden" name="produtoId" value={produtoId} />}
       {outro !== undefined && <input type="hidden" name="outro" value={outro} />}
+      {ativo && <input type="hidden" name="ativo" value={ativo} />}
       <div className="flex flex-wrap items-center gap-2">
         <Input name="reason" required minLength={3} maxLength={300} autoFocus aria-label={t("solicitacoes.detalhe.cancelarItemMotivo")} placeholder={t("solicitacoes.detalhe.cancelarItemMotivo")} className="h-8 min-w-48 flex-1" />
         <Button type="submit" size="sm" variant="destructive" disabled={pending}>
