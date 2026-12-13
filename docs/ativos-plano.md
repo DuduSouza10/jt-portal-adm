@@ -2,10 +2,11 @@
 
 Pedido do Diogo em 2026-12-10. Código em `src/modules/ativos`, telas em `/ativos`. Área: Diogo.
 
-## Onde parou (branch `feature/ativos-piloto`)
+## Onde parou
 
-**Não juntar na `main` nem publicar.** O Diogo quer ver os testes antes. O `vercel.json` desta branch desliga a prévia da
-Vercel, para nada encostar no banco de produção; tirar essa linha quando for publicar.
+**Publicado em 2026-12-13**, com o OK do Diogo (a branch `feature/ativos-piloto` foi juntada na `main`). As fotos vão para o
+Supabase Storage do projeto "J&T Express" (`SUPABASE_URL` e `SUPABASE_SECRET_KEY` na Vercel, criadas pela integração
+Supabase–Vercel). O envio para a tabela da matriz continua **só em simulação**: nada é gravado lá pelo sistema.
 
 ### Decisões do Diogo (valem sobre o resto deste documento)
 
