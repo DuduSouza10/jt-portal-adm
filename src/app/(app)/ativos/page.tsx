@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FileSpreadsheet, Plus, RefreshCw, TriangleAlert } from "lucide-react";
+import { Download, FileSpreadsheet, Plus, RefreshCw, TriangleAlert } from "lucide-react";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/permissions/check";
@@ -58,6 +58,13 @@ export default async function AtivosPage(props: PageProps<"/ativos">) {
                 <Link href="/ativos/pendencias">
                   <TriangleAlert /> {t("ativos.pendencias.titulo")} ({pendentes})
                 </Link>
+              </Button>
+            )}
+            {opera && (
+              <Button asChild variant="outline">
+                <a href="/api/modelos/ativos" download>
+                  <Download /> {t("ativos.importar.modelo")}
+                </a>
               </Button>
             )}
             {opera && (

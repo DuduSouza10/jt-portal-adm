@@ -1873,6 +1873,7 @@ export const ptBR = {
       vazio: "Nenhum ativo encontrado.",
     },
     importar: {
+      modelo: "Baixar planilha modelo",
       segundoPlano: "Pode usar as outras telas do sistema enquanto isso. Só não feche nem recarregue esta aba do navegador.",
       flutuante: {
         andando: "Importando planilhas de ativos",
