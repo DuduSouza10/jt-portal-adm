@@ -56,8 +56,8 @@ export function listarPendencias(actor: Actor, baseId?: string) {
   const base = baseScopeWhere(actor);
   return db.ativoPendencia.findMany({
     where: { ...(base && { base }), ...(baseId && { baseId }) },
-    orderBy: [{ base: { code: "asc" } }, { arquivo: "asc" }, { linha: "asc" }],
-    include: { base: { select: { id: true, code: true, name: true } }, tipo: { select: { nome: true } }, fotos: { select: { id: true }, orderBy: { createdAt: "asc" } } },
+    orderBy: [{ base: { regional: { code: "asc" } } }, { base: { code: "asc" } }, { arquivo: "asc" }, { linha: "asc" }],
+    include: { base: { select: { id: true, code: true, name: true, regional: { select: { id: true, code: true, name: true } } } }, tipo: { select: { nome: true } }, fotos: { select: { id: true }, orderBy: { createdAt: "asc" } } },
   });
 }
 
