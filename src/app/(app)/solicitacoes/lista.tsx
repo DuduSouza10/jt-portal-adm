@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Ban, CircleCheck, Clock, Layers, PackageCheck, PackageOpen, Search, Send, Truck, X } from "lucide-react";
+import { Ban, CircleCheck, Clock, Layers, PackageCheck, PackageOpen, Search, Send, Truck } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CurrentUser } from "@/lib/auth/session";
 import { can } from "@/lib/permissions/check";
@@ -158,13 +158,6 @@ export async function SolicitacoesLista({
               ))}
             </SelectBox>
           )}
-          {filtrando && (
-            <Button asChild variant="ghost" size="sm">
-              <Link href={href(aba.key, false)}>
-                <X /> {t("solicitacoes.limparFiltros")}
-              </Link>
-            </Button>
-          )}
         </FiltroForm>
         <p className="text-sm text-muted-foreground tabular-nums">{t("solicitacoes.total", { n: total })}</p>
       </div>
@@ -200,6 +193,7 @@ export async function SolicitacoesLista({
                     <span className="font-medium">{r.base.code}</span>
                     {r.base.name !== r.base.code && <span className="ml-1.5 hidden text-muted-foreground sm:inline">{r.base.name}</span>}
                     {regionais.length > 1 && <span className="ml-2 hidden rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground sm:inline">{r.almoxarifado?.regional.code ?? r.base.regional.code}</span>}
+                    <span className="block text-xs text-muted-foreground">{t("solicitacoes.porQuem", { nome: r.createdBy.name })}</span>
                   </TableCell>
                   {misto && (
                     <TableCell>
