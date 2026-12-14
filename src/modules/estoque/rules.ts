@@ -13,7 +13,8 @@ export type Operation =
   | { type: "ENTRADA" | "TRANSFERENCIA_ENTRADA"; quantity: number }
   | { type: "SAIDA" | "TRANSFERENCIA_SAIDA"; quantity: number }
   | { type: "INVENTARIO"; counted: number }
-  | { type: "RESERVA"; quantity: number }
+  /** semSaldo: reserva mesmo acima do disponível (trava de estoque desligada, S11). O disponível fica negativo. */
+  | { type: "RESERVA"; quantity: number; semSaldo?: boolean }
   | { type: "LIBERACAO"; quantity: number }
   | { type: "BAIXA"; quantity: number };
 
@@ -67,7 +68,7 @@ export function applyMovement(b: Balance, op: Operation): MovementResult {
 
     case "RESERVA":
       assertQty(op.quantity);
-      if (op.quantity > available(b))
+      if (!op.semSaldo && op.quantity > available(b))
         throw new DomainError(`Saldo disponível insuficiente para reservar (disponível: ${Math.max(0, available(b))}).`);
       return { quantity: b.quantity, reserved: b.reserved + op.quantity, delta: 0, reservedDelta: op.quantity };
 

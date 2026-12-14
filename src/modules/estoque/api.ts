@@ -44,7 +44,7 @@ async function lockSolicitacao(tx: Tx, solicitacaoId: string) {
 
 export async function reservar(
   tx: Tx,
-  p: { solicitacaoId: string; almoxarifadoId: string; actorId: string | null; itens: ItemInput[] },
+  p: { solicitacaoId: string; almoxarifadoId: string; actorId: string | null; itens: ItemInput[]; /** Trava de estoque desligada: reserva acima do saldo. */ semSaldo?: boolean },
 ) {
   const itens = normalizeItems(p.itens);
   await lockSolicitacao(tx, p.solicitacaoId);
@@ -67,7 +67,7 @@ export async function reservar(
       baseId: base.id,
       produtoId: it.produtoId,
       label: produtoLabel(produtos.get(it.produtoId)!),
-      op: { type: "RESERVA", quantity: it.quantity },
+      op: { type: "RESERVA", quantity: it.quantity, semSaldo: p.semSaldo },
       batchId,
       actorId: p.actorId,
       refType: REF,

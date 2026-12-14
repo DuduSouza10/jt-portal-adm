@@ -49,9 +49,14 @@ export const pedidoSettingsSchema = z.object({
   cicloMeses: z.coerce.number().int("Use um número inteiro de meses.").min(1, "Ciclo mínimo: 1 mês.").max(24, "Ciclo máximo: 24 meses."),
   /** Limites por produto (S3) ligados? (decisão do Diogo: deixar a opção de tirar). Ausente = ligado. */
   limitesAtivos: z.boolean().default(true),
+  /**
+   * S11: o pedido e a aprovação respeitam o saldo do almoxarifado? Desligada (dia de muitos pedidos, estoque ainda não
+   * lançado): pede e aprova acima do saldo; o envio continua exigindo o estoque lançado. Ausente = ligada.
+   */
+  travaEstoque: z.boolean().default(true),
 });
 export type PedidoSettings = z.infer<typeof pedidoSettingsSchema>;
-export const DEFAULT_PEDIDO_SETTINGS: PedidoSettings = { cicloAtivo: true, cicloMeses: 1, limitesAtivos: true };
+export const DEFAULT_PEDIDO_SETTINGS: PedidoSettings = { cicloAtivo: true, cicloMeses: 1, limitesAtivos: true, travaEstoque: true };
 const PEDIDO_KEY = "pedidos";
 
 export async function getPedidoSettings(): Promise<PedidoSettings> {
@@ -70,7 +75,7 @@ export async function savePedidoSettings(actor: CurrentUser, value: PedidoSettin
         action: "configuracao.pedidos",
         entity: "Setting",
         entityId: PEDIDO_KEY,
-        summary: `${value.cicloAtivo ? `Ciclo da base ligado (${value.cicloMeses} meses)` : "Ciclo da base desligado"} · ${value.limitesAtivos ? "limites por produto ligados" : "limites por produto desligados"}`,
+        summary: `${value.cicloAtivo ? `Ciclo da base ligado (${value.cicloMeses} meses)` : "Ciclo da base desligado"} · ${value.limitesAtivos ? "limites por produto ligados" : "limites por produto desligados"} · ${value.travaEstoque ? "trava de estoque ligada" : "trava de estoque DESLIGADA"}`,
         data: { de: (before?.value ?? DEFAULT_PEDIDO_SETTINGS) as object, para: value },
       },
       tx,

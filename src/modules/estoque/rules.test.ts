@@ -93,3 +93,10 @@ describe("planShipment", () => {
     expect(() => planShipment(10, 11)).toThrow();
   });
 });
+
+describe("reserva com a trava de estoque desligada (S11)", () => {
+  it("passa do disponível e deixa o disponível negativo; sem a marca, recusa", () => {
+    expect(applyMovement({ quantity: 3, reserved: 0 }, { type: "RESERVA", quantity: 20, semSaldo: true })).toMatchObject({ quantity: 3, reserved: 20 });
+    expect(() => applyMovement({ quantity: 3, reserved: 0 }, { type: "RESERVA", quantity: 20 })).toThrow(/insuficiente/);
+  });
+});
