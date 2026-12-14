@@ -150,7 +150,7 @@ export async function importarAtivos(user: CurrentUser, input: ImportarAtivosInp
       const semDono = await tirarFotos(tx, { pendenciaId: { in: antigas } });
       await tx.ativoPendencia.deleteMany({ where: { id: { in: antigas } } });
       for (const { fotoIds, ...p } of input.pendencias!) {
-        const { id } = await tx.ativoPendencia.create({ data: { ...p, baseId: base.id, arquivo: input.arquivo, createdById: user.id } });
+        const { id } = await tx.ativoPendencia.create({ data: { ...p, baseId: base.id, arquivo: input.arquivo, responsavel: input.responsavel ?? null, createdById: user.id } });
         if (fotoIds.length) await tx.ativoFoto.updateMany({ where: { id: { in: fotoIds }, ativoId: null, pendenciaId: null, createdById: user.id }, data: { pendenciaId: id } });
       }
       await audit({ actorId: user.id, action: "ativo.importarPendencias", entity: "Base", entityId: base.id, summary: `${base.code}: ${input.pendencias!.length} item(ns) pendente(s) da planilha ${input.arquivo}` }, tx);

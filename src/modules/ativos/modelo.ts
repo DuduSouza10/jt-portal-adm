@@ -83,6 +83,56 @@ function abaListas(tipos: string[]): Aba {
   return { sheet: "Listas", data: [[celula("Tipos de ativo", { fontWeight: "bold" })], ...tipos.map((t) => [celula(t)])] as never, columns: [{ width: 30 }] } as Aba;
 }
 
+export type PendenciaPlanilha = { nome: string; tipo: string | null; motivo: string; lida: string | null; serie: string | null; local: string | null; estado: string | null; observacao: string | null; arquivo: string; linha: number; fotos: string[] };
+
+/**
+ * A7: o que ficou sem plaqueta numa base, para mandar a ela. Mesmas colunas do modelo (a base anota o número da etiqueta
+ * em PATRIMÔNIO), mais o motivo, a linha da planilha original e o link das fotos.
+ */
+export async function montarPendencias(d: { base: string; responsavel: string; data: string; itens: PendenciaPlanilha[] }): Promise<Buffer> {
+  const cols = [
+    { titulo: "ATIVO / 资产", largura: 24, vermelho: false },
+    { titulo: "PATRIMÔNIO (PLAQUETA) / 资产编号 — PREENCHER", largura: 26, vermelho: true },
+    { titulo: "MOTIVO / 原因", largura: 26, vermelho: false },
+    { titulo: "Nº DE SÉRIE / 序列号", largura: 22, vermelho: false },
+    { titulo: "LOCAL / 位置", largura: 20, vermelho: false },
+    { titulo: "ESTADO / 状态", largura: 14, vermelho: false },
+    { titulo: "OBSERVAÇÃO / 备注", largura: 28, vermelho: false },
+    { titulo: "LINHA NA PLANILHA / 原表行", largura: 30, vermelho: false },
+    { titulo: "FOTO / 照片", largura: 16, vermelho: false },
+  ];
+  const linhas = d.itens.map((i) => [
+    celula(i.tipo ?? i.nome, { fontWeight: "bold", ...borda }),
+    celula("", { backgroundColor: "#fff7d6", ...borda }),
+    celula(i.lida && i.motivo !== "Sem plaqueta" ? `${i.motivo} (${i.lida})` : i.motivo, { textColor: "#b45309", ...borda }),
+    celula(i.serie ?? "", borda),
+    celula(i.local ?? "", borda),
+    celula(i.estado ?? "", borda),
+    celula(i.observacao ?? "", { wrap: true, ...borda }),
+    celula(`${i.arquivo}, linha ${i.linha}`, { textColor: CINZA, ...borda }),
+    i.fotos[0] ? { value: `HYPERLINK("${i.fotos[0]}","Ver foto")`, type: "Formula", textColor: "#2563eb", ...borda } : celula("", borda),
+  ]);
+  const aba: Aba = {
+    sheet: "Pendências 待处理",
+    data: [
+      [celula(`Ativos sem plaqueta — ${d.base}`, { fontWeight: "bold", fontSize: 16, textColor: VERMELHO, height: 28 })],
+      [celula(`Estes ${d.itens.length} ativo(s) ficaram sem a etiqueta de patrimônio no inventário. Coloque a etiqueta em cada um, anote o número na coluna PATRIMÔNIO e devolva esta planilha.`, { wrap: true, height: 34 })],
+      [celula("以下资产在盘点中缺少资产标签。请为每项贴上标签，在“资产编号”列填写编号，并交回此表。", { textColor: CINZA })],
+      [],
+      [celula("BASE / 站点", { fontWeight: "bold" }), celula(d.base, borda)],
+      [celula("RESPONSÁVEL / 负责人", { fontWeight: "bold" }), celula(d.responsavel, borda)],
+      [celula("DATA / 日期", { fontWeight: "bold" }), celula(d.data, borda)],
+      [celula("TOTAL", { fontWeight: "bold" }), celula(String(d.itens.length), borda)],
+      [],
+      cols.map((c) => celula(c.titulo, { fontWeight: "bold", textColor: "#ffffff", backgroundColor: c.vermelho ? VERMELHO : GRAFITE, height: 30, wrap: true, indent: 1 })),
+      ...linhas,
+    ] as never,
+    columns: cols.map((c) => ({ width: c.largura })),
+    stickyRowsCount: 10,
+  } as Aba;
+  return writeXlsxFile([aba] as never, { fontFamily: "Calibri", fontSize: 11 } as never).toBuffer();
+}
+
 export async function montarModeloInventario(tipos: string[]): Promise<Buffer> {
   return writeXlsxFile([abaPreencher(tipos), abaInstrucoes(tipos), abaListas(tipos)] as never, { features: [dataValidation], fontFamily: "Calibri", fontSize: 11 } as never).toBuffer();
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Download } from "lucide-react";
 import { requirePermission } from "@/lib/auth/session";
 import { getT } from "@/i18n/server";
 import { EmptyState, PageHeader } from "@/components/page-header";
@@ -28,10 +29,16 @@ export default async function PendenciasPage() {
         const daBase = itens.filter((i) => i.base.id === b.id);
         return (
           <Card key={b.id}>
-            <CardHeader>
+            <CardHeader className="flex flex-wrap items-center gap-3">
               <CardTitle>
                 {b.code} · {b.name} <span className="text-sm font-normal text-muted-foreground">({daBase.length})</span>
               </CardTitle>
+              {/* A7: planilha para mandar à base colocar as etiquetas que faltam. */}
+              <Button asChild size="sm" variant="outline" className="ml-auto">
+                <a href={`/api/ativos/pendencias/planilha?base=${b.id}`} download>
+                  <Download /> {t("ativos.pendencias.baixar")}
+                </a>
+              </Button>
             </CardHeader>
             <CardContent>
               <ul className="divide-y">

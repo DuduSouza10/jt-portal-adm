@@ -195,6 +195,7 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
           const r = await importarAtivosAction({
             baseId: p.baseId,
             arquivo: p.arquivo,
+            responsavel: p.responsavel.slice(0, 300) || null,
             itens: itens.slice(n, n + PEDACO),
             pendencias: ultimo ? pendentes.map(({ i, s }) => ({ nome: i.nome, tipoId: i.tipoId || null, motivo: s.tipo === "pendencia" ? s.motivo : "SEM_PLAQUETA", lida: i.lida || null, linha: i.linha, ...comuns(i) })) : null,
           });

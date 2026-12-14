@@ -894,6 +894,8 @@ model AtivoPendencia {
   observacao  String?
   arquivo     String
   linha       Int
+  /// Responsável escrito no topo da planilha.
+  responsavel String?
   createdById String
   createdAt   DateTime     @default(now())
 
