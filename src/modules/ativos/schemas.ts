@@ -39,6 +39,8 @@ const daLinha = { serie: curto, local: curto, estado: z.enum(ATIVO_ESTADOS).null
 export const importarAtivosSchema = z.object({
   baseId: z.string().min(1, "Escolha a base."),
   arquivo: z.string().trim().min(1).max(200),
+  /** Quem a planilha diz que fez o inventário. */
+  responsavel: curto.optional(),
   itens: z.array(z.object({ plaqueta, tipoId: z.string().min(1, "Escolha a descrição do bem."), mudarBase: z.boolean(), ...daLinha })).max(50),
   /** Vai só no último pedaço: a lista inteira do que ficou sem plaqueta. Null = ainda não mexe na lista. */
   pendencias: z
