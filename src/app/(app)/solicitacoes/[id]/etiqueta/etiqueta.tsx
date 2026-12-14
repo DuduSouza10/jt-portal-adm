@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LogoImpressao } from "@/components/logo-impressao";
 import { useT } from "@/i18n/client";
+import { letraDoPapel } from "@/modules/solicitacoes/papel-envio";
 
 type Campos = { numero: string; deNome: string; deLocal: string; paraNome: string; paraLocal: string; dataHora: string };
 
@@ -14,47 +15,33 @@ type Campos = { numero: string; deNome: string; deLocal: string; paraNome: strin
 const agora = () =>
   new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date()).replace(",", "");
 
-const LETRA_PT = 40;
-const LETRA_MINIMA_PT = 22;
-
-/**
- * Na impressão a folha tem a altura exata de um A4 deitado e tudo cabe nela (pedido do Diogo, 2026-12-14). Se os nomes
- * forem longos demais, a letra diminui um pouco antes de imprimir, em vez de a data ir parar numa segunda página.
- */
-function useCabeNaFolha() {
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const ajustar = () => {
-      const el = ref.current;
-      if (!el) return;
-      for (let pt = LETRA_PT; pt >= LETRA_MINIMA_PT; pt -= 2) {
-        el.style.setProperty("--letra-impressao", `${pt}pt`);
-        if (el.scrollHeight <= el.clientHeight) break;
-      }
-    };
-    const voltar = () => ref.current?.style.removeProperty("--letra-impressao");
-    window.addEventListener("beforeprint", ajustar);
-    window.addEventListener("afterprint", voltar);
-    return () => {
-      window.removeEventListener("beforeprint", ajustar);
-      window.removeEventListener("afterprint", voltar);
-    };
-  }, []);
-  return ref;
-}
-
 /** Formulário (só na tela) + a folha, que é a única coisa que sai na impressão. */
 export function EtiquetaEnvio({ inicial, qr }: { inicial: Omit<Campos, "dataHora">; /** QR do pedido (o mesmo da guia), em data URL. */ qr: string }) {
   const t = useT();
   const [c, setC] = useState<Campos>(() => ({ ...inicial, dataHora: agora() }));
-  const folha = useCabeNaFolha();
   const campo = (k: keyof Campos) => (
     <div className="space-y-1.5">
       <Label htmlFor={k}>{t(`solicitacoes.etiqueta.${k}`)}</Label>
       <Input id={k} value={c[k]} onChange={(e) => setC({ ...c, [k]: e.target.value })} />
     </div>
   );
-  const linha = (nome: string, local: string) => (local.trim() ? `${nome.trim()} (${local.trim()})` : nome.trim());
+  // "(base)" nunca se parte (nem no hífen de "CLM-SP"): se não couber, desce inteiro para a linha de baixo.
+  const linha = (nome: string, local: string) => (
+    <>
+      {nome.trim()}
+      {local.trim() && (
+        <>
+          {" "}
+          <span className="whitespace-nowrap">({local.trim()})</span>
+        </>
+      )}
+    </>
+  );
+  // Para o cálculo, o "(base)" conta como uma palavra só.
+  const junto = (nome: string, local: string) => [nome.trim(), local.trim() && `(${local.trim().replace(/\s+/g, "_")})`].filter(Boolean).join(" ");
+  const de = t("solicitacoes.etiqueta.de");
+  // A maior letra que cabe na folha, pelo tamanho dos nomes (pedido do Diogo: grande, mas tudo numa folha só).
+  const letra = letraDoPapel([`${de}: ${junto(c.deNome, c.deLocal)}`, t("solicitacoes.etiqueta.para"), junto(c.paraNome, c.paraLocal)]);
 
   return (
     <div className="space-y-4">
@@ -80,9 +67,8 @@ export function EtiquetaEnvio({ inicial, qr }: { inicial: Omit<Campos, "dataHora
       <div className="mx-auto max-w-[297mm] [container-type:inline-size] print:fixed print:inset-0 print:z-50 print:m-0 print:max-w-none print:[container-type:normal]">
         {/* Na impressão: exatamente uma folha A4 deitada (297 × 210 mm), com o conteúdo distribuído do topo ao pé. */}
         <article
-          ref={folha}
-          className="flex aspect-[297/210] flex-col items-center gap-[7.4cqw] overflow-hidden border bg-white px-[8.4cqw] py-[10.1cqw] text-center text-[5.7cqw] leading-tight font-bold text-black print:box-border print:h-[210mm] print:w-[297mm] print:aspect-auto print:justify-between print:gap-0 print:border-0 print:px-[25mm] print:py-[18mm] print:text-[length:var(--letra-impressao,40pt)] print:break-inside-avoid"
-          style={{ fontFamily: "Aptos, 'Segoe UI', Arial, sans-serif" }}
+          className="flex aspect-[297/210] flex-col items-center gap-[7.4cqw] overflow-hidden border bg-white px-[8.4cqw] py-[10.1cqw] text-center text-[5.7cqw] leading-tight font-bold text-black print:box-border print:h-[210mm] print:w-[297mm] print:aspect-auto print:justify-between print:gap-0 print:border-0 print:px-[25mm] print:py-[18mm] print:text-[length:var(--letra-impressao)] print:break-inside-avoid"
+          style={{ fontFamily: "Aptos, 'Segoe UI', Arial, sans-serif", "--letra-impressao": `${letra}pt` } as React.CSSProperties}
         >
           {/* Logo no canto de cima, à esquerda, e o nº do pedido à direita, para a expedição achar os insumos (pedido do
               Diogo, 2026-12-14). A margem negativa devolve a folga entre os blocos (a folha não cresce). */}
@@ -95,7 +81,7 @@ export function EtiquetaEnvio({ inicial, qr }: { inicial: Omit<Campos, "dataHora
             </div>
           </div>
           <p>
-            {t("solicitacoes.etiqueta.de")}: {linha(c.deNome, c.deLocal)}
+            {de}: {linha(c.deNome, c.deLocal)}
           </p>
           <p>{t("solicitacoes.etiqueta.para")}</p>
           <p>{linha(c.paraNome, c.paraLocal)}</p>
