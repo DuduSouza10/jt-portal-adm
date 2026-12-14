@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Ban, CircleCheck, Clock, Layers, LockOpen, PackageCheck, PackageOpen, Search, Send, Truck } from "lucide-react";
+import { Ban, CircleCheck, Clock, Layers, Infinity as Ilimitado, PackageCheck, PackageOpen, Search, Send, Truck } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CurrentUser } from "@/lib/auth/session";
 import { can } from "@/lib/permissions/check";
@@ -131,7 +131,7 @@ export async function SolicitacoesLista({
 
       {semTrava.length > 0 && can(user, "solicitacoes.aprovar") && (
         <Alert>
-          <LockOpen />
+          <Ilimitado />
           <AlertDescription className="text-foreground">{t("solicitacoes.trava.aviso", { r: semTrava.map((r) => r.code).join(", ") })}</AlertDescription>
         </Alert>
       )}

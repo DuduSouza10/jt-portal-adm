@@ -1,13 +1,13 @@
 "use client";
 
 import { useTransition } from "react";
-import { Lock, LockOpen } from "lucide-react";
+import { Infinity as Ilimitado, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
 import { alternarTravaEstoqueAction } from "./actions";
 
 /**
- * Liga e desliga a trava de estoque dos pedidos (S11) de UMA regional, num clique (pedido do Diogo, 2026-12-14):
+ * Liga e desliga o "estoque ilimitado" (a trava de estoque S11 desligada) de UMA regional, num clique (pedido do Diogo, 2026-12-14):
  * em dia de muitos pedidos, libera a regional e confere o estoque depois. As outras regionais não mudam.
  */
 export function TravaEstoqueBotao({ regional, ligada }: { regional: { id: string; code: string }; ligada: boolean }) {
@@ -27,7 +27,7 @@ export function TravaEstoqueBotao({ regional, ligada }: { regional: { id: string
         });
       }}
     >
-      {ligada ? <Lock /> : <LockOpen />} {t(ligada ? "solicitacoes.trava.ligada" : "solicitacoes.trava.desligada", r)}
+      {ligada ? <Lock /> : <Ilimitado />} {t(ligada ? "solicitacoes.trava.ligada" : "solicitacoes.trava.desligada", r)}
     </Button>
   );
 }

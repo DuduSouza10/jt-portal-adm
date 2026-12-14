@@ -876,13 +876,13 @@ export const ptBR = {
 
   solicitacoes: {
     trava: {
-      ligada: "Trava {r} ligada",
-      desligada: "Trava {r} desligada",
-      desligarDica: "Libera os pedidos e a aprovação de {r} acima do saldo do almoxarifado. O envio continua exigindo o estoque lançado. As outras regionais não mudam.",
-      ligarDica: "Volta a conferir o saldo do almoxarifado nos pedidos e na aprovação de {r}.",
-      confirmaDesligar: "Desligar a trava de estoque de {r}? As bases de {r} vão poder pedir, e vocês aprovar, mesmo acima do saldo cadastrado. Para confirmar o envio, o estoque precisa estar lançado. As outras regionais continuam travadas.",
-      confirmaLigar: "Ligar de novo a trava de estoque de {r}? Os pedidos e a aprovação voltam a respeitar o saldo do almoxarifado.",
-      aviso: "Trava de estoque desligada em {r}: as bases podem pedir, e vocês aprovar, acima do saldo cadastrado. Lance as entradas antes de confirmar os envios e ligue a trava de novo depois da conferência.",
+      ligada: "Estoque ilimitado {r}: desligado",
+      desligada: "Estoque ilimitado {r}: LIGADO",
+      desligarDica: "Liga o estoque ilimitado em {r}: as bases pedem qualquer quantidade e a aprovação passa, mesmo acima do saldo cadastrado. O envio continua exigindo o estoque lançado. As outras regionais não mudam.",
+      ligarDica: "Desliga o estoque ilimitado em {r}: os pedidos e a aprovação voltam a respeitar o saldo do almoxarifado.",
+      confirmaDesligar: "Ligar o estoque ilimitado em {r}? As bases de {r} vão poder pedir qualquer quantidade (ex.: 50 mesmo tendo 25 cadastrados), e vocês aprovar. Para confirmar o envio, o estoque precisa estar lançado. As outras regionais não mudam.",
+      confirmaLigar: "Desligar o estoque ilimitado em {r}? Os pedidos e a aprovação voltam a respeitar o saldo do almoxarifado.",
+      aviso: "Estoque ilimitado ligado em {r}: as bases podem pedir qualquer quantidade, e vocês aprovar, mesmo acima do saldo cadastrado. Lance as entradas antes de confirmar os envios e desligue depois da conferência.",
     },
     titulo: "Solicitações",
     um: "Solicitação",
