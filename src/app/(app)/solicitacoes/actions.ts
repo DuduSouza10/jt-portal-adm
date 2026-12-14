@@ -159,3 +159,19 @@ export async function transferirAction(_: FormState, f: FormData): Promise<FormS
   if (!r.error) refresh(p.data.id);
   return r.error ? r : { ok: true, message: "Pedido transferido: agora é atendido pelo outro almoxarifado." };
 }
+
+/** Chat do pedido: corrige a própria mensagem. */
+export async function editarComentarioAction(eventoId: string, texto: string): Promise<FormState> {
+  const user = await requireUser();
+  const r = await runAction("solicitacao.editarMensagem", () => svc.editarComentario(user, String(eventoId), String(texto ?? "")));
+  revalidatePath("/solicitacoes", "layout");
+  return r;
+}
+
+/** Chat do pedido: apaga a mensagem (a própria; Admin/Dev, qualquer uma). */
+export async function apagarComentarioAction(eventoId: string): Promise<FormState> {
+  const user = await requireUser();
+  const r = await runAction("solicitacao.apagarMensagem", () => svc.apagarComentario(user, String(eventoId)));
+  revalidatePath("/solicitacoes", "layout");
+  return r;
+}

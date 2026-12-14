@@ -4,11 +4,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { apagarDuvidaAction } from "@/app/(app)/admin/duvidas/actions";
+import type { FormState } from "@/lib/action-result";
 import { useServerMessage, useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
-/** Lixeira de uma mensagem das dúvidas (pede confirmação). `onApagou`: o balão recarrega a conversa; sem ele, atualiza a página. */
-export function ApagarMensagem({ id, onApagou, className }: { id: string; onApagou?: () => void; className?: string }) {
+/**
+ * Lixeira de uma mensagem (pede confirmação). Por padrão, das dúvidas; `acao` troca (ex.: chat do pedido).
+ * `onApagou`: o balão recarrega a conversa; sem ele, atualiza a página.
+ */
+export function ApagarMensagem({ id, acao = apagarDuvidaAction, onApagou, className }: { id: string; acao?: (id: string) => Promise<FormState>; onApagou?: () => void; className?: string }) {
   const t = useT();
   const tm = useServerMessage();
   const router = useRouter();
@@ -23,7 +27,7 @@ export function ApagarMensagem({ id, onApagou, className }: { id: string; onApag
       onClick={async () => {
         if (!confirm(t("chat.apagarConfirma"))) return;
         setApagando(true);
-        const r = await apagarDuvidaAction(id);
+        const r = await acao(id);
         setApagando(false);
         if (r.error) return alert(tm(r.error));
         if (onApagou) onApagou();

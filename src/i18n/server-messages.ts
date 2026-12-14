@@ -26,6 +26,9 @@ const ZH: [string, string][] = [
   ["Modo suporte: só visualização. Nada foi alterado.", "支持模式：仅可查看，未做任何修改。"],
   ["Não é possível ver o sistema desta pessoa.", "无法查看此用户的系统。"],
   ["Mensagem não encontrada.", "未找到消息。"],
+  ["Só quem escreveu pode editar a mensagem.", "只有发送者可以编辑该消息。"],
+  ["Só quem escreveu pode apagar a mensagem.", "只有发送者可以删除该消息。"],
+  ["Escreva a mensagem ou apague-a.", "请输入消息内容，或将其删除。"],
   // ------------------------------------------------------------- Ativos
   ["Plaqueta inválida. Exemplo: HQ00001234.", "资产标签无效。例如：HQ00001234。"],
   ["Escolha a descrição do bem.", "请选择资产名称。"],

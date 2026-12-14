@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { can, canAccessBase } from "@/lib/permissions/check";
 import { ChatAnexo, ChatComposer } from "@/components/chat-composer";
+import { ApagarMensagem } from "@/components/duvidas-apagar";
+import { MensagemEditavel } from "@/components/mensagem-editavel";
 import { FotoEnvio } from "@/components/foto-envio";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,6 +22,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PageHeader } from "@/components/page-header";
 import { PriorityBadge, StatusBadge } from "../badges";
 import {
+  apagarComentarioAction,
+  editarComentarioAction,
   aprovarAction,
   cancelarAction,
   cancelarItemAction,
@@ -318,13 +322,23 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                   .filter((e) => e.type === "COMENTARIO")
                   .map((e) => {
                     const minha = e.actorId === user.id;
+                    const podeApagar = !e.apagadaEm && !user.suporte && (minha || can(user, "solicitacoes.liberar"));
                     return (
                       <div key={e.id} className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${minha ? "ml-auto bg-primary text-primary-foreground" : "bg-muted"}`}>
-                        <p className="text-[11px] font-medium opacity-75">
-                          {e.actor?.name ?? t("comum.sistema")} · {fmtDateTime(e.createdAt, t.locale)}
+                        <p className="flex items-center gap-2 text-[11px] font-medium opacity-75">
+                          <span className="flex-1">
+                            {e.actor?.name ?? t("comum.sistema")} · {fmtDateTime(e.createdAt, t.locale)}
+                          </span>
+                          {podeApagar && <ApagarMensagem id={e.id} acao={apagarComentarioAction} />}
                         </p>
-                        {e.note && <p className="whitespace-pre-wrap">{e.note}</p>}
-                        <ChatAnexo id={e.anexoId} tipo={e.anexoTipo} apagado={t("chat.apagado")} />
+                        {e.apagadaEm ? (
+                          <p className="italic opacity-75">{t("chat.msgApagada")}</p>
+                        ) : (
+                          <>
+                            <MensagemEditavel id={e.id} texto={e.note} editada={!!e.editadaEm} podeEditar={minha && !user.suporte} acao={editarComentarioAction} />
+                            <ChatAnexo id={e.anexoId} tipo={e.anexoTipo} apagado={t("chat.apagado")} />
+                          </>
+                        )}
                       </div>
                     );
                   })}

@@ -209,6 +209,38 @@ export async function comentar(user: CurrentUser, id: string, text: string, anex
   });
 }
 
+/** Mensagem do chat do pedido, com o pedido (para conferir o alcance de quem mexe). */
+async function mensagem(tx: Tx, user: CurrentUser, eventoId: string) {
+  if (user.suporte) throw new DomainError("Modo suporte: só visualização. Nada foi alterado.");
+  const e = await tx.solicitacaoEvento.findUnique({ where: { id: eventoId }, include: { solicitacao: { include: { base: true, almoxarifado: true } } } });
+  if (!e || e.type !== "COMENTARIO" || !canSee(user, e.solicitacao)) throw new DomainError("Mensagem não encontrada.");
+  return e;
+}
+
+/** Corrige o texto da própria mensagem. O aviso que já foi para o Feishu continua como estava. */
+export async function editarComentario(user: CurrentUser, eventoId: string, texto: string) {
+  const novo = texto.trim().slice(0, 1000);
+  await db.$transaction(async (tx) => {
+    const e = await mensagem(tx, user, eventoId);
+    if (e.actorId !== user.id || e.apagadaEm) throw new DomainError("Só quem escreveu pode editar a mensagem.");
+    if (!novo && !e.anexoId) throw new DomainError("Escreva a mensagem ou apague-a.");
+    if (novo === (e.note ?? "")) return;
+    await tx.solicitacaoEvento.update({ where: { id: e.id }, data: { note: novo || null, editadaEm: new Date() } });
+    await audit({ actorId: user.id, action: "solicitacao.editarMensagem", entity: "Solicitacao", entityId: e.solicitacaoId, summary: `Editou uma mensagem em ${formatNumber(e.solicitacao.number)}` }, tx);
+  });
+}
+
+/** Apaga a mensagem: quem escreveu, ou quem pode voltar etapa (Admin/Dev), para moderar. Fica "Mensagem apagada". */
+export async function apagarComentario(user: CurrentUser, eventoId: string) {
+  await db.$transaction(async (tx) => {
+    const e = await mensagem(tx, user, eventoId);
+    if (e.actorId !== user.id && !can(user, "solicitacoes.liberar")) throw new DomainError("Só quem escreveu pode apagar a mensagem.");
+    if (e.apagadaEm) return;
+    await tx.solicitacaoEvento.update({ where: { id: e.id }, data: { note: null, anexoId: null, anexoTipo: null, apagadaEm: new Date() } });
+    await audit({ actorId: user.id, action: "solicitacao.apagarMensagem", entity: "Solicitacao", entityId: e.solicitacaoId, summary: `Apagou uma mensagem em ${formatNumber(e.solicitacao.number)}` }, tx);
+  });
+}
+
 // ------------------------------------------------------------------ Aprovação
 
 export async function aprovar(user: CurrentUser, input: AprovarInput) {

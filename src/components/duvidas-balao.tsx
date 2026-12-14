@@ -10,7 +10,8 @@ import { TextoComLinks } from "@/components/texto-com-links";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
-import { enviarDuvidaAction, minhaConversaAction } from "@/app/(app)/admin/duvidas/actions";
+import { editarDuvidaAction, enviarDuvidaAction, minhaConversaAction } from "@/app/(app)/admin/duvidas/actions";
+import { MensagemEditavel } from "@/components/mensagem-editavel";
 
 type Msg = Awaited<ReturnType<typeof minhaConversaAction>>[number];
 
@@ -67,7 +68,11 @@ export function DuvidasBalao() {
                   <p className="italic opacity-75">{t("chat.msgApagada")}</p>
                 ) : (
                   <>
-                    {m.texto && <p className="whitespace-pre-wrap">{m.bot ? <TextoComLinks texto={m.texto} /> : m.texto}</p>}
+                    {m.bot ? (
+                      m.texto && <p className="whitespace-pre-wrap"><TextoComLinks texto={m.texto} /></p>
+                    ) : (
+                      <MensagemEditavel id={m.id} texto={m.texto} editada={m.editada} podeEditar={m.minha} acao={editarDuvidaAction} onSalvou={carregar} />
+                    )}
                     <ChatAnexo id={m.anexoId} tipo={m.anexoTipo} apagado={t("chat.apagado")} />
                   </>
                 )}

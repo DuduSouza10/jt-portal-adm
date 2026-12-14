@@ -153,6 +153,10 @@ export const zhCN: Messages = {
     },
   },
   chat: {
+    editar: "编辑消息",
+    editada: "已编辑",
+    salvar: "保存",
+    cancelar: "取消",
     apagar: "删除消息",
     apagarConfirma: "删除这条消息？无法撤销。",
     msgApagada: "消息已删除",
