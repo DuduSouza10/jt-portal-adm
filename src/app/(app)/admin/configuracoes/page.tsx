@@ -106,13 +106,7 @@ export default async function ConfiguracoesPage() {
               </label>
               <p className="text-xs text-muted-foreground">{t("configuracoes.limitesAjuda")}</p>
             </div>
-            <div className="space-y-1 border-t pt-4">
-              <label className="flex items-center gap-2 text-sm font-medium">
-                <input type="checkbox" name="travaEstoque" defaultChecked={ped.travaEstoque} className="size-4" />
-                {t("configuracoes.travaEstoque")}
-              </label>
-              <p className="text-xs text-muted-foreground">{t("configuracoes.travaEstoqueAjuda")}</p>
-            </div>
+            <p className="border-t pt-4 text-xs text-muted-foreground">{t("configuracoes.travaEstoqueAjuda")}</p>
           </ActionForm>
         </CardContent>
       </Card>

@@ -876,13 +876,13 @@ export const ptBR = {
 
   solicitacoes: {
     trava: {
-      ligada: "Trava de estoque ligada",
-      desligada: "Trava de estoque desligada",
-      desligarDica: "Libera os pedidos e a aprovação acima do saldo do almoxarifado. O envio continua exigindo o estoque lançado.",
-      ligarDica: "Volta a conferir o saldo do almoxarifado nos pedidos e na aprovação.",
-      confirmaDesligar: "Desligar a trava de estoque? As bases vão poder pedir, e vocês aprovar, mesmo acima do saldo cadastrado. Para confirmar o envio, o estoque precisa estar lançado.",
-      confirmaLigar: "Ligar de novo a trava de estoque? Os pedidos e a aprovação voltam a respeitar o saldo do almoxarifado.",
-      aviso: "Trava de estoque desligada: as bases podem pedir, e vocês aprovar, acima do saldo cadastrado. Lance as entradas antes de confirmar os envios e ligue a trava de novo depois da conferência.",
+      ligada: "Trava {r} ligada",
+      desligada: "Trava {r} desligada",
+      desligarDica: "Libera os pedidos e a aprovação de {r} acima do saldo do almoxarifado. O envio continua exigindo o estoque lançado. As outras regionais não mudam.",
+      ligarDica: "Volta a conferir o saldo do almoxarifado nos pedidos e na aprovação de {r}.",
+      confirmaDesligar: "Desligar a trava de estoque de {r}? As bases de {r} vão poder pedir, e vocês aprovar, mesmo acima do saldo cadastrado. Para confirmar o envio, o estoque precisa estar lançado. As outras regionais continuam travadas.",
+      confirmaLigar: "Ligar de novo a trava de estoque de {r}? Os pedidos e a aprovação voltam a respeitar o saldo do almoxarifado.",
+      aviso: "Trava de estoque desligada em {r}: as bases podem pedir, e vocês aprovar, acima do saldo cadastrado. Lance as entradas antes de confirmar os envios e ligue a trava de novo depois da conferência.",
     },
     titulo: "Solicitações",
     um: "Solicitação",
@@ -1793,8 +1793,7 @@ export const ptBR = {
     },
   },
   configuracoes: {
-    travaEstoque: "Trava de estoque ligada",
-    travaEstoqueAjuda: "Pedido e aprovação respeitam o saldo do almoxarifado (S11). Desligue em dia de muitos pedidos, quando o estoque ainda não foi lançado: o envio continua exigindo o estoque lançado. Também dá para ligar e desligar pelo botão na tela de Solicitações.",
+    travaEstoqueAjuda: "Trava de estoque (S11): pedido e aprovação respeitam o saldo do almoxarifado. Para liberar uma regional em dia de muitos pedidos, use os botões \"Trava\" na tela de Solicitações (um por regional). O envio continua exigindo o estoque lançado.",
     limitesAtivos: "Limites por produto ligados",
     limitesAjuda: "Desligado, nenhum produto tem limite nem bloqueio (os limites cadastrados ficam guardados). Para tirar o limite de um produto só, deixe o limite dele vazio; para soltar uma base, use Solicitações → Ciclos e bloqueios.",
     pedidos: "Ciclo das bases",

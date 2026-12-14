@@ -50,13 +50,13 @@ export const pedidoSettingsSchema = z.object({
   /** Limites por produto (S3) ligados? (decisão do Diogo: deixar a opção de tirar). Ausente = ligado. */
   limitesAtivos: z.boolean().default(true),
   /**
-   * S11: o pedido e a aprovação respeitam o saldo do almoxarifado? Desligada (dia de muitos pedidos, estoque ainda não
-   * lançado): pede e aprova acima do saldo; o envio continua exigindo o estoque lançado. Ausente = ligada.
+   * S11: regionais com a trava de estoque DESLIGADA (dia de muitos pedidos, estoque ainda não lançado). Nelas a base pede
+   * e a aprovação reserva acima do saldo; o envio continua exigindo o estoque lançado. Vazio = trava ligada em todas.
    */
-  travaEstoque: z.boolean().default(true),
+  semTrava: z.array(z.string()).default([]),
 });
 export type PedidoSettings = z.infer<typeof pedidoSettingsSchema>;
-export const DEFAULT_PEDIDO_SETTINGS: PedidoSettings = { cicloAtivo: true, cicloMeses: 1, limitesAtivos: true, travaEstoque: true };
+export const DEFAULT_PEDIDO_SETTINGS: PedidoSettings = { cicloAtivo: true, cicloMeses: 1, limitesAtivos: true, semTrava: [] };
 const PEDIDO_KEY = "pedidos";
 
 export async function getPedidoSettings(): Promise<PedidoSettings> {
@@ -75,7 +75,7 @@ export async function savePedidoSettings(actor: CurrentUser, value: PedidoSettin
         action: "configuracao.pedidos",
         entity: "Setting",
         entityId: PEDIDO_KEY,
-        summary: `${value.cicloAtivo ? `Ciclo da base ligado (${value.cicloMeses} meses)` : "Ciclo da base desligado"} · ${value.limitesAtivos ? "limites por produto ligados" : "limites por produto desligados"} · ${value.travaEstoque ? "trava de estoque ligada" : "trava de estoque DESLIGADA"}`,
+        summary: `${value.cicloAtivo ? `Ciclo da base ligado (${value.cicloMeses} meses)` : "Ciclo da base desligado"} · ${value.limitesAtivos ? "limites por produto ligados" : "limites por produto desligados"} · ${value.semTrava.length ? `trava de estoque DESLIGADA em ${value.semTrava.length} regional(is)` : "trava de estoque ligada"}`,
         data: { de: (before?.value ?? DEFAULT_PEDIDO_SETTINGS) as object, para: value },
       },
       tx,
