@@ -1947,6 +1947,7 @@ export const zhCN: Messages = {
       SEM_TIPO: "请选择资产名称",
     },
     pendencias: {
+      escolhaBase: "选择站点查看清单：",
       porRegional: "按区域查看待处理",
       todas: "全部（{n}）",
       baixar: "下载给站点的表格",

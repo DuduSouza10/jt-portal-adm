@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { getT } from "@/i18n/server";
 import { EmptyState, PageHeader } from "@/components/page-header";
@@ -20,41 +22,56 @@ export default async function PendenciasPage({ searchParams }: { searchParams: P
   const user = await requirePermission("ativos.operar");
   const t = await getT();
   const sp = await searchParams;
-  const filtro = typeof sp.regional === "string" ? sp.regional : "";
-  const todos = await listarPendencias(user);
-  // Separado por regional (MG, SPN...): abas no topo e um bloco por regional.
-  const regionais = [...new Map(todos.map((i) => [i.base.regional.id, i.base.regional])).values()].sort((a, b) => a.code.localeCompare(b.code));
-  const itens = filtro ? todos.filter((i) => i.base.regional.id === filtro) : todos;
-  const bases = [...new Map(itens.map((i) => [i.base.id, i.base])).values()];
+  const regionalSel = typeof sp.regional === "string" ? sp.regional : "";
+  const baseSel = typeof sp.base === "string" ? sp.base : "";
+  const [todos, regionais] = await Promise.all([
+    listarPendencias(user),
+    db.regional.findMany({ where: { active: true }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
+  ]);
+  // 1) Filtro de regional (sempre à mostra). 2) Uma aba por base, com a contagem. 3) A lista só da base escolhida.
+  const daRegional = regionalSel ? todos.filter((i) => i.base.regional.id === regionalSel) : todos;
+  const bases = [...new Map(daRegional.map((i) => [i.base.id, i.base])).values()];
+  const b = bases.find((x) => x.id === baseSel);
+  const link = (r: string, base = "") => `/ativos/pendencias?${new URLSearchParams({ ...(r && { regional: r }), ...(base && { base }) })}`;
   return (
     <div className="space-y-4">
-      <PageHeader title={t("ativos.pendencias.titulo")} description={t("ativos.pendencias.descricao", { n: itens.length })} back={{ href: "/ativos", label: t("nav.ativos.label") }} />
-      {regionais.length > 1 && (
-        <nav className="flex flex-wrap gap-2" aria-label={t("ativos.pendencias.porRegional")}>
-          <Button asChild size="sm" variant={filtro ? "outline" : "default"}>
-            <Link href="/ativos/pendencias">{t("ativos.pendencias.todas", { n: todos.length })}</Link>
+      <PageHeader title={t("ativos.pendencias.titulo")} description={t("ativos.pendencias.descricao", { n: daRegional.length })} back={{ href: "/ativos", label: t("nav.ativos.label") }} />
+      <nav className="flex flex-wrap gap-2" aria-label={t("ativos.pendencias.porRegional")}>
+        <Button asChild size="sm" variant={regionalSel ? "outline" : "default"}>
+          <Link href="/ativos/pendencias">{t("ativos.pendencias.todas", { n: todos.length })}</Link>
+        </Button>
+        {regionais.map((r) => (
+          <Button key={r.id} asChild size="sm" variant={regionalSel === r.id ? "default" : "outline"}>
+            <Link href={link(r.id)}>
+              {r.code} · {r.name} ({todos.filter((i) => i.base.regional.id === r.id).length})
+            </Link>
           </Button>
-          {regionais.map((r) => (
-            <Button key={r.id} asChild size="sm" variant={filtro === r.id ? "default" : "outline"}>
-              <Link href={`/ativos/pendencias?regional=${r.id}`}>
-                {r.code} · {r.name} ({todos.filter((i) => i.base.regional.id === r.id).length})
-              </Link>
-            </Button>
-          ))}
-        </nav>
+        ))}
+      </nav>
+      {bases.length === 0 ? (
+        <EmptyState>{t("ativos.pendencias.vazio")}</EmptyState>
+      ) : (
+        <Card>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">{t("ativos.pendencias.escolhaBase")}</p>
+            <div className="flex flex-wrap gap-2">
+              {bases.map((x) => (
+                <Link
+                  key={x.id}
+                  href={link(regionalSel, x.id === baseSel ? "" : x.id)}
+                  aria-current={x.id === baseSel ? "page" : undefined}
+                  className={cn("rounded-lg border px-3 py-1.5 text-sm font-medium hover:bg-muted", x.id === baseSel && "border-primary bg-primary text-primary-foreground hover:bg-primary/90")}
+                >
+                  {x.code} <span className="opacity-70">({daRegional.filter((i) => i.base.id === x.id).length})</span>
+                </Link>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       )}
-      {bases.length === 0 && <EmptyState>{t("ativos.pendencias.vazio")}</EmptyState>}
-      {bases.map((b, k) => {
-        const novaRegional = k === 0 || bases[k - 1].regional.id !== b.regional.id;
-        const daBase = itens.filter((i) => i.base.id === b.id);
+      {b && (() => {
+        const daBase = daRegional.filter((i) => i.base.id === b.id);
         return (
-          <div key={b.id} className="space-y-4">
-          {novaRegional && (
-            <h2 className="pt-2 text-lg font-semibold">
-              {b.regional.code} · {b.regional.name}{" "}
-              <span className="text-sm font-normal text-muted-foreground">({itens.filter((i) => i.base.regional.id === b.regional.id).length})</span>
-            </h2>
-          )}
           <Card>
             <CardHeader className="flex flex-wrap items-center gap-3">
               <CardTitle>
@@ -99,9 +116,8 @@ export default async function PendenciasPage({ searchParams }: { searchParams: P
               </ul>
             </CardContent>
           </Card>
-          </div>
         );
-      })}
+      })()}
     </div>
   );
 }
