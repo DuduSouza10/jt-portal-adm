@@ -4,14 +4,14 @@ import { revalidatePath } from "next/cache";
 import { requirePermission, requireUser } from "@/lib/auth/session";
 import { runAction, type FormState } from "@/lib/action-result";
 import { flushFeishuSoon } from "@/lib/feishu/flush";
-import { apagarDuvida, arquivarDuvida, AVISO_FOLGA_S, marcarDuvidasVistas, conversa, enviarDuvida, novosAvisosDuvida, responderDuvida } from "@/modules/duvidas/service";
+import { apagarDuvida, arquivarDuvida, editarDuvida, AVISO_FOLGA_S, marcarDuvidasVistas, conversa, enviarDuvida, novosAvisosDuvida, responderDuvida } from "@/modules/duvidas/service";
 
 /** Balão: a conversa do próprio usuário. */
 export async function minhaConversaAction() {
   const user = await requireUser();
   const msgs = await conversa(user.id);
   await marcarDuvidasVistas(user);
-  return msgs.map((m) => ({ id: m.id, texto: m.texto, daEquipe: m.daEquipe, bot: m.bot, anexoId: m.anexoId, anexoTipo: m.anexoTipo, autor: m.autor?.name ?? null, em: m.createdAt.toISOString(), apagada: !!m.apagadaEm, minha: !m.daEquipe && m.autorId === user.id }));
+  return msgs.map((m) => ({ id: m.id, texto: m.texto, daEquipe: m.daEquipe, bot: m.bot, anexoId: m.anexoId, anexoTipo: m.anexoTipo, autor: m.autor?.name ?? null, em: m.createdAt.toISOString(), apagada: !!m.apagadaEm, editada: !!m.editadaEm, minha: !m.daEquipe && m.autorId === user.id }));
 }
 
 /** Balão: manda uma dúvida. */
@@ -27,6 +27,14 @@ export async function responderDuvidaAction(solicitanteId: string, _: FormState,
   const actor = await requirePermission("duvidas.responder");
   const r = await runAction("duvida.responder", () => responderDuvida(actor, solicitanteId, String(form.get("texto") ?? ""), String(form.get("anexoId") ?? "") || undefined));
   if (!r.error) flushFeishuSoon();
+  revalidatePath("/admin/duvidas");
+  return r;
+}
+
+/** Corrige a própria mensagem (balão e tela da equipe). */
+export async function editarDuvidaAction(mensagemId: string, texto: string): Promise<FormState> {
+  const user = await requireUser();
+  const r = await runAction("duvida.editar", () => editarDuvida(user, String(mensagemId), String(texto ?? "")));
   revalidatePath("/admin/duvidas");
   return r;
 }

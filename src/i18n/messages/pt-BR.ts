@@ -150,6 +150,10 @@ export const ptBR = {
     },
   },
   chat: {
+    editar: "Editar mensagem",
+    editada: "editada",
+    salvar: "Salvar",
+    cancelar: "Cancelar",
     apagar: "Apagar mensagem",
     apagarConfirma: "Apagar esta mensagem? Não dá para desfazer.",
     msgApagada: "Mensagem apagada",

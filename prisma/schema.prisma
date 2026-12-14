@@ -526,6 +526,10 @@ model SolicitacaoEvento {
   anexoId       String?
   anexoTipo     String?
   createdAt     DateTime              @default(now())
+  /// Mensagem (COMENTARIO) corrigida por quem escreveu.
+  editadaEm     DateTime?
+  /// Mensagem (COMENTARIO) apagada: some o texto e o anexo, fica "Mensagem apagada".
+  apagadaEm     DateTime?
 
   solicitacao Solicitacao @relation(fields: [solicitacaoId], references: [id], onDelete: Cascade)
   actor       User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
@@ -713,6 +717,8 @@ model DuvidaMensagem {
   createdAt     DateTime  @default(now())
   /// Mensagem apagada (pelo autor ou pela equipe): some o texto e o anexo, fica "Mensagem apagada".
   apagadaEm     DateTime?
+  /// Mensagem corrigida por quem escreveu.
+  editadaEm     DateTime?
 
   solicitante User   @relation("DuvidaDe", fields: [solicitanteId], references: [id], onDelete: Cascade)
   autor       User?  @relation("DuvidaAutor", fields: [autorId], references: [id], onDelete: SetNull)

@@ -108,6 +108,20 @@ export async function apagarDuvida(user: CurrentUser, mensagemId: string) {
   });
 }
 
+/** Corrige o texto da própria mensagem (a pessoa, as dela; cada um da equipe, as que ele mandou). O assistente não é editado. */
+export async function editarDuvida(user: CurrentUser, mensagemId: string, texto: string) {
+  if (user.suporte) throw new DomainError("Modo suporte: só visualização. Nada foi alterado.");
+  const novo = texto.trim().slice(0, 2000);
+  await db.$transaction(async (tx) => {
+    const m = await tx.duvidaMensagem.findUnique({ where: { id: mensagemId }, select: { id: true, texto: true, autorId: true, bot: true, anexoId: true, apagadaEm: true, solicitanteId: true, solicitante: { select: { login: true } } } });
+    if (!m || m.bot || m.apagadaEm || m.autorId !== user.id) throw new DomainError("Só quem escreveu pode editar a mensagem.");
+    if (!novo && !m.anexoId) throw new DomainError("Escreva a mensagem ou apague-a.");
+    if (novo === m.texto) return;
+    await tx.duvidaMensagem.update({ where: { id: m.id }, data: { texto: novo, editadaEm: new Date() } });
+    await audit({ actorId: user.id, action: "duvida.editar", entity: "User", entityId: m.solicitanteId, summary: `Editou uma mensagem da conversa de dúvidas de ${m.solicitante.login}` }, tx);
+  });
+}
+
 /** A pessoa abriu a conversa no balão: grava a hora (a equipe vê "Visto" nas respostas até essa hora). */
 export async function marcarDuvidasVistas(user: CurrentUser) {
   if (user.suporte) return; // modo suporte não marca nada no nome da pessoa
@@ -120,7 +134,7 @@ export function conversa(solicitanteId: string) {
     where: { solicitanteId },
     orderBy: { createdAt: "asc" },
     take: 200,
-    select: { id: true, texto: true, daEquipe: true, bot: true, anexoId: true, anexoTipo: true, createdAt: true, apagadaEm: true, autorId: true, autor: { select: { name: true } } },
+    select: { id: true, texto: true, daEquipe: true, bot: true, anexoId: true, anexoTipo: true, createdAt: true, apagadaEm: true, editadaEm: true, autorId: true, autor: { select: { name: true } } },
   });
 }
 

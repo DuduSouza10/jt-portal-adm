@@ -15,7 +15,8 @@ import { TextoComLinks } from "@/components/texto-com-links";
 import { Archive, ArchiveRestore, Check, CheckCheck } from "lucide-react";
 import { ApagarMensagem } from "@/components/duvidas-apagar";
 import { Button } from "@/components/ui/button";
-import { arquivarDuvidaAction, responderDuvidaAction } from "./actions";
+import { arquivarDuvidaAction, editarDuvidaAction, responderDuvidaAction } from "./actions";
+import { MensagemEditavel } from "@/components/mensagem-editavel";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -24,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Administração → Dúvidas (E15): conversas do balão de ajuda; a equipe responde aqui. */
 export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
-  await requirePermission("duvidas.responder");
+  const user = await requirePermission("duvidas.responder");
   const t = await getT();
   const sp = await props.searchParams;
   const todas = await conversas();
@@ -117,7 +118,11 @@ export default async function DuvidasPage(props: PageProps<"/admin/duvidas">) {
                         <p className="italic opacity-75">{t("chat.msgApagada")}</p>
                       ) : (
                         <>
-                          {m.texto && <p className="whitespace-pre-wrap">{m.bot ? <TextoComLinks texto={m.texto} /> : m.texto}</p>}
+                          {m.bot ? (
+                            m.texto && <p className="whitespace-pre-wrap"><TextoComLinks texto={m.texto} /></p>
+                          ) : (
+                            <MensagemEditavel id={m.id} texto={m.texto} editada={!!m.editadaEm} podeEditar={m.autorId === user.id && !user.suporte} acao={editarDuvidaAction} />
+                          )}
                           <ChatAnexo id={m.anexoId} tipo={m.anexoTipo} apagado={t("chat.apagado")} />
                         </>
                       )}
