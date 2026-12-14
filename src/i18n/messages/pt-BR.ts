@@ -1944,6 +1944,7 @@ export const ptBR = {
       SEM_TIPO: "Escolha o que é",
     },
     pendencias: {
+      escolhaBase: "Escolha a base para ver a lista:",
       porRegional: "Pendências por regional",
       todas: "Todas ({n})",
       baixar: "Baixar planilha para a base",
