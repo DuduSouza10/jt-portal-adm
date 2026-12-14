@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/form-field";
 import { useServerMessage, useT } from "@/i18n/client";
 import type { FormState } from "@/lib/action-result";
+import { MOTIVO_URGENTE_MIN } from "@/modules/solicitacoes/rules";
 import { criarAction } from "../actions";
 
 type Produto = { id: string; code: string; name: string; unit: string };
@@ -43,6 +44,7 @@ export function PedidoForm({
   const { state, pending, formProps } = useKeepForm<FormState>(criarAction, {});
   const nextKey = useRef(1);
   const [baseId, setBaseId] = useState(bases.length === 1 ? bases[0].id : "");
+  const [urgente, setUrgente] = useState(false);
   const base = bases.find((b) => b.id === baseId);
   const temSaldo = useMemo(() => new Set(base ? (disponivel[base.regionalId] ?? []) : []), [base, disponivel]);
   const produtos = useMemo(() => todos.filter((p) => temSaldo.has(p.id)), [todos, temSaldo]);
@@ -108,7 +110,7 @@ export function PedidoForm({
           </Field>
         )}
         <Field label={t("solicitacoes.nova.prioridade")} htmlFor="priority">
-          <SelectBox id="priority" name="priority" defaultValue="NORMAL">
+          <SelectBox id="priority" name="priority" defaultValue="NORMAL" onValueChange={(v) => setUrgente(v === "URGENTE")}>
             <option value="NORMAL">{t("solicitacoes.prioridade.NORMAL")}</option>
             <option value="URGENTE">{t("solicitacoes.prioridade.URGENTE")}</option>
           </SelectBox>
@@ -245,8 +247,13 @@ export function PedidoForm({
         </div>
       )}
 
-      <Field label={t("solicitacoes.nova.observacao")} htmlFor="notes">
-        <Textarea id="notes" name="notes" maxLength={500} rows={2} />
+      {/* S30: urgente pede o motivo (obrigatório, mínimo de letras conferido também no servidor). */}
+      <Field
+        label={t(urgente ? "solicitacoes.nova.motivoUrgencia" : "solicitacoes.nova.observacao")}
+        htmlFor="notes"
+        hint={urgente ? t("solicitacoes.nova.motivoUrgenciaAjuda", { n: MOTIVO_URGENTE_MIN }) : undefined}
+      >
+        <Textarea id="notes" name="notes" maxLength={500} rows={urgente ? 3 : 2} required={urgente} minLength={urgente ? MOTIVO_URGENTE_MIN : undefined} className={urgente ? "border-destructive" : undefined} />
       </Field>
 
       {state.error && (

@@ -958,6 +958,8 @@ export const zhCN: Messages = {
     },
     prioridade: { NORMAL: "普通", URGENTE: "紧急" },
     nova: {
+      motivoUrgencia: "紧急原因（必填）",
+      motivoUrgenciaAjuda: "请说明为何紧急：缺少什么、从何时开始、影响了什么。至少 {n} 个字。",
     pessoas: "网点人数",
     pessoasAjuda: "目前在该网点工作的人数。",
     emAndamento: "申领单 {n} 仍在处理中，须等其已签收、被拒绝或取消后才能再次申领。",
@@ -992,6 +994,8 @@ export const zhCN: Messages = {
       enviar: "提交申领单",
     },
     detalhe: {
+      motivoUrgencia: "紧急原因：",
+      semMotivo: "未填写（在原因必填之前提交的申领单）。",
       outrosTitulo: "不在目录中",
       outrosAjuda: "网点手动输入了这些物料，产品目录中没有。不影响库存，请与仓库确认。",
     pessoas: "网点人数：",

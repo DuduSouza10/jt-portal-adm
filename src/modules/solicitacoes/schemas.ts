@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { optionalText } from "@/lib/form";
 import { separarAtivoSchema } from "@/modules/ativos/schemas";
+import { letrasDoMotivo, MOTIVO_URGENTE_MIN } from "./rules";
 
 /** JSON num campo hidden (mesmo padrão do estoque). */
 const json = <T extends z.ZodType>(schema: T) =>
@@ -44,8 +45,15 @@ export const criarSchema = z.object({
       .array(z.object({ tipoId: z.string().min(1, "Escolha o ativo."), quantity: qty.min(1, "Quantidade mínima: 1.").max(20, "Máximo de 20 unidades de cada ativo por pedido.") }))
       .max(16, "Máximo de 16 tipos de ativo por pedido."),
   ).default([]),
-}).refine((v) => v.itens.length + v.outros.length + v.ativos.length > 0, { message: "Adicione ao menos um produto.", path: ["itens"] });
+})
+  .refine((v) => v.itens.length + v.outros.length + v.ativos.length > 0, { message: "Adicione ao menos um produto.", path: ["itens"] })
+  // S30: pedido urgente precisa dizer o porquê (pedido do Diogo, 2026-12-14).
+  .refine((v) => v.priority !== "URGENTE" || letrasDoMotivo(v.notes) >= MOTIVO_URGENTE_MIN, {
+    message: `Pedido urgente: escreva o motivo da urgência na observação (mínimo ${MOTIVO_URGENTE_MIN} letras).`,
+    path: ["notes"],
+  });
 export type CriarInput = z.infer<typeof criarSchema>;
+
 
 /** produtoId → quantidade (aprovação e separação). */
 const quantidades = json(z.record(z.string(), qty.min(0, "Quantidade não pode ser negativa.")));

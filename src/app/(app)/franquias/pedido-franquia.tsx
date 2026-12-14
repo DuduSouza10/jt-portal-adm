@@ -5,7 +5,7 @@ import { getPedidoSettings } from "@/lib/settings";
 import { fmtDateTime } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/page-header";
-import { comSaldo, idsComSaldo, basesParaPedir, disponivelPorRegional, produtosParaPedir, almoxarifadosPorRegional } from "@/modules/solicitacoes/queries";
+import { comEstoqueIlimitado, comSaldo, idsComSaldo, basesParaPedir, disponivelPorRegional, produtosParaPedir, almoxarifadosPorRegional } from "@/modules/solicitacoes/queries";
 import { avisosDoPedido, isExempt } from "@/modules/solicitacoes/limites.service";
 import { lacreDaFranquia, type TipoPedido } from "@/modules/solicitacoes/rules";
 import { PedidoForm } from "../solicitacoes/nova/pedido-form";
@@ -16,13 +16,14 @@ import { FranquiasNav } from "./nav";
 export async function PedidoFranquia({ user, tipo, current }: { user: CurrentUser; tipo: TipoPedido; current: string }) {
   const t = await getT();
   const lacres = tipo === "LACRES";
-  const [lista, produtos, cfg, disponivel, almoxes] = await Promise.all([
+  const [lista, produtos, cfg, saldos, almoxes] = await Promise.all([
     basesParaPedir(user).then((l) => l.filter((b) => b.type === "FRANQUIA")),
     produtosParaPedir({ lacres }),
     getPedidoSettings(),
     disponivelPorRegional(),
     almoxarifadosPorRegional(),
   ]);
+  const disponivel = comEstoqueIlimitado(saldos, cfg.semTrava, produtos.map((p) => p.id));
   const isento = isExempt(user);
   const bases = await Promise.all(
     lista.map(async (b) => {

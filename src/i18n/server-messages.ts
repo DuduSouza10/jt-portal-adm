@@ -57,6 +57,7 @@ const ZH: [string, string][] = [
   ["O armazenamento de fotos não está configurado. Avise o Admin.", "照片存储尚未配置，请联系管理员。"],
   ["Este ativo já passou por um pedido: o histórico precisa ficar e ele não pode ser apagado.", "该资产已用于申领单：记录必须保留，不能删除。"],
   ["Ativo não encontrado.", "未找到该资产。"],
+  ["Pedido urgente: escreva o motivo da urgência na observação (mínimo {x} letras).", "紧急申领：请在备注中填写紧急原因（至少 {x} 个字）。"],
   ["Esta pendência não existe mais.", "该待处理项已不存在。"],
   // ------------------------------------------------------------- Comunicados (E33)
   ["O bot do Feishu não está configurado.", "飞书机器人尚未配置。"],
