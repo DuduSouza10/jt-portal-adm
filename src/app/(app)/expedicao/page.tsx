@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { requirePermission } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
+import { requirePermission, requireUser } from "@/lib/auth/session";
+import { can } from "@/lib/permissions/check";
 import { getT } from "@/i18n/server";
 import { formatNumber } from "@/modules/solicitacoes/rules";
 import { filaExpedicao } from "@/modules/solicitacoes/queries";
@@ -13,9 +15,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Expedição (vinda do sistema antigo): só precisa de expedicao.enviar (perfil Expedição, regra E9). */
 export default async function ExpedicaoPage(props: PageProps<"/expedicao">) {
+  const { pedido, regional, q } = await props.searchParams;
+  // Escaneou o QR do papel de envio sem ser da expedição (ex.: a base): abre o pedido.
+  const quem = await requireUser();
+  if (typeof pedido === "string" && /^[A-Za-z0-9_-]{10,40}$/.test(pedido) && !can(quem, "expedicao.enviar")) redirect(`/solicitacoes/${pedido}`);
   const user = await requirePermission("expedicao.enviar");
   const t = await getT();
-  const { pedido, regional, q } = await props.searchParams;
   const { ready, shipped } = await filaExpedicao(user);
 
   const readyRows: ReadyOrder[] = ready.map((o) => ({

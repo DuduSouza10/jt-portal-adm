@@ -6,7 +6,7 @@ import { fmtDateTime } from "@/lib/format";
 import { LogoImpressao } from "@/components/logo-impressao";
 import { BackLink } from "@/components/back-link";
 import { getT } from "@/i18n/server";
-import { formatNumber } from "@/modules/solicitacoes/rules";
+import { formatNumber, linkDoQr } from "@/modules/solicitacoes/rules";
 import { getSolicitacao } from "@/modules/solicitacoes/queries";
 import { allowed } from "@/modules/solicitacoes/service";
 import { PrintButton } from "./print-button";
@@ -29,7 +29,7 @@ export default async function GuiaPage(props: PageProps<"/solicitacoes/[id]/guia
 
   const number = formatNumber(s.number);
   const appUrl = process.env.APP_URL ?? "http://localhost:3000";
-  const qr = await QRCode.toDataURL(`${appUrl}/solicitacoes/${s.id}`, { margin: 0, width: 220 });
+  const qr = await QRCode.toDataURL(linkDoQr(appUrl, s.id), { margin: 0, width: 220 });
   const itens = s.itens.filter((i) => (i.approved ?? 0) > 0);
 
   return (

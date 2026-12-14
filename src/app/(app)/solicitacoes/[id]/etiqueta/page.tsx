@@ -6,7 +6,7 @@ import { getT } from "@/i18n/server";
 import { getSolicitacao } from "@/modules/solicitacoes/queries";
 import { allowed } from "@/modules/solicitacoes/service";
 import { BackLink } from "@/components/back-link";
-import { formatNumber } from "@/modules/solicitacoes/rules";
+import { formatNumber, linkDoQr } from "@/modules/solicitacoes/rules";
 import { EtiquetaEnvio } from "./etiqueta";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,7 +33,7 @@ export default async function EtiquetaPage(
     .find((e) => e.toStatus === "SEPARADA")?.actor?.name;
   // O mesmo QR da guia de separação: a Expedição bipa o papel e o pedido entra no envio (pedido do Diogo, 2026-12-14).
   const appUrl = process.env.APP_URL ?? "http://localhost:3000";
-  const svg = await QRCode.toString(`${appUrl}/solicitacoes/${s.id}`, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
+  const svg = await QRCode.toString(linkDoQr(appUrl, s.id), { type: "svg", margin: 0, errorCorrectionLevel: "M" });
   const qr = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   return (
     <div className="space-y-3">
