@@ -889,6 +889,7 @@ export const zhCN: Messages = {
       titulo: "发货单",
       botao: "打印发货单",
       ajuda: "请核对姓名，打印前可以修改任何字段。",
+      qrAlt: "申领单二维码（供发货扫描）",
       numero: "申领单编号",
       deNome: "发件人",
       deLocal: "发件人所在地",
