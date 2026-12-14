@@ -94,11 +94,21 @@ function whereLista(actor: Actor, f: Omit<ListFilter, "status" | "page">): Prism
     ...((scope || tipo) && { base: { AND: [...(scope ? [scope] : []), ...(tipo ? [{ type: tipo }] : [])] } }),
     ...(f.baseId && { baseId: f.baseId }),
     // Filtro por regional (SP/MG): soma-se ao alcance (o AND do alcance continua valendo).
-    // Regional e busca por nome/código da base somam-se ao alcance (o AND do alcance continua valendo).
+    // Regional e busca (código ou nome da base, ou nome de quem pediu) somam-se ao alcance (o AND do alcance continua valendo).
     AND: [
       // S26: a regional do pedido é a do almoxarifado que atende; sem almoxarifado ainda, a da base.
       ...(f.regionalId ? [{ OR: [{ almoxarifado: { regionalId: f.regionalId } }, { almoxarifadoId: null, base: { regionalId: f.regionalId } }] }] : []),
-      ...(f.texto ? [{ base: { OR: [{ code: { contains: f.texto, mode: "insensitive" as const } }, { name: { contains: f.texto, mode: "insensitive" as const } }] } }] : []),
+      ...(f.texto
+        ? [
+            {
+              OR: [
+                { base: { code: { contains: f.texto, mode: "insensitive" as const } } },
+                { base: { name: { contains: f.texto, mode: "insensitive" as const } } },
+                { createdBy: { name: { contains: f.texto, mode: "insensitive" as const } } },
+              ],
+            },
+          ]
+        : []),
     ],
     ...(f.q && { number: f.q }),
   };
@@ -128,6 +138,7 @@ export async function listSolicitacoes(actor: Actor, f: ListFilter) {
         statusChangedAt: true,
         base: { select: { code: true, name: true, regional: { select: { code: true } } } },
         almoxarifado: { select: { code: true, regional: { select: { code: true } } } },
+        createdBy: { select: { name: true } },
         _count: { select: { itens: true, ativos: { where: { cancelledAt: null } } } },
       },
     }),
