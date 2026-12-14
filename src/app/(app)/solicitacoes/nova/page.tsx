@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { requirePermission } from "@/lib/auth/session";
 import { getT } from "@/i18n/server";
-import { comSaldo, idsComSaldo, basesParaPedir, disponivelPorRegional, produtosParaPedir, almoxarifadosPorRegional } from "@/modules/solicitacoes/queries";
+import { comEstoqueIlimitado, comSaldo, idsComSaldo, basesParaPedir, disponivelPorRegional, produtosParaPedir, almoxarifadosPorRegional } from "@/modules/solicitacoes/queries";
 import { db } from "@/lib/db";
 import { avisosDoPedido, isExempt } from "@/modules/solicitacoes/limites.service";
 import { getPedidoSettings } from "@/lib/settings";
@@ -27,7 +27,8 @@ export default async function NovaSolicitacaoPage() {
   const soFranquia = lista.length > 0 && lista.every((b) => b.type === "FRANQUIA");
   if (soFranquia && can(user, "franquias.ver")) redirect("/franquias/lacres");
   const listaBases = soFranquia ? lista : lista.filter((b) => b.type !== "FRANQUIA");
-  const [tiposAtivo, produtos, cfg, disponivel, almoxes] = await Promise.all([soFranquia ? [] : tiposDeAtivo("solicitaveis"), produtosParaPedir({ lacres: soFranquia ? false : "todos" }), getPedidoSettings(), disponivelPorRegional(), almoxarifadosPorRegional()]);
+  const [tiposAtivo, produtos, cfg, saldos, almoxes] = await Promise.all([soFranquia ? [] : tiposDeAtivo("solicitaveis"), produtosParaPedir({ lacres: soFranquia ? false : "todos" }), getPedidoSettings(), disponivelPorRegional(), almoxarifadosPorRegional()]);
+  const disponivel = comEstoqueIlimitado(saldos, cfg.semTrava, produtos.map((p) => p.id));
   // S1/S20: mostra antes de montar o pedido se a base está no ciclo (quem aprova não entra no ciclo).
   const isento = isExempt(user);
   const bases = await Promise.all(

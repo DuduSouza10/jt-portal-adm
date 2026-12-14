@@ -279,10 +279,19 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
               <span className="font-medium">{t("solicitacoes.detalhe.pessoas")}</span> {s.peopleCount}
             </p>
           )}
-          {s.notes && (
-            <p className="text-sm">
-              <span className="font-medium">{t("solicitacoes.detalhe.observacao")}</span> {s.notes}
-            </p>
+          {s.priority === "URGENTE" ? (
+            <Alert variant={s.notes ? "default" : "destructive"}>
+              <TriangleAlert />
+              <AlertDescription className="text-foreground">
+                <span className="font-semibold">{t("solicitacoes.detalhe.motivoUrgencia")}</span> {s.notes || t("solicitacoes.detalhe.semMotivo")}
+              </AlertDescription>
+            </Alert>
+          ) : (
+            s.notes && (
+              <p className="text-sm">
+                <span className="font-medium">{t("solicitacoes.detalhe.observacao")}</span> {s.notes}
+              </p>
+            )
           )}
 
           {s.shippedAt && (

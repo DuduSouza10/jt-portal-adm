@@ -207,3 +207,8 @@ export function abaDe(param: string | undefined) {
 /** Soma da aba a partir da contagem por status. */
 export const totalDaAba = (aba: { statuses: SolicitacaoStatus[] }, porStatus: Partial<Record<SolicitacaoStatus, number>>) =>
   aba.statuses.reduce((n, st) => n + (porStatus[st] ?? 0), 0);
+
+
+/** S30: mínimo de letras (sem contar espaços) do motivo de um pedido urgente. */
+export const MOTIVO_URGENTE_MIN = 15;
+export const letrasDoMotivo = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, "").length;

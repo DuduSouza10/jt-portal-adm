@@ -37,6 +37,16 @@ export async function disponivelPorRegional(produtoIds?: string[]) {
   return out;
 }
 
+/**
+ * S11: regional com o estoque ilimitado ligado (trava desligada) tem todos os produtos disponíveis para pedir, mesmo sem
+ * saldo cadastrado. Sem isto, o produto zerado nem aparecia no formulário.
+ */
+export function comEstoqueIlimitado(disponivel: Record<string, Record<string, number>>, regionaisSemTrava: string[], produtoIds: string[]) {
+  const out = { ...disponivel };
+  for (const r of regionaisSemTrava) out[r] = { ...(out[r] ?? {}), ...Object.fromEntries(produtoIds.map((id) => [id, Number.MAX_SAFE_INTEGER])) };
+  return out;
+}
+
 /** Só o que há, sem quantidade: ids dos produtos com saldo em cada regional (é o que vai para a tela de pedido). */
 export function idsComSaldo(disponivel: Record<string, Record<string, number>>) {
   return Object.fromEntries(Object.entries(disponivel).map(([regional, m]) => [regional, Object.keys(m).filter((id) => m[id] > 0)]));

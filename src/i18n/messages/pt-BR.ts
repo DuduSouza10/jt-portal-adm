@@ -955,6 +955,8 @@ export const ptBR = {
     },
     prioridade: { NORMAL: "Normal", URGENTE: "Urgente" },
     nova: {
+      motivoUrgencia: "Motivo da urgência (obrigatório)",
+      motivoUrgenciaAjuda: "Explique por que o pedido é urgente: o que acabou, desde quando, o que está parado. Mínimo de {n} letras.",
     pessoas: "Pessoas na base",
     pessoasAjuda: "Quantas pessoas trabalham na base hoje.",
     emAndamento: "A solicitação {n} ainda está em andamento. Só dá para fazer outra depois que ela for recebida, recusada ou cancelada.",
@@ -989,6 +991,8 @@ export const ptBR = {
       enviar: "Enviar pedido",
     },
     detalhe: {
+      motivoUrgencia: "Motivo da urgência:",
+      semMotivo: "não informado (pedido feito antes de o motivo ser obrigatório).",
       outrosTitulo: "Fora do cadastro",
       outrosAjuda: "A base digitou estes insumos e eles não existem em Produtos. Não mexem em estoque: confira com o almoxarifado.",
     pessoas: "Pessoas na base:",
