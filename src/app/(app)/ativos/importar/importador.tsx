@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { FileSpreadsheet, TriangleAlert, Upload, X } from "lucide-react";
+import { Download, FileSpreadsheet, TriangleAlert, Upload, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -241,6 +241,11 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
           />
           <Button type="button" variant={planilhas.length ? "outline" : "default"} disabled={ocupado} onClick={() => entrada.current?.click()}>
             <Upload /> {t("ativos.importar.escolher")}
+          </Button>
+          <Button asChild variant="ghost">
+            <a href="/api/modelos/ativos" download>
+              <Download /> {t("ativos.importar.modelo")}
+            </a>
           </Button>
           <div role="status" className="text-sm text-muted-foreground">
             <p>{progresso || t("ativos.importar.ajuda")}</p>
