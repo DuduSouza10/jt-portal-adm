@@ -1876,6 +1876,7 @@ export const zhCN: Messages = {
       vazio: "未找到资产。",
     },
     importar: {
+      abas: "{n} 个工作表（每个站点一个）",
       situacaoArquivo: {
         fila: "排队中",
         lendo: "读取中 {n}/{total}",

@@ -155,7 +155,8 @@ export async function importarAtivos(user: CurrentUser, input: ImportarAtivosInp
       }
       await audit({ actorId: user.id, action: "ativo.importarPendencias", entity: "Base", entityId: base.id, summary: `${base.code}: ${input.pendencias!.length} item(ns) pendente(s) da planilha ${input.arquivo}` }, tx);
       return semDono;
-    }, { timeout: 30_000 });
+      // Planilha grande (até 2000 pendências): cabe no tempo da página (maxDuration 120).
+    }, { timeout: 100_000 });
     await apagarArquivos(arquivos);
   }
   return resultados;

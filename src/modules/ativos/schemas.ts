@@ -45,7 +45,7 @@ export const importarAtivosSchema = z.object({
   /** Vai só no último pedaço: a lista inteira do que ficou sem plaqueta. Null = ainda não mexe na lista. */
   pendencias: z
     .array(z.object({ nome: z.string().trim().min(1).max(200), tipoId: z.string().min(1).nullable(), motivo: z.enum(MOTIVOS), lida: curto, linha: z.number().int().min(1), ...daLinha }))
-    .max(300)
+    .max(2000)
     .nullable(),
 });
 export type ImportarAtivosInput = z.infer<typeof importarAtivosSchema>;

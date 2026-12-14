@@ -11,8 +11,8 @@ import { SelectBox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { useServerMessage, useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
-import { conciliarPlaqueta, plaquetaPadrao, reconhecerBase, reconhecerEstado, reconhecerTipo, semNumero, type Motivo } from "@/modules/ativos/importacao-rules";
-import { lerPlanilhaAtivos, PlanilhaInvalida } from "@/modules/ativos/planilha";
+import { baseDaAba, conciliarPlaqueta, plaquetaPadrao, reconhecerBase, reconhecerEstado, reconhecerTipo, semNumero, type Motivo } from "@/modules/ativos/importacao-rules";
+import { lerAbasAtivos, PlanilhaInvalida } from "@/modules/ativos/planilha";
 import { normalizarPlaqueta, type AtivoEstado } from "@/modules/ativos/rules";
 import { conferirPlaquetasAction, importarAtivosAction } from "../actions";
 import { criarLeitorDeFotos } from "./ler-fotos";
@@ -38,7 +38,7 @@ type Item = {
   fotos: { blob: Blob; url: string }[];
   mudarBase: boolean;
 };
-export type Planilha = { key: string; arquivo: string; baseLida: string; responsavel: string; baseId: string; itens: Item[] };
+export type Planilha = { key: string; /** Arquivo escolhido (a lista do topo é por arquivo). */ origem: string; arquivo: string; baseLida: string; responsavel: string; baseId: string; itens: Item[] };
 type Situacao = { tipo: "pendencia"; motivo: Motivo; onde?: undefined } | { tipo: "novo" | "atualizar" | "outraBase" | "preso"; onde?: NoSistema };
 
 const PEDACO = 20;
@@ -82,7 +82,7 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
     // Lista do topo: o que já está na tela fica como "lida"; os novos entram na fila.
     mudarImportacao((e) => ({
       arquivos: [
-        ...e.planilhas.filter((p) => !arquivos.some((a) => a.name === p.key)).map((p): Arquivo => ({ nome: p.key, estado: "lida", total: p.itens.length })),
+        ...e.arquivos.filter((a) => a.estado === "lida" && e.planilhas.some((p) => p.origem === a.nome) && !arquivos.some((x) => x.name === a.nome)),
         ...arquivos.map((a): Arquivo => ({ nome: a.name, estado: "fila" })),
       ],
     }));
@@ -91,43 +91,52 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
       try {
         marcarArquivo(arquivo.name, { estado: "lendo" });
         setProgresso(t("ativos.importar.abrindo", { arquivo: arquivo.name }));
-        const p = lerPlanilhaAtivos(new Uint8Array(await arquivo.arrayBuffer()));
-        const itens: Item[] = [];
-        for (const [n, l] of p.linhas.entries()) {
-          setProgresso(t("ativos.importar.lendo", { arquivo: arquivo.name, n: n + 1, total: p.linhas.length }));
-          marcarArquivo(arquivo.name, { n: n + 1, total: p.linhas.length });
-          const fotos: Item["fotos"] = [];
-          const qrs: string[] = [];
-          for (const caminho of l.fotos.slice(0, 3)) {
-            const bytes = p.foto(caminho);
-            // Já confirmou com uma foto: as outras só são reduzidas.
-            const f = bytes && (await leitor(bytes, conciliarPlaqueta(l.plaqueta, qrs).foto !== "CONFIRMADA"));
-            if (!f) continue;
-            fotos.push({ blob: f.blob, url: URL.createObjectURL(f.blob) });
-            if (f.qr) qrs.push(f.qr);
+        const abas = lerAbasAtivos(new Uint8Array(await arquivo.arrayBuffer()));
+        const totalArquivo = abas.reduce((s, a) => s + a.linhas.length, 0);
+        let feitos = 0;
+        for (const p of abas) {
+          // Arquivo com várias abas de inventário (uma por base): cada aba vira uma planilha na tela.
+          const nome = abas.length > 1 ? `${arquivo.name} · ${p.aba}` : arquivo.name;
+          const itens: Item[] = [];
+          for (const l of p.linhas) {
+            feitos += 1;
+            setProgresso(t("ativos.importar.lendo", { arquivo: nome, n: feitos, total: totalArquivo }));
+            marcarArquivo(arquivo.name, { n: feitos, total: totalArquivo });
+            const fotos: Item["fotos"] = [];
+            const qrs: string[] = [];
+            for (const caminho of l.fotos.slice(0, 3)) {
+              const bytes = p.foto(caminho);
+              // Já confirmou com uma foto: as outras só são reduzidas.
+              const f = bytes && (await leitor(bytes, conciliarPlaqueta(l.plaqueta, qrs).foto !== "CONFIRMADA"));
+              if (!f) continue;
+              fotos.push({ blob: f.blob, url: URL.createObjectURL(f.blob) });
+              if (f.qr) qrs.push(f.qr);
+            }
+            itens.push({
+              key: `${nome}#${l.linha}`,
+              linha: l.linha,
+              nome: l.nome.slice(0, 200),
+              lida: l.plaqueta.slice(0, 300),
+              ...conciliarPlaqueta(l.plaqueta, qrs),
+              tipoId: reconhecerTipo(l.nome, tipos)?.id ?? "",
+              serie: opcional(l.serie),
+              local: opcional(l.local),
+              estado: reconhecerEstado(l.estado),
+              observacao: opcional(l.observacao),
+              fotos,
+              mudarBase: false,
+            });
           }
-          itens.push({
-            key: `${arquivo.name}#${l.linha}`,
-            linha: l.linha,
-            nome: l.nome.slice(0, 200),
-            lida: l.plaqueta.slice(0, 300),
-            ...conciliarPlaqueta(l.plaqueta, qrs),
-            tipoId: reconhecerTipo(l.nome, tipos)?.id ?? "",
-            serie: opcional(l.serie),
-            local: opcional(l.local),
-            estado: reconhecerEstado(l.estado),
-            observacao: opcional(l.observacao),
-            fotos,
-            mudarBase: false,
-          });
+          const baseLida = p.base || baseDaAba(p.aba);
+          const base = reconhecerBase(baseLida, `${arquivo.name} ${p.aba} ${p.titulo}`, bases);
+          const lida: Planilha = { key: nome, origem: arquivo.name, arquivo: nome.slice(0, 200), baseLida, responsavel: p.responsavel, baseId: base?.id ?? "", itens };
+          lidas.push(lida);
+          // Confere no sistema antes de mostrar, para a situação de cada item já vir certa.
+          await conferir(itens.map((i) => i.plaqueta)).catch(() => erros.push(t("ativos.importar.erroEnvio")));
+          // Já aparece na tela enquanto as próximas são lidas.
+          setPlanilhas((ps) => [...ps.filter((x) => x.key !== lida.key), lida]);
         }
-        const lida: Planilha = { key: arquivo.name, arquivo: arquivo.name.slice(0, 200), baseLida: p.base, responsavel: p.responsavel, baseId: reconhecerBase(p.base, arquivo.name, bases)?.id ?? "", itens };
-        lidas.push(lida);
-        // Confere no sistema antes de mostrar, para a situação de cada item já vir certa.
-        await conferir(itens.map((i) => i.plaqueta)).catch(() => erros.push(t("ativos.importar.erroEnvio")));
-        // Já aparece na tela enquanto as próximas são lidas.
-        setPlanilhas((ps) => [...ps.filter((x) => x.key !== lida.key), lida]);
-        marcarArquivo(arquivo.name, { estado: "lida", n: itens.length, total: itens.length });
+        marcarArquivo(arquivo.name, { estado: "lida", n: totalArquivo, total: totalArquivo, abas: abas.length });
       } catch (e) {
         marcarArquivo(arquivo.name, { estado: "erro" });
         erros.push(`${arquivo.name}: ${t(e instanceof PlanilhaInvalida && e.message === "modelo" ? "ativos.importar.erroModelo" : "ativos.importar.erroArquivo")}`);
@@ -189,14 +198,14 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
         const fila = [...gravaveis, ...pendentes];
         const quantos = fila.length;
         setProgresso(t("ativos.importar.enviando", { arquivo: p.arquivo, n: 0, total: quantos }));
-        marcarArquivo(p.key, { estado: "gravando", n: 0, total: quantos });
+        marcarArquivo(p.origem, { estado: "gravando", n: 0, total: quantos });
         await Promise.all(
           Array.from({ length: ENVIOS_JUNTOS }, async () => {
             for (let x = fila.shift(); x; x = fila.shift()) {
               // Ativo que já tem foto fica com a dele: não manda de novo.
               ids.set(x.i.key, x.s.onde?.temFoto ? [] : await enviarFotos(x.i));
               setProgresso(t("ativos.importar.enviando", { arquivo: p.arquivo, n: ids.size, total: quantos }));
-              marcarArquivo(p.key, { n: ids.size });
+              marcarArquivo(p.origem, { n: ids.size });
             }
           }),
         );
@@ -224,7 +233,8 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
         for (const i of p.itens) for (const f of i.fotos) URL.revokeObjectURL(f.url);
         // Planilha pronta sai da tela: se a próxima falhar, esta não é enviada de novo.
         setPlanilhas((ps) => ps.filter((x) => x.key !== p.key));
-        marcarArquivo(p.key, { estado: "gravada" });
+        // Arquivo com várias abas só fica "gravada" quando a última aba dele termina.
+        if (!planilhas.some((x) => x.origem === p.origem && x.key !== p.key && planilhas.indexOf(x) > planilhas.indexOf(p))) marcarArquivo(p.origem, { estado: "gravada" });
       }
     } catch (e) {
       falhou = true;
@@ -286,6 +296,7 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
                   <span className="min-w-0 flex-1 truncate">{a.nome}</span>
                   <span className={cn("shrink-0 text-xs", a.estado === "erro" ? "text-destructive" : "text-muted-foreground")}>
                     {t(`ativos.importar.situacaoArquivo.${a.estado}`, { n: a.n ?? 0, total: a.total ?? 0 })}
+                    {a.estado === "lida" && (a.abas ?? 1) > 1 && ` · ${t("ativos.importar.abas", { n: a.abas ?? 1 })}`}
                   </span>
                 </li>
               ))}
@@ -348,7 +359,12 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
               <FileSpreadsheet className="size-5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 break-words">{p.arquivo}</span>
-              <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" disabled={ocupado} aria-label={t("ativos.importar.tirar")} onClick={() => mudarImportacao((e) => ({ planilhas: e.planilhas.filter((x) => x.key !== p.key), arquivos: e.arquivos.filter((x) => x.nome !== p.key) }))}>
+              <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" disabled={ocupado} aria-label={t("ativos.importar.tirar")} onClick={() =>
+                  mudarImportacao((e) => {
+                    const resto = e.planilhas.filter((x) => x.key !== p.key);
+                    return { planilhas: resto, arquivos: e.arquivos.filter((x) => x.nome !== p.origem || resto.some((r) => r.origem === p.origem)) };
+                  })
+                }>
                 <X />
               </Button>
             </CardTitle>

@@ -1873,6 +1873,7 @@ export const ptBR = {
       vazio: "Nenhum ativo encontrado.",
     },
     importar: {
+      abas: "{n} abas (uma por base)",
       situacaoArquivo: {
         fila: "na fila",
         lendo: "lendo {n} de {total}",

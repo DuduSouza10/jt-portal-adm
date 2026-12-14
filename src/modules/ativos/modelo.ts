@@ -15,7 +15,7 @@ const CINZA = "#6b6b75";
 export const ESTADOS_MODELO = ["Novo", "Bom", "Regular", "Em manutenção", "Sucata"];
 const LINHAS = 150;
 const COLUNAS = [
-  { titulo: "ATIVO / 资产", largura: 24, obrigatoria: true },
+  { titulo: "ATIVO / 资产", largura: 34, obrigatoria: true },
   { titulo: "PATRIMÔNIO (PLAQUETA) / 资产编号", largura: 24, obrigatoria: true },
   { titulo: "Nº DE SÉRIE / 序列号", largura: 22, obrigatoria: false },
   { titulo: "LOCAL / 位置", largura: 20, obrigatoria: false },
@@ -91,9 +91,9 @@ export type PendenciaPlanilha = { nome: string; tipo: string | null; motivo: str
  */
 export async function montarPendencias(d: { base: string; responsavel: string; data: string; itens: PendenciaPlanilha[] }): Promise<Buffer> {
   const cols = [
-    { titulo: "ATIVO / 资产", largura: 24, vermelho: false },
+    { titulo: "ATIVO / 资产", largura: 30, vermelho: false },
     { titulo: "PATRIMÔNIO (PLAQUETA) / 资产编号 — PREENCHER", largura: 26, vermelho: true },
-    { titulo: "MOTIVO / 原因", largura: 26, vermelho: false },
+    { titulo: "MOTIVO / 原因", largura: 44, vermelho: false },
     { titulo: "Nº DE SÉRIE / 序列号", largura: 22, vermelho: false },
     { titulo: "LOCAL / 位置", largura: 20, vermelho: false },
     { titulo: "ESTADO / 状态", largura: 14, vermelho: false },
@@ -116,8 +116,8 @@ export async function montarPendencias(d: { base: string; responsavel: string; d
     sheet: "Pendências 待处理",
     data: [
       [celula(`Ativos sem plaqueta — ${d.base}`, { fontWeight: "bold", fontSize: 16, textColor: VERMELHO, height: 28 })],
-      [celula(`Estes ${d.itens.length} ativo(s) ficaram sem a etiqueta de patrimônio no inventário. Coloque a etiqueta em cada um, anote o número na coluna PATRIMÔNIO e devolva esta planilha.`, { wrap: true, height: 34 })],
-      [celula("以下资产在盘点中缺少资产标签。请为每项贴上标签，在“资产编号”列填写编号，并交回此表。", { textColor: CINZA })],
+      [celula(`Estes ${d.itens.length} ativo(s) ficaram sem a etiqueta de patrimônio no inventário. Coloque a etiqueta em cada um, anote o número na coluna PATRIMÔNIO e devolva esta planilha.`, { columnSpan: 9, wrap: true, height: 34 }), ...Array(8).fill(null)],
+      [celula("以下资产在盘点中缺少资产标签。请为每项贴上标签，在“资产编号”列填写编号，并交回此表。", { textColor: CINZA, columnSpan: 9 }), ...Array(8).fill(null)],
       [],
       [celula("BASE / 站点", { fontWeight: "bold" }), celula(d.base, borda)],
       [celula("RESPONSÁVEL / 负责人", { fontWeight: "bold" }), celula(d.responsavel, borda)],
