@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abaDe, ehLacre, ABAS, cancelarItemError, editarQuantidadeError, etapasParaVoltar, formatNumber, parseScan, planQuantities, tipoPedidoFranquia, totalDaAba, transitionError, voltarError } from "./rules";
+import { abaDe, ehLacre, ABAS, cancelarItemError, editarQuantidadeError, etapasParaVoltar, formatNumber, linkDoQr, parseScan, planQuantities, tipoPedidoFranquia, totalDaAba, transitionError, voltarError } from "./rules";
 import { lacreDaFranquia } from "./rules";
 
 describe("transitionError (S4)", () => {
@@ -24,6 +24,10 @@ describe("transitionError (S4)", () => {
 describe("parseScan", () => {
   it("lê o link do QR da guia", () => {
     expect(parseScan("https://portal/solicitacoes/cmabc1234567890")).toEqual({ id: "cmabc1234567890" });
+  });
+  it("lê o QR novo, que abre a Expedição", () => {
+    expect(parseScan(linkDoQr("https://portal", "cmabc1234567890"))).toEqual({ id: "cmabc1234567890" });
+    expect(parseScan("https://portal/expedicao?regional=SPN&pedido=cmabc1234567890")).toEqual({ id: "cmabc1234567890" });
   });
   it("lê o número em vários formatos", () => {
     expect(parseScan("SOL-000123")).toEqual({ number: 123 });

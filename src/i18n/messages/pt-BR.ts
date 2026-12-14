@@ -996,6 +996,7 @@ export const ptBR = {
       imprimirGuia: "Imprimir guia",
       pedidoEnviado: "Pedido enviado. Acompanhe o andamento por aqui.",
       parcialAviso: "Parcial: separado com menos que o aprovado.",
+      enviarPelaExpedicao: "Enviar pela Expedição",
       atendidaPor: "Atendida por {code}",
       col: { insumo: "Insumo", pedido: "Pedido", aprovado: "Aprovado", separado: "Separado" },
       observacao: "Observação:",

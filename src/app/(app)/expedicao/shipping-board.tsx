@@ -107,6 +107,24 @@ export function ShippingBoard({
   const chosen = selected.map((id) => byId.get(id)).filter((o): o is ReadyOrder => !!o);
 
   const add = (ids: string[]) => setSelected((s) => [...new Set([...s, ...ids])]);
+  // Abriu pelo QR do papel de envio (?pedido=) e o pedido não está pronto para carregar: diz o porquê
+  // (ex.: ainda em separação). Se ficou pronto agora há pouco, entra na lista.
+  useEffect(() => {
+    if (!preselect || ready.some((o) => o.id === preselect)) return;
+    let vivo = true;
+    lookupScanAction(`/solicitacoes/${preselect}`).then((r) => {
+      if (!vivo) return;
+      if (r.ok) {
+        setSelected((s) => [...new Set([...s, r.id])]);
+        router.refresh();
+      } else setScanError(tm(r.error));
+    });
+    return () => {
+      vivo = false;
+    };
+    // Só na abertura da tela.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preselect]);
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const focusScan = () => {
     setTimeout(() => scanRef.current?.focus(), 0);

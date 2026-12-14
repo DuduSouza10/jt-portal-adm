@@ -122,10 +122,16 @@ export type ScanCode = { id: string } | { number: number } | null;
  * Interpreta o que o leitor (ou a digitação) entregou na tela da expedição.
  * O QR da guia traz o link do pedido (".../solicitacoes/<id>"); também aceita "SOL-000123", "SOL123" ou "123".
  */
+/**
+ * Endereço do QR do papel de envio e da guia: abre a Expedição com o pedido já na lista para enviar (pedido do Diogo,
+ * 2026-12-14). Quem não é da expedição cai na página do pedido. Papel antigo (/solicitacoes/<id>) continua valendo.
+ */
+export const linkDoQr = (appUrl: string, id: string) => `${appUrl}/expedicao?pedido=${id}`;
+
 export function parseScan(raw: string): ScanCode {
   const text = raw.trim();
   if (!text) return null;
-  const link = text.match(/\/solicitacoes\/([A-Za-z0-9_-]{10,})/);
+  const link = text.match(/\/solicitacoes\/([A-Za-z0-9_-]{10,})/) ?? text.match(/\/expedicao\?(?:[^#]*&)?pedido=([A-Za-z0-9_-]{10,})/);
   if (link) return { id: link[1] };
   const num = text.toUpperCase().match(/^(?:SOL-?)?0*(\d{1,9})$/);
   if (num && Number(num[1]) > 0) return { number: Number(num[1]) };

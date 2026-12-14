@@ -115,6 +115,13 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
         <PriorityBadge priority={s.priority} />
         {s.partial && <span className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.parcialAviso")}</span>}
         {s.almoxarifado && <span className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.atendidaPor", { code: s.almoxarifado.code })}</span>}
+        {s.status === "SEPARADA" && can(user, "expedicao.enviar") && (
+          <Button asChild size="sm" className="ml-auto">
+            <Link href={`/expedicao?pedido=${s.id}`}>
+              <Truck /> {t("solicitacoes.detalhe.enviarPelaExpedicao")}
+            </Link>
+          </Button>
+        )}
       </div>
 
       {/* Linha de progresso: o que a base acompanha (E9). */}

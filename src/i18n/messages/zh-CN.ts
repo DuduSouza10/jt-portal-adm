@@ -999,6 +999,7 @@ export const zhCN: Messages = {
       imprimirGuia: "打印拣货单",
       pedidoEnviado: "申领单已提交，可在此跟踪进度。",
       parcialAviso: "部分拣货：拣货数量少于批准数量。",
+      enviarPelaExpedicao: "去发货页面发货",
       atendidaPor: "由 {code} 供货",
       col: { insumo: "产品", pedido: "申领", aprovado: "批准", separado: "已拣" },
       observacao: "备注：",
