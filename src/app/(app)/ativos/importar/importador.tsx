@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Download, FileSpreadsheet, TriangleAlert, Upload, X } from "lucide-react";
+import { CheckCircle2, Clock, Download, FileSpreadsheet, LoaderCircle, TriangleAlert, Upload, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { lerPlanilhaAtivos, PlanilhaInvalida } from "@/modules/ativos/planilha";
 import { normalizarPlaqueta, type AtivoEstado } from "@/modules/ativos/rules";
 import { conferirPlaquetasAction, importarAtivosAction } from "../actions";
 import { criarLeitorDeFotos } from "./ler-fotos";
-import { campo, mudarImportacao, naTelaDeImportar, useImportacao } from "./importacao-store";
+import { campo, marcarArquivo, mudarImportacao, naTelaDeImportar, useImportacao, type Arquivo } from "./importacao-store";
 
 type Tipo = { id: string; nome: string };
 type Base = { id: string; code: string; name: string };
@@ -61,7 +61,7 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
   const tm = useServerMessage();
   const entrada = useRef<HTMLInputElement>(null);
   // O estado mora fora da tela (importacao-store): trocar de tela no meio não interrompe a leitura nem a gravação.
-  const { planilhas, noSistema, progresso, avisos, fim } = useImportacao();
+  const { arquivos, planilhas, noSistema, progresso, avisos, fim } = useImportacao();
   const [setPlanilhas, setNoSistema, setProgresso, setAvisos, setFim] = [campo("planilhas"), campo("noSistema"), campo("progresso"), campo("avisos"), campo("fim")];
   const [soPendencias, setSoPendencias] = useState(false);
   // Voltou para a importação: o balão das outras telas já não precisa avisar.
@@ -79,14 +79,23 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
     setFim(null);
     const erros: string[] = [];
     const lidas: Planilha[] = [];
+    // Lista do topo: o que já está na tela fica como "lida"; os novos entram na fila.
+    mudarImportacao((e) => ({
+      arquivos: [
+        ...e.planilhas.filter((p) => !arquivos.some((a) => a.name === p.key)).map((p): Arquivo => ({ nome: p.key, estado: "lida", total: p.itens.length })),
+        ...arquivos.map((a): Arquivo => ({ nome: a.name, estado: "fila" })),
+      ],
+    }));
     const leitor = await criarLeitorDeFotos();
     for (const arquivo of arquivos) {
       try {
+        marcarArquivo(arquivo.name, { estado: "lendo" });
         setProgresso(t("ativos.importar.abrindo", { arquivo: arquivo.name }));
         const p = lerPlanilhaAtivos(new Uint8Array(await arquivo.arrayBuffer()));
         const itens: Item[] = [];
         for (const [n, l] of p.linhas.entries()) {
           setProgresso(t("ativos.importar.lendo", { arquivo: arquivo.name, n: n + 1, total: p.linhas.length }));
+          marcarArquivo(arquivo.name, { n: n + 1, total: p.linhas.length });
           const fotos: Item["fotos"] = [];
           const qrs: string[] = [];
           for (const caminho of l.fotos.slice(0, 3)) {
@@ -112,17 +121,18 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
             mudarBase: false,
           });
         }
-        lidas.push({ key: arquivo.name, arquivo: arquivo.name.slice(0, 200), baseLida: p.base, responsavel: p.responsavel, baseId: reconhecerBase(p.base, arquivo.name, bases)?.id ?? "", itens });
+        const lida: Planilha = { key: arquivo.name, arquivo: arquivo.name.slice(0, 200), baseLida: p.base, responsavel: p.responsavel, baseId: reconhecerBase(p.base, arquivo.name, bases)?.id ?? "", itens };
+        lidas.push(lida);
+        // Confere no sistema antes de mostrar, para a situação de cada item já vir certa.
+        await conferir(itens.map((i) => i.plaqueta)).catch(() => erros.push(t("ativos.importar.erroEnvio")));
+        // Já aparece na tela enquanto as próximas são lidas.
+        setPlanilhas((ps) => [...ps.filter((x) => x.key !== lida.key), lida]);
+        marcarArquivo(arquivo.name, { estado: "lida", n: itens.length, total: itens.length });
       } catch (e) {
+        marcarArquivo(arquivo.name, { estado: "erro" });
         erros.push(`${arquivo.name}: ${t(e instanceof PlanilhaInvalida && e.message === "modelo" ? "ativos.importar.erroModelo" : "ativos.importar.erroArquivo")}`);
       }
     }
-    try {
-      await conferir(lidas.flatMap((p) => p.itens.map((i) => i.plaqueta)));
-    } catch {
-      erros.push(t("ativos.importar.erroEnvio"));
-    }
-    setPlanilhas((ps) => [...ps.filter((p) => !lidas.some((l) => l.key === p.key)), ...lidas]);
     setAvisos(erros);
     setProgresso("");
     if (!naTelaDeImportar() && lidas.length) mudarImportacao({ aviso: "lidas" });
@@ -179,12 +189,14 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
         const fila = [...gravaveis, ...pendentes];
         const quantos = fila.length;
         setProgresso(t("ativos.importar.enviando", { arquivo: p.arquivo, n: 0, total: quantos }));
+        marcarArquivo(p.key, { estado: "gravando", n: 0, total: quantos });
         await Promise.all(
           Array.from({ length: ENVIOS_JUNTOS }, async () => {
             for (let x = fila.shift(); x; x = fila.shift()) {
               // Ativo que já tem foto fica com a dele: não manda de novo.
               ids.set(x.i.key, x.s.onde?.temFoto ? [] : await enviarFotos(x.i));
               setProgresso(t("ativos.importar.enviando", { arquivo: p.arquivo, n: ids.size, total: quantos }));
+              marcarArquivo(p.key, { n: ids.size });
             }
           }),
         );
@@ -212,6 +224,7 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
         for (const i of p.itens) for (const f of i.fotos) URL.revokeObjectURL(f.url);
         // Planilha pronta sai da tela: se a próxima falhar, esta não é enviada de novo.
         setPlanilhas((ps) => ps.filter((x) => x.key !== p.key));
+        marcarArquivo(p.key, { estado: "gravada" });
       }
     } catch (e) {
       falhou = true;
@@ -254,6 +267,32 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
           </div>
         </CardContent>
       </Card>
+
+      {arquivos.length > 0 && (
+        <Card>
+          <CardContent>
+            <ul className="divide-y text-sm">
+              {arquivos.map((a) => (
+                <li key={a.nome} className="flex items-center gap-2 py-1.5">
+                  {a.estado === "lendo" || a.estado === "gravando" ? (
+                    <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
+                  ) : a.estado === "fila" ? (
+                    <Clock className="size-4 shrink-0 text-muted-foreground" />
+                  ) : a.estado === "erro" ? (
+                    <TriangleAlert className="size-4 shrink-0 text-destructive" />
+                  ) : (
+                    <CheckCircle2 className="size-4 shrink-0 text-success" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">{a.nome}</span>
+                  <span className={cn("shrink-0 text-xs", a.estado === "erro" ? "text-destructive" : "text-muted-foreground")}>
+                    {t(`ativos.importar.situacaoArquivo.${a.estado}`, { n: a.n ?? 0, total: a.total ?? 0 })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       {avisos.map((a) => (
         <Alert key={a} variant="destructive">
@@ -309,7 +348,7 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
               <FileSpreadsheet className="size-5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 break-words">{p.arquivo}</span>
-              <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" disabled={ocupado} aria-label={t("ativos.importar.tirar")} onClick={() => setPlanilhas((ps) => ps.filter((x) => x.key !== p.key))}>
+              <Button type="button" variant="ghost" size="icon-sm" className="ml-auto" disabled={ocupado} aria-label={t("ativos.importar.tirar")} onClick={() => mudarImportacao((e) => ({ planilhas: e.planilhas.filter((x) => x.key !== p.key), arquivos: e.arquivos.filter((x) => x.nome !== p.key) }))}>
                 <X />
               </Button>
             </CardTitle>
