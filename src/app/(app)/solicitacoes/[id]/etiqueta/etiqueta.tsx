@@ -44,7 +44,7 @@ function useCabeNaFolha() {
 }
 
 /** Formulário (só na tela) + a folha, que é a única coisa que sai na impressão. */
-export function EtiquetaEnvio({ inicial }: { inicial: Omit<Campos, "dataHora"> }) {
+export function EtiquetaEnvio({ inicial, qr }: { inicial: Omit<Campos, "dataHora">; /** QR do pedido (o mesmo da guia), em data URL. */ qr: string }) {
   const t = useT();
   const [c, setC] = useState<Campos>(() => ({ ...inicial, dataHora: agora() }));
   const folha = useCabeNaFolha();
@@ -88,7 +88,11 @@ export function EtiquetaEnvio({ inicial }: { inicial: Omit<Campos, "dataHora"> }
               Diogo, 2026-12-14). A margem negativa devolve a folga entre os blocos (a folha não cresce). */}
           <div className="-mb-[5cqw] flex items-center justify-between self-stretch print:mb-0">
             <LogoImpressao className="h-[3.4cqw] print:h-[10mm]" />
-            {c.numero.trim() && <p className="font-mono text-[3.6cqw] leading-none print:text-[26pt]">{c.numero.trim()}</p>}
+            <div className="flex items-center gap-[1.4cqw] print:gap-[4mm]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={qr} alt={t("solicitacoes.etiqueta.qrAlt")} className="size-[6.7cqw] print:size-[20mm]" />
+              {c.numero.trim() && <p className="font-mono text-[3.6cqw] leading-none print:text-[26pt]">{c.numero.trim()}</p>}
+            </div>
           </div>
           <p>
             {t("solicitacoes.etiqueta.de")}: {linha(c.deNome, c.deLocal)}

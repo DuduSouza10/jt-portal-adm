@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import QRCode from "qrcode";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
 import { getT } from "@/i18n/server";
@@ -30,6 +31,10 @@ export default async function EtiquetaPage(
   const separou = [...s.eventos]
     .reverse()
     .find((e) => e.toStatus === "SEPARADA")?.actor?.name;
+  // O mesmo QR da guia de separação: a Expedição bipa o papel e o pedido entra no envio (pedido do Diogo, 2026-12-14).
+  const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+  const svg = await QRCode.toString(`${appUrl}/solicitacoes/${s.id}`, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
+  const qr = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   return (
     <div className="space-y-3">
       <div className="print:hidden">
@@ -39,6 +44,7 @@ export default async function EtiquetaPage(
         />
       </div>
       <EtiquetaEnvio
+        qr={qr}
         inicial={{
           numero: formatNumber(s.number),
           deNome: (separou ?? user.name).toUpperCase(),
