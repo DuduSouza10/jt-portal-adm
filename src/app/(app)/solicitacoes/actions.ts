@@ -19,6 +19,7 @@ import {
 } from "@/modules/solicitacoes/schemas";
 import * as svc from "@/modules/solicitacoes/service";
 import { flushFeishuSoon } from "@/lib/feishu/flush";
+import { getPedidoSettings, savePedidoSettings } from "@/lib/settings";
 
 const form = (f: FormData) => Object.fromEntries(f);
 
@@ -173,5 +174,16 @@ export async function apagarComentarioAction(eventoId: string): Promise<FormStat
   const user = await requireUser();
   const r = await runAction("solicitacao.apagarMensagem", () => svc.apagarComentario(user, String(eventoId)));
   revalidatePath("/solicitacoes", "layout");
+  return r;
+}
+
+/** Liga ou desliga a trava de estoque dos pedidos (S11). Quem pode editar as configurações. */
+export async function alternarTravaEstoqueAction(ligada: boolean): Promise<FormState> {
+  const user = await requirePermission("configuracoes.editar");
+  const r = await runAction("configuracao.pedidos", async () => {
+    await savePedidoSettings(user, { ...(await getPedidoSettings()), travaEstoque: !!ligada });
+  });
+  revalidatePath("/solicitacoes", "layout");
+  revalidatePath("/admin/configuracoes");
   return r;
 }

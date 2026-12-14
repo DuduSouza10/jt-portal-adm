@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Ban, CircleCheck, Clock, Layers, PackageCheck, PackageOpen, Search, Send, Truck } from "lucide-react";
+import { Ban, CircleCheck, Clock, Layers, LockOpen, PackageCheck, PackageOpen, Search, Send, Truck } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CurrentUser } from "@/lib/auth/session";
 import { can } from "@/lib/permissions/check";
 import { fmtDateTime } from "@/lib/format";
 import { formatDuration } from "@/lib/sla";
+import { getPedidoSettings } from "@/lib/settings";
 import { getT } from "@/i18n/server";
 import { abaDe, ABAS, formatNumber, totalDaAba, type AbaKey } from "@/modules/solicitacoes/rules";
 import { basesParaPedir, contagemPorStatus, listSolicitacoes, PAGE_SIZE } from "@/modules/solicitacoes/queries";
@@ -12,12 +13,14 @@ import { Abas, type Aba } from "@/components/abas";
 import { FiltroForm } from "@/components/filtro-form";
 import { Pagination, pageParam, param } from "@/components/pagination";
 import { EmptyState, PageHeader } from "@/components/page-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SelectBox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PriorityBadge, StatusBadge } from "./badges";
+import { TravaEstoqueBotao } from "./trava-estoque";
 
 const ICONE: Record<AbaKey, Aba["icon"]> = {
   abertas: Layers,
@@ -60,10 +63,11 @@ export async function SolicitacoesLista({
   const texto = !ehNumero && qRaw?.trim() ? qRaw.trim().slice(0, 60) : undefined;
   const page = pageParam(sp);
   const filtro = { baseId, regionalId, q, texto, soFranquias, tipo };
-  const [bases, porStatus, { rows, total, agora }] = await Promise.all([
+  const [bases, porStatus, { rows, total, agora }, pedidos] = await Promise.all([
     basesParaPedir(user).then((l) => (soFranquias ? l.filter((b) => b.type === "FRANQUIA") : l)),
     contagemPorStatus(user, filtro),
     listSolicitacoes(user, { ...filtro, status: aba.statuses, page }),
+    getPedidoSettings(),
   ]);
   // Regionais do alcance de quem vê (vêm das bases que ele enxerga).
   const regionais = [...new Map(bases.map((b) => [b.regional.id, b.regional])).values()].sort((a, b) => a.code.localeCompare(b.code));
@@ -107,6 +111,7 @@ export async function SolicitacoesLista({
           description={t("solicitacoes.descricao")}
           actions={
             <>
+              {can(user, "configuracoes.editar") && <TravaEstoqueBotao ligada={pedidos.travaEstoque} />}
               {can(user, "solicitacoes.aprovar") && (
                 <Button asChild variant="outline">
                   <Link href="/solicitacoes/ciclos">{t("ciclos.titulo")}</Link>
@@ -120,6 +125,13 @@ export async function SolicitacoesLista({
             </>
           }
         />
+      )}
+
+      {!pedidos.travaEstoque && can(user, "solicitacoes.aprovar") && (
+        <Alert>
+          <LockOpen />
+          <AlertDescription className="text-foreground">{t("solicitacoes.trava.aviso")}</AlertDescription>
+        </Alert>
       )}
 
       <Abas items={abas} label={t("solicitacoes.abas.nav")} />

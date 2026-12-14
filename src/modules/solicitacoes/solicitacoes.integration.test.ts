@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth/session";
 import { lancarEntrada } from "@/modules/estoque/service";
+import { getPedidoSettings, savePedidoSettings } from "@/lib/settings";
 import { aprovar, cancelar, cancelarItem, criar, editarQuantidade, enviarLote, iniciarSeparacao, lookupParaEnvio, receber, recusar, separar } from "./service";
 
 const tag = `S${Date.now().toString(36).toUpperCase()}`;
@@ -167,6 +168,35 @@ describe("fluxo completo", () => {
     expect(await status(s.id)).toBe("PENDENTE");
     await recusar(gestor(), s.id, "sem estoque");
     expect(await status(s.id)).toBe("RECUSADA");
+  });
+
+  it("trava de estoque desligada: pede e aprova acima do saldo; o envio só passa com o estoque lançado", async () => {
+    const antes = await getPedidoSettings();
+    const p5 = (await db.produto.create({ data: { code: `${tag}-P5`, name: "Produto 5" } })).id;
+    await lancarEntrada(actor({}), { baseId: almox, document: "NF5", reason: null, itens: [{ produtoId: p5, quantity: 3 }] });
+    try {
+      await savePedidoSettings(actor({ id: userId }), { ...antes, travaEstoque: false });
+      const s = await criar(basePerfil(), { baseId: base, priority: "NORMAL", peopleCount: 5, notes: null, itens: [{ produtoId: p5, quantity: 20 }] });
+      await aprovar(gestor(), { id: s.id, almoxarifadoId: almox, quantidades: {}, note: null });
+      expect(await bal(p5)).toMatchObject({ quantity: 3, reserved: 20 }); // disponível negativo: aparece em "insumos em falta"
+      await iniciarSeparacao(almoxPerfil(), s.id);
+      await separar(almoxPerfil(), { id: s.id, quantidades: {} });
+      // Estoque ainda não lançado: o envio é recusado (o saldo nunca fica negativo).
+      const falhou = await enviarLote(expedicao(), { ids: [s.id], tripId: "VIAGEM-TRAVA", volumes: 1, shippingNotes: null }, photo);
+      expect(falhou.failed).toHaveLength(1);
+      expect(await status(s.id)).toBe("SEPARADA");
+      // Conferiu e lançou: agora vai.
+      await lancarEntrada(actor({}), { baseId: almox, document: "NF5b", reason: null, itens: [{ produtoId: p5, quantity: 17 }] });
+      const r = await enviarLote(expedicao(), { ids: [s.id], tripId: "VIAGEM-TRAVA", volumes: 1, shippingNotes: null }, photo);
+      expect(r.failed).toHaveLength(0);
+      expect(await bal(p5)).toMatchObject({ quantity: 0, reserved: 0 });
+      await receber(basePerfil(), s.id, null); // a base só tem um pedido aberto por vez (S16)
+      // Ligada de novo: volta a recusar acima do saldo.
+      await savePedidoSettings(actor({ id: userId }), { ...antes, travaEstoque: true });
+      await expect(criar(basePerfil(), { baseId: base, priority: "NORMAL", peopleCount: 5, notes: null, itens: [{ produtoId: p5, quantity: 1 }] })).rejects.toThrow(/sem estoque/);
+    } finally {
+      await savePedidoSettings(actor({ id: userId }), antes);
+    }
   });
 
   it("cancelar aprovada devolve a reserva; base não pede para base de fora", async () => {
