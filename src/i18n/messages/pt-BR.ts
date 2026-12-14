@@ -1873,6 +1873,14 @@ export const ptBR = {
       vazio: "Nenhum ativo encontrado.",
     },
     importar: {
+      situacaoArquivo: {
+        fila: "na fila",
+        lendo: "lendo {n} de {total}",
+        lida: "lida · {total} itens · confira abaixo",
+        erro: "não deu para ler",
+        gravando: "gravando {n} de {total}",
+        gravada: "gravada",
+      },
       modelo: "Baixar planilha modelo",
       segundoPlano: "Pode usar as outras telas do sistema enquanto isso. Só não feche nem recarregue esta aba do navegador.",
       flutuante: {

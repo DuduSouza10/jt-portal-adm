@@ -9,7 +9,10 @@ import type { NoSistema, Planilha } from "./importador";
  * Só fechar ou recarregar a aba interrompe (o aviso do navegador pede confirmação).
  */
 export type Fim = { novos: number; atualizados: number; mudaram: number; iguais: number; pendentes: number; erros: string[] };
+/** Situação de cada arquivo escolhido, para a lista do topo. */
+export type Arquivo = { nome: string; estado: "fila" | "lendo" | "lida" | "erro" | "gravando" | "gravada"; n?: number; total?: number };
 export type Estado = {
+  arquivos: Arquivo[];
   planilhas: Planilha[];
   noSistema: Record<string, NoSistema>;
   progresso: string;
@@ -19,7 +22,7 @@ export type Estado = {
   aviso: "lidas" | "gravadas" | null;
 };
 
-const INICIAL: Estado = { planilhas: [], noSistema: {}, progresso: "", avisos: [], fim: null, aviso: null };
+const INICIAL: Estado = { arquivos: [], planilhas: [], noSistema: {}, progresso: "", avisos: [], fim: null, aviso: null };
 let estado = INICIAL;
 const ouvintes = new Set<() => void>();
 
@@ -41,6 +44,11 @@ export function mudarImportacao(patch: Partial<Estado> | ((e: Estado) => Partial
 export function campo<K extends keyof Estado>(k: K) {
   return (v: Estado[K] | ((atual: Estado[K]) => Estado[K])) =>
     mudarImportacao((e) => ({ [k]: typeof v === "function" ? (v as (atual: Estado[K]) => Estado[K])(e[k]) : v }) as Partial<Estado>);
+}
+
+/** Muda a situação de um arquivo da lista. */
+export function marcarArquivo(nome: string, a: Partial<Arquivo>) {
+  mudarImportacao((e) => ({ arquivos: e.arquivos.map((x) => (x.nome === nome ? { ...x, ...a } : x)) }));
 }
 
 /** A tela da importação está aberta agora? (para decidir se o balão avisa quando terminar) */

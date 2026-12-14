@@ -1876,6 +1876,14 @@ export const zhCN: Messages = {
       vazio: "未找到资产。",
     },
     importar: {
+      situacaoArquivo: {
+        fila: "排队中",
+        lendo: "读取中 {n}/{total}",
+        lida: "已读取 · {total} 项 · 请在下方核对",
+        erro: "无法读取",
+        gravando: "保存中 {n}/{total}",
+        gravada: "已保存",
+      },
       modelo: "下载模板表格",
       segundoPlano: "在此期间可以使用系统的其他页面。只是不要关闭或刷新此浏览器标签页。",
       flutuante: {
