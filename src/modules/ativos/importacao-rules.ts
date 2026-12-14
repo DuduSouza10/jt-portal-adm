@@ -80,6 +80,9 @@ export function conciliarPlaqueta(digitada: string, qrs: string[]): Conciliada {
 
 const pedacos = (s: string) => limpar(s).split(/[^A-Z0-9]+/).filter(Boolean);
 
+/** Sobra do nome da aba depois de "Inventário" ("Inventário CGE" → "CGE"). Vazio se a aba não diz a base. */
+export const baseDaAba = (aba: string) => (/^INVENTARIO\b/.test(limpar(aba)) ? limpar(aba).replace(/^INVENTARIO\b[^A-Z0-9]*/, "").replace(/\b(DE|ATIVOS?|20\d\d)\b/g, "").trim() : "");
+
 /** Base da planilha: o campo "BASE" ("AGD -SP", "RAO - 03") ou, se vier em branco, o nome do arquivo. Na dúvida, null. */
 export function reconhecerBase<B extends { code: string }>(campo: string, arquivo: string, bases: B[]): B | null {
   const conjunto = (b: B) => pedacos(b.code);

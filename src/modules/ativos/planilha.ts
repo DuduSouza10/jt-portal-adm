@@ -6,7 +6,7 @@
 import { strFromU8, unzipSync } from "fflate";
 
 export type LinhaPlanilha = { linha: number; nome: string; plaqueta: string; serie: string; local: string; estado: string; observacao: string; fotos: string[] };
-export type PlanilhaAtivos = { base: string; responsavel: string; linhas: LinhaPlanilha[]; /** Bytes de uma foto (só descompacta quando pede). */ foto: (caminho: string) => Uint8Array | null };
+export type PlanilhaAtivos = { /** Nome da aba. */ aba: string; /** Título acima do cabeçalho ("INVENTÁRIO ... MG CGE"), ajuda a achar a base. */ titulo: string; /** Tem coluna de foto. */ comFotos: boolean; base: string; responsavel: string; linhas: LinhaPlanilha[]; /** Bytes de uma foto (só descompacta quando pede). */ foto: (caminho: string) => Uint8Array | null };
 
 export class PlanilhaInvalida extends Error {}
 
@@ -30,7 +30,16 @@ function resolver(de: string, alvo: string) {
   return partes.join("/");
 }
 
+/** Só a primeira aba reconhecida (o modelo do Supply Dock tem uma só). */
 export function lerPlanilhaAtivos(bytes: Uint8Array): PlanilhaAtivos {
+  return lerAbasAtivos(bytes)[0];
+}
+
+/**
+ * Todas as abas de inventário do arquivo ("Inventário CGE", "Inventário CHV"...), uma planilha por aba. Se alguma aba
+ * tem coluna de foto, as abas sem foto (ex.: "Cadastro de ativos", a lista geral) ficam de fora.
+ */
+export function lerAbasAtivos(bytes: Uint8Array): PlanilhaAtivos[] {
   let zip: Record<string, Uint8Array>;
   try {
     zip = unzipSync(bytes, { filter: (f) => /\.(xml|rels)$/i.test(f.name) });
@@ -49,7 +58,14 @@ export function lerPlanilhaAtivos(bytes: Uint8Array): PlanilhaAtivos {
     todos(m[1].replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, ""), /<(?:\w+:)?t\b[^>]*>([\s\S]*?)<\/(?:\w+:)?t>/g).map((t) => texto(t[1])).join(""),
   );
 
-  for (const folha of Object.keys(zip).filter((n) => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort()) {
+  // Nome de cada aba, na ordem do arquivo.
+  const relLivro = relacoes("xl/workbook.xml");
+  const nomes = new Map(todos(xml("xl/workbook.xml"), /<(?:\w+:)?sheet\b([^>]*)>/g).map((m) => [relLivro.get(attr(m[1], "r:id") ?? "")?.alvo ?? "", attr(m[1], "name") ?? ""]));
+  const ordem = [...nomes.keys()].filter((n) => zip[n]);
+  const folhas = ordem.length ? ordem : Object.keys(zip).filter((n) => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort();
+  const abas: PlanilhaAtivos[] = [];
+
+  for (const folha of folhas) {
     // Células: coluna → texto, e o "vm" (foto dentro da célula do Excel novo).
     const linhas = new Map<number, Map<string, { v: string; vm?: number }>>();
     for (const m of todos(xml(folha), /<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
@@ -65,7 +81,7 @@ export function lerPlanilhaAtivos(bytes: Uint8Array): PlanilhaAtivos {
     }
 
     // Cabeçalho: a linha que tem "ATIVO" e "PATRIMÔNIO" em colunas diferentes.
-    const col: Partial<Record<"nome" | "plaqueta" | "serie" | "local" | "estado" | "observacao", string>> = {};
+    const col: Partial<Record<"nome" | "plaqueta" | "serie" | "local" | "estado" | "observacao" | "marca" | "usuario" | "responsavel", string>> = {};
     const colFotos: string[] = [];
     let cabecalho = 0;
     for (const [n, cels] of [...linhas].sort((a, b) => a[0] - b[0])) {
@@ -74,7 +90,7 @@ export function lerPlanilhaAtivos(bytes: Uint8Array): PlanilhaAtivos {
       const plaqueta = achar(/PATRIM|PLAQUETA/);
       const nome = t.find(([c, s]) => c !== plaqueta && s.length < 60 && /^(ATIVO|DESCRICAO|BEM)\b/.test(s))?.[0];
       if (!plaqueta || !nome) continue;
-      Object.assign(col, { nome, plaqueta, serie: achar(/SERIE/), local: achar(/^LOCAL/), estado: achar(/^ESTADO/), observacao: achar(/^OBSERVA/) });
+      Object.assign(col, { nome, plaqueta, serie: achar(/SERIE/), local: achar(/^LOCAL/), estado: achar(/^ESTADO/), observacao: achar(/^OBSERVA/), marca: achar(/^MARCA/), usuario: achar(/^USUARIO/), responsavel: achar(/^RESPONSAVEL/) });
       colFotos.push(...t.filter(([, s]) => /^FOTO/.test(s)).map(([c]) => c));
       cabecalho = n;
       break;
@@ -130,15 +146,28 @@ export function lerPlanilhaAtivos(bytes: Uint8Array): PlanilhaAtivos {
     }
 
     const v = (cels: Map<string, { v: string }>, c?: string) => (c ? (cels.get(c)?.v ?? "") : "").replace(/[\s\u00a0]+/g, " ").trim();
-    return {
+    const dados = [...linhas].filter(([n, cels]) => n > cabecalho && v(cels, col.nome)).sort((a, b) => a[0] - b[0]);
+    // Sem "RESPONSÁVEL" no topo: o nome que mais aparece na coluna de responsável.
+    const contagem = new Map<string, number>();
+    for (const [, c] of dados) {
+      const r = v(c, col.responsavel);
+      if (r) contagem.set(r, (contagem.get(r) ?? 0) + 1);
+    }
+    const maisComum = [...contagem].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+    // Sem coluna de observação: marca e usuário entram nela, para não se perderem.
+    const obs = (c: Map<string, { v: string }>) =>
+      v(c, col.observacao) || [v(c, col.marca) && `Marca: ${v(c, col.marca)}`, v(c, col.usuario) && `Usuário: ${v(c, col.usuario)}`].filter(Boolean).join(" · ");
+    const titulo = [...linhas].filter(([n]) => n < cabecalho).flatMap(([, c]) => [...c.values()].map((x) => x.v)).find((x) => x.length >= 10 && x.length < 200) ?? "";
+    abas.push({
+      aba: nomes.get(folha) ?? "",
+      titulo,
+      comFotos: colFotos.length > 0,
       base: topo(/^BASE\b/),
-      responsavel: topo(/^RESPONSAVEL\b/),
-      linhas: [...linhas]
-        .filter(([n, cels]) => n > cabecalho && v(cels, col.nome))
-        .sort((a, b) => a[0] - b[0])
-        .map(([linha, c]) => ({ linha, nome: v(c, col.nome), plaqueta: v(c, col.plaqueta), serie: v(c, col.serie), local: v(c, col.local), estado: v(c, col.estado), observacao: v(c, col.observacao), fotos: [...(fotos.get(linha) ?? [])] })),
+      responsavel: topo(/^RESPONSAVEL\b/) || maisComum,
+      linhas: dados.map(([linha, c]) => ({ linha, nome: v(c, col.nome), plaqueta: v(c, col.plaqueta), serie: v(c, col.serie), local: v(c, col.local), estado: v(c, col.estado), observacao: obs(c), fotos: [...(fotos.get(linha) ?? [])] })),
       foto: (caminho) => unzipSync(bytes, { filter: (f) => f.name === caminho })[caminho] ?? null,
-    };
+    });
   }
-  throw new PlanilhaInvalida("modelo");
+  if (!abas.length) throw new PlanilhaInvalida("modelo");
+  return abas.some((a) => a.comFotos) ? abas.filter((a) => a.comFotos) : abas;
 }

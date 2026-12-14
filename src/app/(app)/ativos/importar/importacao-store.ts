@@ -10,7 +10,7 @@ import type { NoSistema, Planilha } from "./importador";
  */
 export type Fim = { novos: number; atualizados: number; mudaram: number; iguais: number; pendentes: number; erros: string[] };
 /** Situação de cada arquivo escolhido, para a lista do topo. */
-export type Arquivo = { nome: string; estado: "fila" | "lendo" | "lida" | "erro" | "gravando" | "gravada"; n?: number; total?: number };
+export type Arquivo = { nome: string; estado: "fila" | "lendo" | "lida" | "erro" | "gravando" | "gravada"; n?: number; total?: number; /** Abas de inventário (uma por base). */ abas?: number };
 export type Estado = {
   arquivos: Arquivo[];
   planilhas: Planilha[];
