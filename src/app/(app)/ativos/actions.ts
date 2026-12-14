@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { erroParaSeparar, normalizarPlaqueta } from "@/modules/ativos/rules";
 import { situacaoDasPlaquetas } from "@/modules/ativos/queries";
 import { cadastrarAtivoSchema, importarAtivosSchema } from "@/modules/ativos/schemas";
-import { cadastrarAtivo, descartarPendencia, importarAtivos, type ResultadoImportacao } from "@/modules/ativos/service";
+import { apagarAtivo, cadastrarAtivo, descartarPendencia, importarAtivos, type ResultadoImportacao } from "@/modules/ativos/service";
 
 export type PlaquetaAchada =
   | { ok: true; plaqueta: string; tipoId: string; tipo: string; marca: string | null; modelo: string | null; base: string; responsavel: string | null }
@@ -65,4 +65,15 @@ export async function descartarPendenciaAction(id: string): Promise<FormState> {
   const r = await runAction("ativo.descartarPendencia", () => descartarPendencia(user, String(id)));
   revalidatePath("/ativos/pendencias");
   return r;
+}
+
+/** Apaga o ativo cadastrado por engano e volta para a lista. */
+export async function apagarAtivoAction(id: string): Promise<FormState> {
+  const user = await requirePermission("ativos.excluir");
+  const r = await runAction("ativo.apagar", async () => {
+    await apagarAtivo(user, String(id));
+  });
+  if (r.error) return r;
+  revalidatePath("/ativos");
+  redirect("/ativos");
 }

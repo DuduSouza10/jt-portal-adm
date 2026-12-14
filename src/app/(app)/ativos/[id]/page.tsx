@@ -3,14 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { requirePermission } from "@/lib/auth/session";
+import { can } from "@/lib/permissions/check";
 import { fmtDateTime } from "@/lib/format";
 import { getT } from "@/i18n/server";
 import { FotoEnvio } from "@/components/foto-envio";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAtivo, numerosDosPedidos } from "@/modules/ativos/queries";
+import { SO_CADASTRO } from "@/modules/ativos/service";
 import { formatNumber } from "@/modules/solicitacoes/rules";
+import { ApagarAtivo } from "./apagar-ativo";
 import { MudancaFeishu } from "../mudanca-feishu";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("ativos.ficha.titulo") };
 }
 
-/** Ficha do ativo. Só leitura: base, responsável e status mudam pelos pedidos, nunca aqui. */
+/** Ficha do ativo. Só leitura: base, responsável e status mudam pelos pedidos, nunca aqui. Cadastro errado pode ser apagado (A8). */
 export default async function AtivoPage(props: PageProps<"/ativos/[id]">) {
   const user = await requirePermission("ativos.ver");
   const t = await getT();
@@ -26,6 +29,7 @@ export default async function AtivoPage(props: PageProps<"/ativos/[id]">) {
   const a = await getAtivo(user, id);
   if (!a) notFound();
   const pedidos = await numerosDosPedidos(a.movimentacoes.map((m) => m.solicitacaoId));
+  const soCadastro = a.movimentacoes.every((m) => (SO_CADASTRO as readonly string[]).includes(m.tipo));
   const campos = [
     ["base", `${a.base.code} · ${a.base.name}`],
     ["centroCusto", a.base.centroCusto],
@@ -118,6 +122,19 @@ export default async function AtivoPage(props: PageProps<"/ativos/[id]">) {
                   </div>
                 ))}
               </CardContent>
+            </Card>
+          )}
+          {can(user, "ativos.excluir") && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("ativos.apagar.titulo")}</CardTitle>
+                <CardDescription>{t(soCadastro ? "ativos.apagar.descricao" : "ativos.apagar.naoPode")}</CardDescription>
+              </CardHeader>
+              {soCadastro && (
+                <CardContent>
+                  <ApagarAtivo ativo={{ id: a.id, plaqueta: a.plaqueta, tipo: a.tipo.nome }} />
+                </CardContent>
+              )}
             </Card>
           )}
         </div>

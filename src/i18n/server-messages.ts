@@ -52,6 +52,8 @@ const ZH: [string, string][] = [
   ["O ativo {x} está em {base}, fora do seu alcance.", "资产 {x} 目前在 {base}，超出你的权限范围。"],
   ["O ativo {x} está em um pedido ou em baixa: não dá para mudar a base pela planilha.", "资产 {x} 正在申领单中或已报废，不能通过表格更换网点。"],
   ["O armazenamento de fotos não está configurado. Avise o Admin.", "照片存储尚未配置，请联系管理员。"],
+  ["Este ativo já passou por um pedido: o histórico precisa ficar e ele não pode ser apagado.", "该资产已用于申领单：记录必须保留，不能删除。"],
+  ["Ativo não encontrado.", "未找到该资产。"],
   ["Esta pendência não existe mais.", "该待处理项已不存在。"],
   // ------------------------------------------------------------- Comunicados (E33)
   ["O bot do Feishu não está configurado.", "飞书机器人尚未配置。"],

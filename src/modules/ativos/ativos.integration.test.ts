@@ -15,7 +15,7 @@ import { lerFotoPlaqueta, salvarFotoPlaqueta } from "./fotos";
 import { getAtivo, listarAtivos } from "./queries";
 import { CAMPOS_FEISHU } from "./rules";
 import type { ImportarAtivosInput } from "./schemas";
-import { cadastrarAtivo, descartarPendencia, importarAtivos } from "./service";
+import { apagarAtivo, cadastrarAtivo, descartarPendencia, importarAtivos } from "./service";
 
 const tag = `AT${Date.now().toString(36).toUpperCase()}`;
 const NOTEBOOK = "tipo_notebook";
@@ -508,5 +508,38 @@ describe("fotos no armazenamento de arquivos", () => {
     vi.stubEnv("SUPABASE_SECRET_KEY", "");
     vi.stubEnv("VERCEL_ENV", "production");
     await expect(foto()).rejects.toThrow(/não está configurado/);
+  });
+});
+
+describe("apagar ativo cadastrado por engano", () => {
+  const quem = (permissions: string[], over: Partial<CurrentUser> = {}) => actor({ scope: "REGIONAL", regionalIds: [regionalId], permissions: permissions as CurrentUser["permissions"], ...over });
+
+  it("apaga o ativo, as fotos e o histórico, e anota na auditoria", async () => {
+    const a = await cadastrar();
+    const f = await foto();
+    await db.ativoFoto.update({ where: { id: f }, data: { ativoId: a.id } });
+    expect(await apagarAtivo(quem(["ativos.excluir"]), a.id)).toBe(a.plaqueta);
+    expect(await db.ativo.findUnique({ where: { id: a.id } })).toBeNull();
+    expect(await db.ativoFoto.findUnique({ where: { id: f } })).toBeNull();
+    expect(await db.ativoMovimentacao.count({ where: { ativoId: a.id } })).toBe(0);
+    expect(await db.auditLog.findFirst({ where: { action: "ativo.apagar", entityId: a.id } })).not.toBeNull();
+    // A plaqueta fica livre para o cadastro certo.
+    await cadastrar({ plaqueta: a.plaqueta });
+  });
+
+  it("quem só cadastra não apaga; de fora da regional, nem encontra", async () => {
+    const a = await cadastrar();
+    await expect(apagarAtivo(almoxPerfil(), a.id)).rejects.toThrow(/permissão/);
+    await expect(apagarAtivo(quem(["ativos.excluir"], { regionalIds: [outraRegional] }), a.id)).rejects.toThrow(/não encontrado/);
+    expect(await db.ativo.findUnique({ where: { id: a.id } })).not.toBeNull();
+  });
+
+  it("ativo que passou por pedido não é apagado, nem depois de voltar etapa", async () => {
+    const a = await cadastrar();
+    const id = await ateSeparacao();
+    await separarCom(id, [a.plaqueta]);
+    await expect(apagarAtivo(quem(["ativos.excluir"]), a.id)).rejects.toThrow(/já passou por um pedido/);
+    await voltarEtapa(admin(), { id, para: "EM_SEPARACAO", note: null });
+    await expect(apagarAtivo(quem(["ativos.excluir"]), a.id)).rejects.toThrow(/já passou por um pedido/);
   });
 });
