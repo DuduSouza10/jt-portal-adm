@@ -1873,6 +1873,14 @@ export const ptBR = {
       vazio: "Nenhum ativo encontrado.",
     },
     importar: {
+      segundoPlano: "Pode usar as outras telas do sistema enquanto isso. Só não feche nem recarregue esta aba do navegador.",
+      flutuante: {
+        andando: "Importando planilhas de ativos",
+        lidas: "Planilhas de ativos lidas: confira e grave",
+        gravadas: "Importação de ativos terminou",
+        ver: "Ver",
+        fechar: "Fechar aviso",
+      },
       titulo: "Importar planilha de ativos",
       descricao: "Leia as planilhas de inventário das bases. Nada é gravado antes de você conferir.",
       escolher: "Escolher planilhas",

@@ -7,6 +7,7 @@ import { AutoAtualizarAguardando } from "@/components/auto-atualizar-aguardando"
 import { DuvidasAvisos } from "@/components/duvidas-avisos";
 import { DuvidasBalao } from "@/components/duvidas-balao";
 import { SuporteFaixa } from "@/components/suporte-faixa";
+import { ImportacaoFlutuante } from "./ativos/importar/importacao-flutuante";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -37,6 +38,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <ConfirmarRecebimento />
       </Suspense>
       <DuvidasAvisos />
+      <ImportacaoFlutuante />
     </div>
   );
 }

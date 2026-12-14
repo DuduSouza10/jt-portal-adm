@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FileSpreadsheet, TriangleAlert, Upload, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -16,10 +16,11 @@ import { lerPlanilhaAtivos, PlanilhaInvalida } from "@/modules/ativos/planilha";
 import { normalizarPlaqueta, type AtivoEstado } from "@/modules/ativos/rules";
 import { conferirPlaquetasAction, importarAtivosAction } from "../actions";
 import { criarLeitorDeFotos } from "./ler-fotos";
+import { campo, mudarImportacao, naTelaDeImportar, useImportacao } from "./importacao-store";
 
 type Tipo = { id: string; nome: string };
 type Base = { id: string; code: string; name: string };
-type NoSistema = Awaited<ReturnType<typeof conferirPlaquetasAction>>[number];
+export type NoSistema = Awaited<ReturnType<typeof conferirPlaquetasAction>>[number];
 type Item = {
   key: string;
   linha: number;
@@ -37,7 +38,7 @@ type Item = {
   fotos: { blob: Blob; url: string }[];
   mudarBase: boolean;
 };
-type Planilha = { key: string; arquivo: string; baseLida: string; responsavel: string; baseId: string; itens: Item[] };
+export type Planilha = { key: string; arquivo: string; baseLida: string; responsavel: string; baseId: string; itens: Item[] };
 type Situacao = { tipo: "pendencia"; motivo: Motivo; onde?: undefined } | { tipo: "novo" | "atualizar" | "outraBase" | "preso"; onde?: NoSistema };
 
 const PEDACO = 20;
@@ -59,12 +60,12 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
   const t = useT();
   const tm = useServerMessage();
   const entrada = useRef<HTMLInputElement>(null);
-  const [planilhas, setPlanilhas] = useState<Planilha[]>([]);
-  const [noSistema, setNoSistema] = useState<Record<string, NoSistema>>({});
-  const [progresso, setProgresso] = useState("");
-  const [avisos, setAvisos] = useState<string[]>([]);
+  // O estado mora fora da tela (importacao-store): trocar de tela no meio não interrompe a leitura nem a gravação.
+  const { planilhas, noSistema, progresso, avisos, fim } = useImportacao();
+  const [setPlanilhas, setNoSistema, setProgresso, setAvisos, setFim] = [campo("planilhas"), campo("noSistema"), campo("progresso"), campo("avisos"), campo("fim")];
   const [soPendencias, setSoPendencias] = useState(false);
-  const [fim, setFim] = useState<{ novos: number; atualizados: number; mudaram: number; iguais: number; pendentes: number; erros: string[] } | null>(null);
+  // Voltou para a importação: o balão das outras telas já não precisa avisar.
+  useEffect(() => mudarImportacao({ aviso: null }), []);
   const ocupado = !!progresso;
 
   async function conferir(plaquetas: string[]) {
@@ -124,6 +125,7 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
     setPlanilhas((ps) => [...ps.filter((p) => !lidas.some((l) => l.key === p.key)), ...lidas]);
     setAvisos(erros);
     setProgresso("");
+    if (!naTelaDeImportar() && lidas.length) mudarImportacao({ aviso: "lidas" });
   }
 
   const mudar = (key: string, patch: Partial<Item>) => setPlanilhas((ps) => ps.map((p) => ({ ...p, itens: p.itens.map((i) => (i.key === key ? { ...i, ...patch } : i)) })));
@@ -217,6 +219,7 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
     // Falhou antes de gravar qualquer coisa: só o aviso, sem "Pronto".
     setFim(falhou && !(total.novos + total.atualizados + total.mudaram + total.iguais) ? null : total);
     setProgresso("");
+    if (!naTelaDeImportar()) mudarImportacao({ aviso: "gravadas" });
   }
 
   return (
@@ -239,9 +242,10 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
           <Button type="button" variant={planilhas.length ? "outline" : "default"} disabled={ocupado} onClick={() => entrada.current?.click()}>
             <Upload /> {t("ativos.importar.escolher")}
           </Button>
-          <p role="status" className="text-sm text-muted-foreground">
-            {progresso || t("ativos.importar.ajuda")}
-          </p>
+          <div role="status" className="text-sm text-muted-foreground">
+            <p>{progresso || t("ativos.importar.ajuda")}</p>
+            {ocupado && <p className="text-xs">{t("ativos.importar.segundoPlano")}</p>}
+          </div>
         </CardContent>
       </Card>
 

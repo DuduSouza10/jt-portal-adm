@@ -1876,6 +1876,14 @@ export const zhCN: Messages = {
       vazio: "未找到资产。",
     },
     importar: {
+      segundoPlano: "在此期间可以使用系统的其他页面。只是不要关闭或刷新此浏览器标签页。",
+      flutuante: {
+        andando: "正在导入资产表格",
+        lidas: "资产表格已读取：请核对并保存",
+        gravadas: "资产导入已完成",
+        ver: "查看",
+        fechar: "关闭提示",
+      },
       titulo: "导入资产表格",
       descricao: "读取各网点的盘点表。在您确认之前不会保存任何内容。",
       escolher: "选择表格",
