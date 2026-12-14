@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Papel de envio (pedido do Diogo, 2026-11-24): folha A4 deitada, igual ao modelo usado hoje —
  * "DE: <quem envia> (<local>)", "PARA", "<quem pediu> (<base>)", em letra grande. Vem preenchido
- * (quem separou e quem pediu) e todo campo pode ser mudado antes de imprimir.
+ * (quem separou e quem pediu) e todo campo pode ser mudado antes de imprimir. O nº do pedido vai no canto de cima, à direita.
  */
 export default async function EtiquetaPage(
   props: PageProps<"/solicitacoes/[id]/etiqueta">,
@@ -40,6 +40,7 @@ export default async function EtiquetaPage(
       </div>
       <EtiquetaEnvio
         inicial={{
+          numero: formatNumber(s.number),
           deNome: (separou ?? user.name).toUpperCase(),
           deLocal: s.almoxarifado.name.toUpperCase(),
           paraNome: s.createdBy.name.toUpperCase(),

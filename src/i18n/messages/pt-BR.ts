@@ -886,6 +886,7 @@ export const ptBR = {
       titulo: "Papel de envio",
       botao: "Imprimir papel de envio",
       ajuda: "Confira os nomes. Dá para mudar qualquer campo antes de imprimir.",
+      numero: "Nº do pedido",
       deNome: "De (quem envia)",
       deLocal: "Local de quem envia",
       paraNome: "Para (quem pediu)",
