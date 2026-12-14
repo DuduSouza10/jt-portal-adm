@@ -1944,6 +1944,8 @@ export const ptBR = {
       SEM_TIPO: "Escolha o que é",
     },
     pendencias: {
+      porRegional: "Pendências por regional",
+      todas: "Todas ({n})",
       baixar: "Baixar planilha para a base",
       titulo: "Ativos sem plaqueta",
       descricao: "{n} item(ns) das planilhas esperando etiqueta ou correção.",

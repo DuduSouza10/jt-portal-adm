@@ -1947,6 +1947,8 @@ export const zhCN: Messages = {
       SEM_TIPO: "请选择资产名称",
     },
     pendencias: {
+      porRegional: "按区域查看待处理",
+      todas: "全部（{n}）",
       baixar: "下载给站点的表格",
       titulo: "无标签资产",
       descricao: "{n} 项来自表格，等待贴标签或更正。",
