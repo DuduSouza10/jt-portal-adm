@@ -36,6 +36,9 @@ Supabase–Vercel). O envio para a tabela da matriz continua **só em simulaçã
 - **Ativos no Resumo mensal** (pedido do Diogo): slides "Ativos em números", "Ativos enviados no mês" (para qual base, o que foi e
   de onde saiu) e "Ativos por base" (por tipo, sem plaqueta e a conferir), mais um ponto de atenção e uma ideia sobre as
   plaquetas que faltam. Detalhes na S29 de `regras-de-negocio.md`.
+- **Apagar ativo** (pedido do Diogo, 2026-12-13): botão na ficha, permissão `ativos.excluir`. Só para ativo que **nunca passou por
+  pedido** (o histórico do envio precisa ficar); pede para digitar a plaqueta e apaga junto as fotos e o histórico. Fica na Auditoria.
+  Em produção, os tipos de acesso que já existem não ganham permissão nova sozinhos: o Dev marca em Tipos de acesso.
 
 ### Falta
 

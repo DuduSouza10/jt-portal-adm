@@ -86,6 +86,7 @@ export const PERMISSION_GROUPS = [
     permissions: [
       { key: "ativos.ver", label: "Ver ativos", description: "Dentro do alcance do perfil." },
       { key: "ativos.operar", label: "Cadastrar ativos" },
+      { key: "ativos.excluir", label: "Apagar ativos", description: "Apaga de vez o ativo cadastrado por engano que nunca passou por pedido." },
     ],
   },
 

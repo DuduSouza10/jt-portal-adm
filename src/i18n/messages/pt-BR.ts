@@ -1915,6 +1915,17 @@ export const ptBR = {
       titulo: "Cadastrar ativo",
       descricao: "Leia a plaqueta com a câmera ou o leitor, ou digite.",
     },
+    apagar: {
+      titulo: "Apagar ativo",
+      descricao: "Para cadastro feito por engano. Apaga o ativo, as fotos e o histórico dele. Não dá para desfazer.",
+      naoPode: "Este ativo já passou por um pedido: o histórico precisa ficar e ele não pode ser apagado.",
+      botao: "Apagar ativo",
+      confirmaTitulo: "Apagar o ativo {plaqueta}?",
+      confirmaTexto: "Este ativo ({tipo}) sai do sistema com as fotos e o histórico. Não dá para desfazer; fica registrado na Auditoria.",
+      digite: "Para confirmar, digite a plaqueta {plaqueta}",
+      confirmar: "Sim, apagar",
+      cancelar: "Cancelar",
+    },
     ficha: {
       titulo: "Ficha do ativo",
       historico: "Histórico",

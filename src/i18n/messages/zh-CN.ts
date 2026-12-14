@@ -1918,6 +1918,17 @@ export const zhCN: Messages = {
       titulo: "登记资产",
       descricao: "用摄像头或扫码枪读取标签，或手动输入。",
     },
+    apagar: {
+      titulo: "删除资产",
+      descricao: "用于误登记的资产。删除资产及其照片和记录，无法撤销。",
+      naoPode: "该资产已用于申领单：记录必须保留，不能删除。",
+      botao: "删除资产",
+      confirmaTitulo: "删除资产 {plaqueta}？",
+      confirmaTexto: "该资产（{tipo}）及其照片和记录将被删除，无法撤销，并会记录在审计日志中。",
+      digite: "请输入标签 {plaqueta} 以确认",
+      confirmar: "确认删除",
+      cancelar: "取消",
+    },
     ficha: {
       titulo: "资产档案",
       historico: "历史记录",

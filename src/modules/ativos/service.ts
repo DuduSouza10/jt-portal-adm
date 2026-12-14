@@ -174,6 +174,29 @@ export async function descartarPendencia(user: CurrentUser, id: string) {
   await audit({ actorId: user.id, action: "ativo.descartarPendencia", entity: "Base", entityId: p.baseId, summary: `${p.base.code}: descartou "${p.nome}" (linha ${p.linha} de ${p.arquivo})` });
 }
 
+/** Tipos de histórico de quem nunca passou por pedido. Passou por pedido: o histórico do envio precisa ficar. */
+export const SO_CADASTRO = ["CADASTRO", "INVENTARIO"] as const;
+
+/** A8: apaga de vez um ativo cadastrado por engano, com as fotos e o histórico dele. Fica a linha na auditoria. */
+export async function apagarAtivo(user: CurrentUser, id: string) {
+  if (!can(user, "ativos.excluir")) throw new DomainError("Você não tem permissão para isso.");
+  const { arquivos, a } = await db.$transaction(async (tx) => {
+    const a = await tx.ativo.findUnique({ where: { id }, include: { base: true, tipo: true } });
+    if (!a || !canAccessBase(user, a.base)) throw new DomainError("Ativo não encontrado.");
+    const pedido = await tx.ativoMovimentacao.count({ where: { ativoId: id, tipo: { notIn: [...SO_CADASTRO] } } });
+    const linhas = await tx.solicitacaoAtivo.count({ where: { ativoId: id } });
+    if (pedido || linhas) throw new DomainError("Este ativo já passou por um pedido: o histórico precisa ficar e ele não pode ser apagado.");
+    const arquivos = await tirarFotos(tx, { ativoId: id });
+    await tx.feishuSyncAtivo.deleteMany({ where: { ativoId: id } });
+    await tx.ativoMovimentacao.deleteMany({ where: { ativoId: id } });
+    await tx.ativo.delete({ where: { id } });
+    await audit({ actorId: user.id, action: "ativo.apagar", entity: "Ativo", entityId: id, summary: `Apagou o ativo ${a.plaqueta} (${a.tipo.nome}) de ${a.base.code}` }, tx);
+    return { arquivos, a };
+  });
+  await apagarArquivos(arquivos);
+  return a.plaqueta;
+}
+
 // ------------------------------------------------------------------ Ativos dentro do pedido de insumos (A1 a A5)
 // Chamadas pelo service de solicitações, sempre dentro da transação da etapa.
 
