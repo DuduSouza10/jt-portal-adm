@@ -134,11 +134,12 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros" 
     if (base.type === "FRANQUIA" && (produtos.some((p) => !lacreDaFranquia(p)) || input.outros.length > 0 || input.ativos.length > 0))
       throw new DomainError("Franquia só pode pedir lacres. Use Solicitar lacres.");
     // S11: só pede o que o almoxarifado da regional da base tem disponível agora (a menos que a trava esteja desligada).
-    const disp = !cfg.travaEstoque ? [] : await tx.stockBalance.findMany({
+    const travada = !cfg.semTrava.includes(base.regionalId);
+    const disp = !travada ? [] : await tx.stockBalance.findMany({
       where: { produtoId: { in: ids }, base: { type: "ALMOXARIFADO", active: true, regionalId: base.regionalId } },
       select: { produtoId: true, quantity: true, reserved: true },
     });
-    for (const it of cfg.travaEstoque ? input.itens : []) {
+    for (const it of travada ? input.itens : []) {
       const tem = disp.filter((d) => d.produtoId === it.produtoId).reduce((s, d) => s + Math.max(0, d.quantity - d.reserved), 0);
       if (it.quantity > tem) {
         const p = produtos.find((x) => x.id === it.produtoId)!;
@@ -270,7 +271,7 @@ export async function aprovar(user: CurrentUser, input: AprovarInput) {
     );
     const reservas = [...quantities].filter(([, q]) => q > 0).map(([produtoId, quantity]) => ({ produtoId, quantity }));
     // Pedido só com itens digitados (fora do cadastro) não tem estoque a reservar.
-    if (reservas.length > 0) await reservar(tx, { solicitacaoId: s.id, almoxarifadoId: almox.id, actorId: user.id, itens: reservas, semSaldo: !cfg.travaEstoque });
+    if (reservas.length > 0) await reservar(tx, { solicitacaoId: s.id, almoxarifadoId: almox.id, actorId: user.id, itens: reservas, semSaldo: cfg.semTrava.includes(almox.regionalId) });
   }, STOCK_TX);
 }
 

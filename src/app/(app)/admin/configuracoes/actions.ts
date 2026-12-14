@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth/session";
 import { firstIssue, runAction, type FormState } from "@/lib/action-result";
-import { pedidoSettingsSchema, savePedidoSettings, saveSlaSettings, slaSettingsSchema } from "@/lib/settings";
+import { pedidoSettingsSchema, savePedidoSettings, saveSlaSettings, slaSettingsSchema, getPedidoSettings } from "@/lib/settings";
 
 /** Feriado digitado como 25/12/2026 ou 2026-12-25 → 2026-12-25. Linhas vazias são ignoradas. */
 function parseHolidays(text: string) {
@@ -44,7 +44,7 @@ export async function salvarSlaAction(_: FormState, f: FormData): Promise<FormSt
 /** Ciclo da base e da franquia (S1, S20): ligar/desligar e quantos meses. */
 export async function salvarPedidosAction(_: FormState, f: FormData): Promise<FormState> {
   const user = await requirePermission("configuracoes.editar");
-  const parsed = pedidoSettingsSchema.safeParse({ cicloAtivo: f.get("cicloAtivo") === "on", cicloMeses: f.get("cicloMeses"), limitesAtivos: f.get("limitesAtivos") === "on", travaEstoque: f.get("travaEstoque") === "on" });
+  const parsed = pedidoSettingsSchema.safeParse({ cicloAtivo: f.get("cicloAtivo") === "on", cicloMeses: f.get("cicloMeses"), limitesAtivos: f.get("limitesAtivos") === "on", semTrava: (await getPedidoSettings()).semTrava });
   if (!parsed.success) return { error: firstIssue(parsed.error) };
   const r = await runAction("configuracao.pedidos", () => savePedidoSettings(user, parsed.data));
   if (r.error) return r;

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Ban, CircleCheck, Clock, Layers, LockOpen, PackageCheck, PackageOpen, Search, Send, Truck } from "lucide-react";
+import { Ban, CircleCheck, Clock, Layers, Infinity as Ilimitado, PackageCheck, PackageOpen, Search, Send, Truck } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CurrentUser } from "@/lib/auth/session";
 import { can } from "@/lib/permissions/check";
@@ -71,6 +71,8 @@ export async function SolicitacoesLista({
   ]);
   // Regionais do alcance de quem vê (vêm das bases que ele enxerga).
   const regionais = [...new Map(bases.map((b) => [b.regional.id, b.regional])).values()].sort((a, b) => a.code.localeCompare(b.code));
+  // Regionais do alcance com a trava de estoque desligada (S11).
+  const semTrava = regionais.filter((r) => pedidos.semTrava.includes(r.id));
   const filtrando = !!(baseId || regionalId || tipo || qRaw);
 
   // Cada aba é um link com a sua URL e leva junto os filtros de regional, base e número.
@@ -111,7 +113,7 @@ export async function SolicitacoesLista({
           description={t("solicitacoes.descricao")}
           actions={
             <>
-              {can(user, "configuracoes.editar") && <TravaEstoqueBotao ligada={pedidos.travaEstoque} />}
+              {can(user, "configuracoes.editar") && regionais.map((r) => <TravaEstoqueBotao key={r.id} regional={r} ligada={!pedidos.semTrava.includes(r.id)} />)}
               {can(user, "solicitacoes.aprovar") && (
                 <Button asChild variant="outline">
                   <Link href="/solicitacoes/ciclos">{t("ciclos.titulo")}</Link>
@@ -127,10 +129,10 @@ export async function SolicitacoesLista({
         />
       )}
 
-      {!pedidos.travaEstoque && can(user, "solicitacoes.aprovar") && (
+      {semTrava.length > 0 && can(user, "solicitacoes.aprovar") && (
         <Alert>
-          <LockOpen />
-          <AlertDescription className="text-foreground">{t("solicitacoes.trava.aviso")}</AlertDescription>
+          <Ilimitado />
+          <AlertDescription className="text-foreground">{t("solicitacoes.trava.aviso", { r: semTrava.map((r) => r.code).join(", ") })}</AlertDescription>
         </Alert>
       )}
 

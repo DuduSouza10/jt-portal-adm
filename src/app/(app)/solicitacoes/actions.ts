@@ -177,11 +177,14 @@ export async function apagarComentarioAction(eventoId: string): Promise<FormStat
   return r;
 }
 
-/** Liga ou desliga a trava de estoque dos pedidos (S11). Quem pode editar as configurações. */
-export async function alternarTravaEstoqueAction(ligada: boolean): Promise<FormState> {
+/** Liga ou desliga a trava de estoque dos pedidos (S11) de uma regional. Quem pode editar as configurações. */
+export async function alternarTravaEstoqueAction(regionalId: string, ligada: boolean): Promise<FormState> {
   const user = await requirePermission("configuracoes.editar");
   const r = await runAction("configuracao.pedidos", async () => {
-    await savePedidoSettings(user, { ...(await getPedidoSettings()), travaEstoque: !!ligada });
+    const cfg = await getPedidoSettings();
+    const id = String(regionalId);
+    const semTrava = ligada ? cfg.semTrava.filter((x) => x !== id) : [...new Set([...cfg.semTrava, id])];
+    await savePedidoSettings(user, { ...cfg, semTrava });
   });
   revalidatePath("/solicitacoes", "layout");
   revalidatePath("/admin/configuracoes");

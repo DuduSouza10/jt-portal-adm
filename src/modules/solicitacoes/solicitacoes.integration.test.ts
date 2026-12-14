@@ -170,12 +170,15 @@ describe("fluxo completo", () => {
     expect(await status(s.id)).toBe("RECUSADA");
   });
 
-  it("trava de estoque desligada: pede e aprova acima do saldo; o envio só passa com o estoque lançado", async () => {
+  it("trava de estoque desligada na regional: pede e aprova acima do saldo; o envio só passa com o estoque lançado; a outra regional continua travada", async () => {
     const antes = await getPedidoSettings();
     const p5 = (await db.produto.create({ data: { code: `${tag}-P5`, name: "Produto 5" } })).id;
     await lancarEntrada(actor({}), { baseId: almox, document: "NF5", reason: null, itens: [{ produtoId: p5, quantity: 3 }] });
     try {
-      await savePedidoSettings(actor({ id: userId }), { ...antes, travaEstoque: false });
+      await savePedidoSettings(actor({ id: userId }), { ...antes, semTrava: [outraRegionalId] });
+      // Só a outra regional sem trava: esta continua recusando.
+      await expect(criar(basePerfil(), { baseId: base, priority: "NORMAL", peopleCount: 5, notes: null, itens: [{ produtoId: p5, quantity: 20 }] })).rejects.toThrow(/quantidade acima do disponível/);
+      await savePedidoSettings(actor({ id: userId }), { ...antes, semTrava: [regionalId] });
       const s = await criar(basePerfil(), { baseId: base, priority: "NORMAL", peopleCount: 5, notes: null, itens: [{ produtoId: p5, quantity: 20 }] });
       await aprovar(gestor(), { id: s.id, almoxarifadoId: almox, quantidades: {}, note: null });
       expect(await bal(p5)).toMatchObject({ quantity: 3, reserved: 20 }); // disponível negativo: aparece em "insumos em falta"
@@ -192,7 +195,7 @@ describe("fluxo completo", () => {
       expect(await bal(p5)).toMatchObject({ quantity: 0, reserved: 0 });
       await receber(basePerfil(), s.id, null); // a base só tem um pedido aberto por vez (S16)
       // Ligada de novo: volta a recusar acima do saldo.
-      await savePedidoSettings(actor({ id: userId }), { ...antes, travaEstoque: true });
+      await savePedidoSettings(actor({ id: userId }), { ...antes, semTrava: [] });
       await expect(criar(basePerfil(), { baseId: base, priority: "NORMAL", peopleCount: 5, notes: null, itens: [{ produtoId: p5, quantity: 1 }] })).rejects.toThrow(/sem estoque/);
     } finally {
       await savePedidoSettings(actor({ id: userId }), antes);
