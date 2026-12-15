@@ -252,3 +252,41 @@ export async function liberarNovoPedido(user: CurrentUser, solicitacaoId: string
     );
   });
 }
+
+/**
+ * S23: urgência. Libera a base própria para pedir hoje (fora de segunda e terça) e também o que mais a travaria: o ciclo
+ * (S1) e os pedidos em andamento (S16). Vale para um pedido: o próximo começa um ciclo novo e a regra volta.
+ * As marcas levam a mesma hora da liberação: é por ela que o cancelamento sabe o que desfazer.
+ */
+export async function liberarDia(user: CurrentUser, baseId: string, agora = new Date()) {
+  if (!can(user, "solicitacoes.liberar")) throw new DomainError("Sem permissão.");
+  const dia = diaDeHoje(agora);
+  await db.$transaction(async (tx) => {
+    const base = await tx.base.findUnique({ where: { id: baseId } });
+    if (!base || !base.active || base.type !== "BASE" || !canAccessBase(user, base)) throw new DomainError("Base não encontrada.");
+    await lockBase(tx, base.id);
+    const jaTem = await tx.liberacaoDia.findUnique({ where: { baseId_dia: { baseId: base.id, dia } } });
+    if (jaTem) throw new DomainError("Esta base já está liberada para hoje.");
+    const row = await tx.liberacaoDia.create({ data: { baseId: base.id, dia, createdById: user.id, createdAt: agora } });
+    const ciclo = await tx.cicloBase.updateMany({ where: { baseId: base.id, revokedAt: null, blockedUntil: { gt: agora } }, data: { revokedAt: agora, updatedById: user.id } });
+    await tx.solicitacao.updateMany({ where: { baseId: base.id, status: { in: ABERTOS }, novoPedidoLiberadoEm: null }, data: { novoPedidoLiberadoEm: agora } });
+    await audit(
+      { actorId: user.id, action: "solicitacao.liberarDia", entity: "LiberacaoDia", entityId: row.id, summary: `Liberou a base ${base.code} para pedir hoje (${dia.split("-").reverse().join("/")}), fora de segunda e terça${ciclo.count ? ", e o ciclo dela" : ""}` },
+      tx,
+    );
+  });
+}
+
+/** S23: cancela a liberação. Se a base ainda não pediu, o ciclo e os pedidos em andamento voltam a travar como antes. */
+export async function cancelarLiberacaoDia(user: CurrentUser, id: string) {
+  if (!can(user, "solicitacoes.liberar")) throw new DomainError("Sem permissão.");
+  await db.$transaction(async (tx) => {
+    const row = await tx.liberacaoDia.findUnique({ where: { id }, include: { base: true } });
+    if (!row || !canAccessBase(user, row.base)) throw new DomainError("Registro não encontrado.");
+    await lockBase(tx, row.baseId);
+    await tx.liberacaoDia.delete({ where: { id } });
+    await tx.cicloBase.updateMany({ where: { baseId: row.baseId, revokedAt: row.createdAt }, data: { revokedAt: null, updatedById: user.id } });
+    await tx.solicitacao.updateMany({ where: { baseId: row.baseId, novoPedidoLiberadoEm: row.createdAt }, data: { novoPedidoLiberadoEm: null } });
+    await audit({ actorId: user.id, action: "solicitacao.cancelarLiberacaoDia", entity: "LiberacaoDia", entityId: id, summary: `Cancelou a liberação do dia da base ${row.base.code}` }, tx);
+  });
+}
