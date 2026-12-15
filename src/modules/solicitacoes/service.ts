@@ -117,7 +117,7 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros" 
   const input = { ...dados, outros: dados.outros ?? [], ativos: dados.ativos ?? [] };
   const cfg = await getPedidoSettings();
   return db.$transaction(async (tx) => {
-    const base = await tx.base.findUnique({ where: { id: input.baseId } });
+    const base = await tx.base.findUnique({ where: { id: input.baseId }, include: { regional: { select: { code: true } } } });
     if (!base || !canAccessBase(user, base)) throw new DomainError("Base não encontrada.");
     await limites.lockBase(tx, base.id);
     if (!base.active) throw new DomainError(`A base ${base.code} está inativa.`);
@@ -148,7 +148,10 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros" 
       }
     }
     // S1–S3 (regras do portal do Eduardo) e S20: ciclo, nº de pessoas e limite por produto.
-    await limites.checkBeforeCreate(tx, user, base, input.itens, produtos, input.peopleCount, cfg);
+    // S31: em SPN, a base diz se os insumos são para 1 ou 2 semanas.
+    const agora = new Date();
+    const prazo = limites.prazoDoPedido(user, base, cfg, input.prazoSemanas);
+    await limites.checkBeforeCreate(tx, user, base, input.itens, produtos, input.peopleCount, cfg, agora, prazo);
 
     const s = await tx.solicitacao.create({
       data: {
@@ -157,6 +160,7 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros" 
         priority: input.priority,
         notes: input.notes,
         peopleCount: input.peopleCount ?? null,
+        prazoSemanas: prazo,
         outrosItens: input.outros.length > 0 ? input.outros : undefined,
         itens: { create: input.itens.map((i) => ({ produtoId: i.produtoId, requested: i.quantity })) },
         eventos: { create: { type: "CRIADA", toStatus: "PENDENTE", actorId: user.id, note: input.notes } },
@@ -173,7 +177,7 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros" 
       },
       tx,
     );
-    await limites.afterCreate(tx, user, base, s.id, produtos, cfg);
+    await limites.afterCreate(tx, user, base, s.id, produtos, cfg, agora, prazo);
     await notificar(tx, s.id, { tipo: "criada" }, user);
     return s;
   });

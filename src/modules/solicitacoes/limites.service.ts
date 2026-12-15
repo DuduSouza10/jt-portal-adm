@@ -8,7 +8,7 @@ import { fmtDateTime } from "@/lib/format";
 import type { CurrentUser } from "@/lib/auth/session";
 import { can } from "@/lib/permissions/check";
 import { getPedidoSettings, type PedidoSettings } from "@/lib/settings";
-import { addMonths, baseNoDiaDePedir, cicloFranquiaAcabou, COUNTED, diaDeHoje, estadoCicloFranquia, holdActive, limitError, limitFor, periodStart } from "./limites";
+import { addMonths, baseNoDiaDePedir, cicloFranquiaAcabou, COUNTED, diaDeHoje, escolhePrazo, estadoCicloFranquia, fimDoPrazo, holdActive, limitError, limitFor, periodStart } from "./limites";
 import { ABERTOS, formatNumber, tipoPedidoFranquia, type TipoPedido } from "./rules";
 
 /**
@@ -17,9 +17,14 @@ import { ABERTOS, formatNumber, tipoPedidoFranquia, type TipoPedido } from "./ru
  */
 
 type Tx = Prisma.TransactionClient;
-type Base = { id: string; code: string; type: "BASE" | "FRANQUIA" | "ALMOXARIFADO" };
+type Base = { id: string; code: string; type: "BASE" | "FRANQUIA" | "ALMOXARIFADO"; regional?: { code: string } };
 type Produto = { id: string; code: string; name: string; unit: string; lacre: boolean; limitBase: number | null; limitFranquia: number | null; limitBlockDays: number };
 
+/** S31: prazo em semanas que vale para este pedido (null = ciclo normal, em meses). Quem aprova não entra no ciclo. */
+export const prazoDoPedido = (user: CurrentUser, base: Base, cfg: PedidoSettings, escolhido: number | null | undefined) =>
+  cfg.cicloAtivo && !isExempt(user) && escolhePrazo(base.type, base.regional?.code) ? (escolhido ?? null) : null;
+
+const semanas = (n: number) => (n === 1 ? "1 semana" : `${n} semanas`);
 const meses = (n: number) => (n === 1 ? "1 mês" : `${n} meses`);
 
 /** Quem aprova não entra no ciclo nem nos limites (no sistema do Eduardo, o admin). */
@@ -117,6 +122,7 @@ export async function checkBeforeCreate(
   peopleCount: number | null | undefined,
   cfg: PedidoSettings,
   now = new Date(),
+  prazo: number | null = null,
 ) {
   // S20: lacre e insumo não vão no mesmo pedido da franquia (vale também para quem aprova).
   if (base.type === "FRANQUIA" && !tipoPedidoFranquia(produtos)) throw new DomainError("Lacre e insumo não vão no mesmo pedido da franquia: faça um pedido de insumos e outro de lacres.");
@@ -127,6 +133,8 @@ export async function checkBeforeCreate(
     if (!peopleCount) throw new DomainError("Informe o número de pessoas na base.");
     const c = cfg.cicloAtivo ? await activeCycle(tx, base.id, now) : null;
     if (c) throw new DomainError(`Esta base está no ciclo e poderá fazer uma nova solicitação após ${fmtDateTime(c.blockedUntil)}.`);
+    if (cfg.cicloAtivo && escolhePrazo(base.type, base.regional?.code) && !prazo)
+      throw new DomainError("Escolha para quanto tempo são os insumos: 1 ou 2 semanas. Para mais de 2 semanas, fale com o administrador.");
   }
   // S20: franquia, duas vagas por ciclo (insumos e lacres); só bloqueia depois das duas.
   const tipo = base.type === "FRANQUIA" ? tipoPedidoFranquia(produtos) : null;
@@ -154,7 +162,7 @@ export async function checkBeforeCreate(
 }
 
 /** Depois de criar: bloqueia o produto que atingiu o limite e começa o ciclo da base. */
-export async function afterCreate(tx: Tx, user: CurrentUser, base: Base, solicitacaoId: string, produtos: Produto[], cfg: PedidoSettings, now = new Date()) {
+export async function afterCreate(tx: Tx, user: CurrentUser, base: Base, solicitacaoId: string, produtos: Produto[], cfg: PedidoSettings, now = new Date(), prazo: number | null = null) {
   if (isExempt(user)) return;
   for (const p of cfg.limitesAtivos ? produtos : []) {
     const limit = limitFor(p, base.type);
@@ -194,7 +202,13 @@ export async function afterCreate(tx: Tx, user: CurrentUser, base: Base, solicit
     await tx.cicloBase.upsert({ where: { baseId: base.id }, update: data, create: { ...data, baseId: base.id } });
   }
   if (base.type === "BASE" && cfg.cicloAtivo) {
-    const data = { blockedUntil: addMonths(now, cfg.cicloMeses), sourceSolicitacaoId: solicitacaoId, reason: `Ciclo automático de ${meses(cfg.cicloMeses)} iniciado após a solicitação.`, revokedAt: null, updatedById: user.id };
+    const data = {
+      blockedUntil: prazo ? fimDoPrazo(now, prazo) : addMonths(now, cfg.cicloMeses),
+      sourceSolicitacaoId: solicitacaoId,
+      reason: prazo ? `A base pediu insumos para ${semanas(prazo)}.` : `Ciclo automático de ${meses(cfg.cicloMeses)} iniciado após a solicitação.`,
+      revokedAt: null,
+      updatedById: user.id,
+    };
     await tx.cicloBase.upsert({ where: { baseId: base.id }, update: data, create: { ...data, baseId: base.id } });
   }
 }
@@ -203,6 +217,9 @@ export async function afterCreate(tx: Tx, user: CurrentUser, base: Base, solicit
 export async function onShipped(tx: Tx, solicitacaoId: string, baseId: string, shippedAt: Date) {
   const cfg = await getPedidoSettings();
   if (!cfg.cicloAtivo) return;
+  // S31: prazo em semanas conta do pedido; o envio não muda a data.
+  const s = await tx.solicitacao.findUnique({ where: { id: solicitacaoId }, select: { prazoSemanas: true } });
+  if (s?.prazoSemanas) return;
   await tx.cicloBase.updateMany({
     where: { baseId, sourceSolicitacaoId: solicitacaoId, revokedAt: null },
     data: { blockedUntil: addMonths(shippedAt, cfg.cicloMeses), reason: `Ciclo de ${meses(cfg.cicloMeses)} contado a partir da confirmação do envio.` },

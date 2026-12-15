@@ -202,7 +202,7 @@ const chamar = (texto: string): Resposta => ({ texto: texto ? `${texto}\n\n${CHA
 function comoPedir(c: Contexto) {
   if (c.tipo === "FRANQUIA")
     return "Para pedir: no menu, abra Solicitar lacres, escolha o lacre (Door-to-Door DZ ou First Mile FB), informe a quantidade e envie. A franquia pode pedir qualquer dia, um pedido de lacres por ciclo.\nAbrir: /solicitacoes/nova";
-  return "Para pedir: no menu, abra Solicitar insumos, escolha os itens (insumos e lacres aparecem juntos, só o que o almoxarifado da sua regional tem agora), informe o número de pessoas na base e envie. As bases pedem às segundas e terças-feiras.\nAbrir: /solicitacoes/nova";
+  return "Para pedir: no menu, abra Solicitar insumos, escolha os itens (insumos e lacres aparecem juntos, só o que o almoxarifado da sua regional tem agora), informe o número de pessoas na base e envie. As bases de SPN também escolhem se os insumos são para 1 ou 2 semanas. As bases pedem às segundas e terças-feiras.\nAbrir: /solicitacoes/nova";
 }
 
 /** Monta a resposta do assistente para a mensagem. Null intenção = não sabe: chama a equipe. */

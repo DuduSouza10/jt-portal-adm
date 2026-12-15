@@ -16,7 +16,7 @@ import { MOTIVO_URGENTE_MIN } from "@/modules/solicitacoes/rules";
 import { criarAction } from "../actions";
 
 type Produto = { id: string; code: string; name: string; unit: string };
-type Base = { id: string; code: string; name: string; regionalId: string; pedePessoas: boolean; cicloAte: string | null; emAndamento: string | null; jaFez?: "INSUMOS" | "LACRES" | null; foraDoDia?: boolean };
+type Base = { id: string; code: string; name: string; regionalId: string; pedePessoas: boolean; /** S31: prazos para escolher e quando poderá pedir de novo. */ prazos?: { n: number; data: string }[]; cicloAte: string | null; emAndamento: string | null; jaFez?: "INSUMOS" | "LACRES" | null; foraDoDia?: boolean };
 type Linha = { key: number; produtoId: string; livre: string; quantity: string };
 
 /**
@@ -107,6 +107,20 @@ export function PedidoForm({
         {base?.pedePessoas && (
           <Field label={t("solicitacoes.nova.pessoas")} htmlFor="peopleCount" hint={t("solicitacoes.nova.pessoasAjuda")}>
             <Input id="peopleCount" name="peopleCount" type="number" min={1} max={99999} step={1} inputMode="numeric" required className="max-w-40" />
+          </Field>
+        )}
+        {base?.prazos && (
+          <Field label={t("solicitacoes.nova.prazo")} htmlFor="prazoSemanas" hint={t("solicitacoes.nova.prazoAjuda")}>
+            <SelectBox key={base.id} id="prazoSemanas" name="prazoSemanas" defaultValue="" required>
+              <option value="" disabled>
+                {t("solicitacoes.nova.prazoEscolha")}
+              </option>
+              {base.prazos.map((p) => (
+                <option key={p.n} value={String(p.n)}>
+                  {t(p.n === 1 ? "solicitacoes.nova.prazo1" : "solicitacoes.nova.prazoN", { n: p.n, data: p.data })}
+                </option>
+              ))}
+            </SelectBox>
           </Field>
         )}
         <Field label={t("solicitacoes.nova.prioridade")} htmlFor="priority">
