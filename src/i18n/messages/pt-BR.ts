@@ -1871,6 +1871,7 @@ export const ptBR = {
       outroTipo: "O pedido é de {pedido}, mas esta plaqueta é de {lido}. Marque para enviar mesmo assim.",
       tirarFoto: "Tirar foto da plaqueta",
       trocarFoto: "Trocar foto",
+      anexarFoto: "Anexar imagem",
       fotoDe: "Foto da plaqueta: {tipo}",
       pronto: "Pronto",
       falta: "Para concluir, informe a plaqueta e tire a foto de cada ativo.",
