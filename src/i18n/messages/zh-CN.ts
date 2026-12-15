@@ -1847,7 +1847,7 @@ export const zhCN: Messages = {
     liberar: "立即解除",
     liberarDia: {
       titulo: "今日已放开申领（{n}）",
-      descricao: "自营网点只能在周一和周二申领。遇到紧急情况，可仅为今天放开该网点：明天自动恢复正常规则。",
+      descricao: "自营网点只能在周一和周二申领。遇到紧急情况，可为今天放开该网点：即使处于周期内或有进行中的申领单，也可以提交一张。提交后恢复正常规则。",
       escolher: "选择网点",
       botao: "仅今天放开",
       cancelar: "取消放开",

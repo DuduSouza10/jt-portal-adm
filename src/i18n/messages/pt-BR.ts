@@ -1844,7 +1844,7 @@ export const ptBR = {
     liberar: "Liberar agora",
     liberarDia: {
       titulo: "Liberadas para pedir hoje ({n})",
-      descricao: "As bases próprias só pedem às segundas e terças. Em caso de urgência, libere a base só por hoje: amanhã ela volta à regra normal.",
+      descricao: "As bases próprias só pedem às segundas e terças. Em caso de urgência, libere a base por hoje: ela pode fazer um pedido mesmo se estiver no ciclo ou com outro pedido em andamento. Depois desse pedido, a regra normal volta.",
       escolher: "Escolha a base",
       botao: "Liberar por hoje",
       cancelar: "Cancelar liberação",
