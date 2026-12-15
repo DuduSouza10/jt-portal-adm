@@ -177,7 +177,15 @@ export async function SolicitacoesLista({
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState>{filtrando ? t("solicitacoes.vazioFiltro") : t(`solicitacoes.vazioAba.${aba.key}`)}</EmptyState>
+        <EmptyState>
+          {filtrando ? t("solicitacoes.vazioFiltro") : t(`solicitacoes.vazioAba.${aba.key}`)}
+          {/* Pedido recebido sai de "Em aberto": sem este atalho parece que ele sumiu. */}
+          {aba.key === "abertas" && !!porStatus.RECEBIDA && (
+            <Link href={href("RECEBIDA")} className="mt-2 block font-medium text-primary underline underline-offset-4">
+              {t("solicitacoes.verRecebidas", { n: porStatus.RECEBIDA })}
+            </Link>
+          )}
+        </EmptyState>
       ) : (
         <Card className="overflow-hidden py-0">
           <Table>
