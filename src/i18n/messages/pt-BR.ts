@@ -226,6 +226,11 @@ export const ptBR = {
     bloqueado: "Modo suporte: só visualização. Nada foi alterado.",
     naoEnvia: "Modo suporte: daqui o pedido não é enviado. {nome} precisa enviar no próprio computador, com a própria conta.",
   },
+  erroTela: {
+    titulo: "Não foi possível abrir esta tela",
+    texto: "Atualize a página. Se você estava enviando algo, confira se já foi salvo antes de enviar de novo. Se continuar, escreva em Dúvidas.",
+    atualizar: "Atualizar a página",
+  },
   confirmarRecebimento: {
     titulo: "Seu pedido chegou?",
     texto: "A expedição já enviou. Se chegou, confirme o recebimento. Sem isso, a base não consegue fazer um novo pedido.",
@@ -957,6 +962,7 @@ export const ptBR = {
     },
     prioridade: { NORMAL: "Normal", URGENTE: "Urgente" },
     nova: {
+      atualizarPagina: "Atualizar a página (os itens ficam)",
       prazo: "Insumos para quanto tempo?",
       prazoEscolha: "Escolha o prazo",
       prazo1: "1 semana (próximo: {data})",

@@ -4,7 +4,8 @@ import { DomainError } from "@/lib/errors";
 import { errorInfo, logger } from "@/lib/logger";
 
 /** Estado devolvido pelas server actions de formulário (usado pelo <ActionForm>). */
-export type FormState = { error?: string; ok?: boolean; message?: string };
+/** `recarregar`: a página ficou aberta durante uma atualização do sistema e precisa ser recarregada para enviar. */
+export type FormState = { error?: string; ok?: boolean; message?: string; recarregar?: boolean };
 
 export const isUniqueError = (e: unknown) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";

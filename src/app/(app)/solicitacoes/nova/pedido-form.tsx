@@ -1,7 +1,7 @@
 "use client";
 
 import { useKeepForm } from "@/components/use-keep-form";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ import { criarAction } from "../actions";
 type Produto = { id: string; code: string; name: string; unit: string };
 type Base = { id: string; code: string; name: string; regionalId: string; pedePessoas: boolean; /** S31: prazos para escolher e quando poderá pedir de novo. */ prazos?: { n: number; data: string }[]; cicloAte: string | null; emAndamento: string | null; jaFez?: "INSUMOS" | "LACRES" | null; foraDoDia?: boolean };
 type Linha = { key: number; produtoId: string; livre: string; quantity: string };
+
+const RASCUNHO = "pedido-rascunho";
 
 /**
  * disponivel: por regional, quanto de cada produto há nos almoxarifados dela (S11). A lista só mostra o que
@@ -75,6 +77,28 @@ export function PedidoForm({
   const [pecas, setPecas] = useState<{ key: number; tipoId: string; quantity: string }[]>([]);
   const ativos = pecas.filter((a) => a.tipoId).map((a) => ({ tipoId: a.tipoId, quantity: Number(a.quantity) }));
   const mudarPeca = (key: number, patch: { tipoId?: string; quantity?: string }) => setPecas((as) => as.map((a) => (a.key === key ? { ...a, ...patch } : a)));
+  // O sistema foi atualizado com a página aberta: guarda os itens, recarrega e devolve tudo para a lista.
+  const atualizar = () => {
+    try {
+      sessionStorage.setItem(RASCUNHO, JSON.stringify({ baseId, linhas, pecas }));
+    } catch {}
+    window.location.reload();
+  };
+  useEffect(() => {
+    try {
+      const salvo = sessionStorage.getItem(RASCUNHO);
+      if (!salvo) return;
+      sessionStorage.removeItem(RASCUNHO);
+      const r = JSON.parse(salvo) as { baseId: string; linhas: Linha[]; pecas: { key: number; tipoId: string; quantity: string }[] };
+      if (!bases.some((b) => b.id === r.baseId)) return;
+      nextKey.current = Math.max(0, ...r.linhas.map((l) => l.key), ...r.pecas.map((p) => p.key)) + 1;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage só existe no navegador, depois de montar
+      setBaseId(r.baseId);
+      setLinhas(r.linhas);
+      setPecas(r.pecas);
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir a página
+  }, []);
   const soQtd = linhas.some((l) => !l.produtoId && !l.livre && l.quantity); // quantidade sem insumo
   const invalid =
     itens.length + outros.length + ativos.length === 0 || [...itens, ...outros, ...ativos].some((i) => !(i.quantity > 0)) || soQtd || !!base?.cicloAte || !!base?.emAndamento || !!base?.jaFez || !!base?.foraDoDia;
@@ -276,6 +300,11 @@ export function PedidoForm({
       {state.error && (
         <Alert variant="destructive">
           <AlertDescription>{tm(state.error)}</AlertDescription>
+          {state.recarregar && (
+            <Button type="button" variant="outline" className="mt-2 w-fit" onClick={atualizar}>
+              {t("solicitacoes.nova.atualizarPagina")}
+            </Button>
+          )}
         </Alert>
       )}
       {suporte && (
