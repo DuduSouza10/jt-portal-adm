@@ -14,6 +14,7 @@ import { notificar } from "./notify";
 import { fotoNoFeishu, purgeOldShipmentPhotos } from "./fotos";
 import * as limites from "./limites.service";
 import { getPedidoSettings } from "@/lib/settings";
+import { errorInfo, logger } from "@/lib/logger";
 import { enviarAtivos, estornarAtivos, incluirNoPedido, receberAtivos, separarAtivos } from "@/modules/ativos/service";
 
 type Tx = Prisma.TransactionClient;
@@ -181,6 +182,20 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros" 
     await notificar(tx, s.id, { tipo: "criada" }, user);
     return s;
   });
+}
+
+/**
+ * Pedido que o sistema recusou: fica na auditoria com o motivo, para a equipe ver por que a base "não consegue pedir".
+ * Não pode atrapalhar a resposta: se não der para gravar, a pessoa recebe o motivo do mesmo jeito.
+ */
+export async function registrarRecusa(user: CurrentUser, baseId: string, motivo: string) {
+  try {
+    const base = user.bases.find((b) => b.id === baseId) ?? (await db.base.findUnique({ where: { id: baseId }, select: { code: true } }));
+    await audit({ actorId: user.id, action: "solicitacao.envioRecusado", entity: "Base", entityId: base ? baseId : null, summary: `Tentou pedir para ${base?.code ?? "—"} e o sistema recusou: ${motivo}` });
+  } catch (e) {
+    logger.warn("solicitacao.registrarRecusa", errorInfo(e));
+  }
+  return { error: motivo };
 }
 
 export async function receber(user: CurrentUser, id: string, note: string | null | undefined) {
