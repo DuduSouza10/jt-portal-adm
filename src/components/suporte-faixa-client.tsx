@@ -7,7 +7,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 export function SuporteBloqueado({ texto }: { texto: string }) {
   const sp = useSearchParams();
   if (sp.get("suporte") !== "bloqueado") return null;
-  return <span className="w-full text-center text-xs font-semibold sm:w-auto">⚠ {texto}</span>;
+  return (
+    <p role="alert" className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border-2 border-white bg-destructive px-6 py-3 text-base font-semibold text-white shadow-xl">
+      ⚠ {texto}
+    </p>
+  );
 }
 
 /** E31: confere se o acesso ainda vale. Acabou (encerrado, vencido ou saiu em outra aba): sai do modo suporte na hora. */

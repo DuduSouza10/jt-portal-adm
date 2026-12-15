@@ -29,6 +29,7 @@ export function PedidoForm({
   disponivel,
   almoxes,
   tiposAtivo = [],
+  suporte,
 }: {
   bases: Base[];
   produtos: Produto[];
@@ -38,6 +39,8 @@ export function PedidoForm({
   almoxes: Record<string, string[]>;
   /** A1: ativos (notebook, PDA...) que podem ser pedidos junto. */
   tiposAtivo?: { id: string; nome: string }[];
+  /** E31: nome da pessoa, quando é o suporte olhando. Nada grava nesse modo, então o envio fica travado e a tela diz por quê. */
+  suporte?: string;
 }) {
   const t = useT();
   const tm = useServerMessage();
@@ -275,7 +278,12 @@ export function PedidoForm({
           <AlertDescription>{tm(state.error)}</AlertDescription>
         </Alert>
       )}
-      <Button type="submit" size="lg" disabled={pending || invalid}>
+      {suporte && (
+        <Alert variant="destructive">
+          <AlertDescription>{t("suporte.naoEnvia", { nome: suporte })}</AlertDescription>
+        </Alert>
+      )}
+      <Button type="submit" size="lg" disabled={pending || invalid || !!suporte}>
         {pending ? t("solicitacoes.nova.enviando") : t("solicitacoes.nova.enviar")}
       </Button>
     </form>
