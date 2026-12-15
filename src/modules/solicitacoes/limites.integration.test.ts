@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth/session";
 import { lancarEntrada } from "@/modules/estoque/service";
-import { aprovar, criar, enviarLote, recusar, separar } from "./service";
+import { aprovar, criar, enviarLote, recusar, registrarRecusa, separar } from "./service";
 import { produtosParaPedir } from "./queries";
 import { fimDoPrazo, REGIONAIS_PRAZO_SEMANAS } from "./limites";
 import { cancelarLiberacaoDia, liberarDia, liberarNovoPedido, onShipped } from "./limites.service";
@@ -390,6 +390,16 @@ describe("S31: prazo em semanas nas bases de SPN", () => {
       await x.limpar();
       await db.regional.delete({ where: { id: r.id } });
     }
+  });
+});
+
+describe("S32: pedido recusado fica na auditoria", () => {
+  it("grava quem, a base e o motivo, e devolve o motivo para a tela", async () => {
+    const motivo = "Filtro está bloqueado para nova solicitação até 07/01/2027.";
+    expect(await registrarRecusa(basePerfil(), base, motivo)).toEqual({ error: motivo });
+    const log = await db.auditLog.findFirstOrThrow({ where: { actorId: userId, action: "solicitacao.envioRecusado" } });
+    expect(log).toMatchObject({ entityId: base, summary: `Tentou pedir para ${tag}-B e o sistema recusou: ${motivo}` });
+    expect(await registrarRecusa(basePerfil(), "nao-existe", motivo)).toEqual({ error: motivo });
   });
 });
 

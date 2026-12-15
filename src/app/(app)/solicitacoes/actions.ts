@@ -35,12 +35,12 @@ function refresh(id?: string) {
 export async function criarAction(_: FormState, f: FormData): Promise<FormState> {
   const user = await requirePermission("solicitacoes.criar");
   const p = criarSchema.safeParse(form(f));
-  if (!p.success) return { error: firstIssue(p.error) };
+  if (!p.success) return svc.registrarRecusa(user, String(f.get("baseId") ?? ""), firstIssue(p.error));
   let id = "";
   const r = await runAction("solicitacao.criar", async () => {
     id = (await svc.criar(user, p.data)).id;
   });
-  if (r.error) return r;
+  if (r.error) return svc.registrarRecusa(user, p.data.baseId, r.error);
   refresh();
   redirect(`/solicitacoes/${id}?nova=1`);
 }
