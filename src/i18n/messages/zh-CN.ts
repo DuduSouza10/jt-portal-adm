@@ -935,6 +935,7 @@ export const zhCN: Messages = {
       ENCERRADAS: "没有被驳回或取消的申领单。",
     },
     vazioFiltro: "该标签下没有符合筛选条件的申领单。",
+    verRecebidas: "查看已签收的申领单（{n}）",
     limparFiltros: "清除筛选",
     total: "共 {n} 个申领单",
     todasRegionais: "所有大区",

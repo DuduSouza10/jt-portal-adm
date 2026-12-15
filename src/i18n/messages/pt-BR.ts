@@ -932,6 +932,7 @@ export const ptBR = {
       ENCERRADAS: "Nenhum pedido recusado ou cancelado.",
     },
     vazioFiltro: "Nenhum pedido com esses filtros nesta aba.",
+    verRecebidas: "Ver os pedidos já recebidos ({n})",
     limparFiltros: "Limpar filtros",
     total: "{n} pedido(s)",
     todasRegionais: "Todas as regionais",
