@@ -279,6 +279,11 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
               <span className="font-medium">{t("solicitacoes.detalhe.pessoas")}</span> {s.peopleCount}
             </p>
           )}
+          {s.prazoSemanas != null && (
+            <p className="text-sm">
+              <span className="font-medium">{t("solicitacoes.detalhe.prazo")}</span> {t(s.prazoSemanas === 1 ? "solicitacoes.detalhe.semana" : "solicitacoes.detalhe.semanas", { n: s.prazoSemanas })}
+            </p>
+          )}
           {s.priority === "URGENTE" ? (
             <Alert variant={s.notes ? "default" : "destructive"}>
               <TriangleAlert />

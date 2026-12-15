@@ -955,6 +955,11 @@ export const ptBR = {
     },
     prioridade: { NORMAL: "Normal", URGENTE: "Urgente" },
     nova: {
+      prazo: "Insumos para quanto tempo?",
+      prazoEscolha: "Escolha o prazo",
+      prazo1: "1 semana (novo pedido a partir de {data})",
+      prazoN: "{n} semanas (novo pedido a partir de {data})",
+      prazoAjuda: "Peça a quantidade para esse prazo: antes da data, a base não consegue pedir de novo. Para mais de 2 semanas, fale com o administrador.",
       motivoUrgencia: "Motivo da urgência (obrigatório)",
       motivoUrgenciaAjuda: "Explique por que o pedido é urgente: o que acabou, desde quando, o que está parado. Mínimo de {n} letras.",
     pessoas: "Pessoas na base",
@@ -991,6 +996,9 @@ export const ptBR = {
       enviar: "Enviar pedido",
     },
     detalhe: {
+      prazo: "Insumos para:",
+      semana: "1 semana",
+      semanas: "{n} semanas",
       motivoUrgencia: "Motivo da urgência:",
       semMotivo: "não informado (pedido feito antes de o motivo ser obrigatório).",
       outrosTitulo: "Fora do cadastro",

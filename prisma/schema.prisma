@@ -458,6 +458,7 @@ model Solicitacao {
   decisionNote   String? // motivo da recusa/cancelamento ou observação da aprovação
   partial        Boolean           @default(false) // separado/enviado com menos que o aprovado
   peopleCount    Int? // S2: pessoas na base no momento do pedido (obrigatório para base)
+  prazoSemanas   Int? // S31: insumos para quantas semanas (SPN: 1 ou 2); nulo = ciclo normal, em meses
   /// Itens digitados que não existem no cadastro de produtos: [{ nome, quantity }]. Só texto: não mexem em estoque nem em limite.
   outrosItens    Json?
 

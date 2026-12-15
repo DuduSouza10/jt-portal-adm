@@ -6,12 +6,13 @@ import { comEstoqueIlimitado, comSaldo, idsComSaldo, basesParaPedir, disponivelP
 import { db } from "@/lib/db";
 import { avisosDoPedido, isExempt } from "@/modules/solicitacoes/limites.service";
 import { getPedidoSettings } from "@/lib/settings";
-import { fmtDateTime } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { can } from "@/lib/permissions/check";
 import { tiposDeAtivo } from "@/modules/ativos/queries";
 import { PedidoForm } from "./pedido-form";
+import { escolhePrazo, fimDoPrazo, PRAZOS_SEMANAS } from "@/modules/solicitacoes/limites";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -31,12 +32,14 @@ export default async function NovaSolicitacaoPage() {
   const disponivel = comEstoqueIlimitado(saldos, cfg.semTrava, produtos.map((p) => p.id));
   // S1/S20: mostra antes de montar o pedido se a base está no ciclo (quem aprova não entra no ciclo).
   const isento = isExempt(user);
+  const agora = new Date();
   const bases = await Promise.all(
     listaBases.map(async (b) => {
       const a = isento ? null : await avisosDoPedido(db, b, b.type === "FRANQUIA" ? "INSUMOS" : undefined, cfg);
       return {
         ...b,
         pedePessoas: b.type === "BASE" && !isento,
+        prazos: cfg.cicloAtivo && !isento && escolhePrazo(b.type, b.regional.code) ? PRAZOS_SEMANAS.map((n) => ({ n, data: fmtDate(fimDoPrazo(agora, n), t.locale) })) : undefined,
         cicloAte: a?.cicloAte ? fmtDateTime(a.cicloAte, t.locale) : null,
         emAndamento: a?.emAndamento ?? null,
         jaFez: a?.jaFez ? ("INSUMOS" as const) : null,

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { optionalText } from "@/lib/form";
 import { separarAtivoSchema } from "@/modules/ativos/schemas";
 import { letrasDoMotivo, MOTIVO_URGENTE_MIN } from "./rules";
+import { PRAZOS_SEMANAS } from "./limites";
 
 /** JSON num campo hidden (mesmo padrão do estoque). */
 const json = <T extends z.ZodType>(schema: T) =>
@@ -19,6 +20,8 @@ const json = <T extends z.ZodType>(schema: T) =>
 
 const qty = z.coerce.number({ error: "Quantidade inválida." }).int("Quantidade precisa ser inteira.");
 
+const PRAZO_INVALIDO = "Escolha para quanto tempo são os insumos: 1 ou 2 semanas. Para mais de 2 semanas, fale com o administrador.";
+
 export const criarSchema = z.object({
   baseId: z.string().min(1, "Escolha a base."),
   priority: z.enum(["NORMAL", "URGENTE"]).default("NORMAL"),
@@ -27,6 +30,14 @@ export const criarSchema = z.object({
   peopleCount: z.preprocess(
     (v) => (v === "" || v === null || v === undefined ? undefined : v),
     z.coerce.number({ error: "Informe um número de pessoas válido." }).int("Informe um número de pessoas válido.").min(1, "Informe um número de pessoas válido.").max(99_999, "Informe um número de pessoas válido.").optional(),
+  ),
+  /** S31: insumos para 1 ou 2 semanas (SPN; se é obrigatório, o service confere). */
+  prazoSemanas: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? undefined : v),
+    z.coerce
+      .number({ error: PRAZO_INVALIDO })
+      .refine((n) => (PRAZOS_SEMANAS as readonly number[]).includes(n), PRAZO_INVALIDO)
+      .optional(),
   ),
   itens: json(
     z

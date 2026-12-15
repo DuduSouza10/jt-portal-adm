@@ -99,3 +99,22 @@ export function diaDeHoje(now: Date, fuso = FUSO_PEDIDOS) {
 export function baseNoDiaDePedir(now: Date) {
   return DIAS_PEDIDO_BASE.includes(diaDaSemana(now));
 }
+
+/**
+ * S31 (pedido do Diogo, 2026-12-15): nestas regionais a base escolhe para quantas semanas são os insumos, no lugar do
+ * ciclo em meses. Mais do que isso, só falando com o administrador.
+ */
+export const REGIONAIS_PRAZO_SEMANAS = ["SPN"];
+export const PRAZOS_SEMANAS = [1, 2] as const;
+
+export const escolhePrazo = (baseType: string, regionalCode: string | null | undefined) => baseType === "BASE" && !!regionalCode && REGIONAIS_PRAZO_SEMANAS.includes(regionalCode);
+
+/**
+ * Quando a base pode pedir de novo: 0h (Brasília) da segunda-feira, N semanas depois da semana do pedido. Conta do pedido,
+ * e não do envio: quem pediu para 1 semana precisa conseguir pedir já na segunda seguinte (S22).
+ */
+export function fimDoPrazo(now: Date, semanas: number) {
+  const hoje = new Date(`${diaDeHoje(now)}T00:00:00-03:00`);
+  const desdeSegunda = (diaDaSemana(now) + 6) % 7;
+  return new Date(hoje.getTime() + (semanas * 7 - desdeSegunda) * 86_400_000);
+}

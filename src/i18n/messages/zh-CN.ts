@@ -958,6 +958,11 @@ export const zhCN: Messages = {
     },
     prioridade: { NORMAL: "普通", URGENTE: "紧急" },
     nova: {
+      prazo: "物料够用多长时间？",
+      prazoEscolha: "请选择期限",
+      prazo1: "1 周（{data} 起可再次申领）",
+      prazoN: "{n} 周（{data} 起可再次申领）",
+      prazoAjuda: "请按此期限申领数量：在该日期之前，站点无法再次申领。超过 2 周请联系管理员。",
       motivoUrgencia: "紧急原因（必填）",
       motivoUrgenciaAjuda: "请说明为何紧急：缺少什么、从何时开始、影响了什么。至少 {n} 个字。",
     pessoas: "网点人数",
@@ -994,6 +999,9 @@ export const zhCN: Messages = {
       enviar: "提交申领单",
     },
     detalhe: {
+      prazo: "物料期限：",
+      semana: "1 周",
+      semanas: "{n} 周",
       motivoUrgencia: "紧急原因：",
       semMotivo: "未填写（在原因必填之前提交的申领单）。",
       outrosTitulo: "不在目录中",
