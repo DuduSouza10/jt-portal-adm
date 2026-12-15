@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { baseDaAba, conciliarPlaqueta, plaquetaPadrao, reconhecerBase, reconhecerEstado, reconhecerTipo, semNumero, type Motivo } from "@/modules/ativos/importacao-rules";
 import { lerAbasAtivos, PlanilhaInvalida } from "@/modules/ativos/planilha";
 import { normalizarPlaqueta, type AtivoEstado } from "@/modules/ativos/rules";
+import { MAX_FOTOS_IMPORTACAO } from "@/modules/ativos/schemas";
 import { conferirPlaquetasAction, importarAtivosAction } from "../actions";
 import { criarLeitorDeFotos } from "./ler-fotos";
 import { campo, marcarArquivo, mudarImportacao, naTelaDeImportar, useImportacao, type Arquivo } from "./importacao-store";
@@ -104,7 +105,7 @@ export function Importador({ tipos, bases }: { tipos: Tipo[]; bases: Base[] }) {
             marcarArquivo(arquivo.name, { n: feitos, total: totalArquivo });
             const fotos: Item["fotos"] = [];
             const qrs: string[] = [];
-            for (const caminho of l.fotos.slice(0, 3)) {
+            for (const caminho of l.fotos.slice(0, MAX_FOTOS_IMPORTACAO)) {
               const bytes = p.foto(caminho);
               // Já confirmou com uma foto: as outras só são reduzidas.
               const f = bytes && (await leitor(bytes, conciliarPlaqueta(l.plaqueta, qrs).foto !== "CONFIRMADA"));
