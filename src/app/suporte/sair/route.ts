@@ -6,6 +6,12 @@ import { encerrarSuporte } from "@/modules/acessos/suporte.service";
 
 /** E31: sai do modo suporte (encerra o acesso e volta para a ficha da pessoa). `?limpar=1` só apaga o cookie vencido. */
 export async function GET(req: NextRequest) {
+  // Veio de uma troca de tela (e não da página inteira): responde algo que não é tela do app, e o navegador abre este
+  // endereço de novo por inteiro. Assim a faixa e o menu da pessoa também saem, e não só o conteúdo.
+  const destino = req.headers.get("sec-fetch-dest");
+  if (destino && destino !== "document" && !req.nextUrl.searchParams.has("limpar")) {
+    return new NextResponse("", { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  }
   const jar = await cookies();
   const acessoId = jar.get(SUPORTE_COOKIE)?.value;
   jar.delete(SUPORTE_COOKIE);
