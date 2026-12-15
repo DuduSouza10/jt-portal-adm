@@ -229,6 +229,11 @@ export const zhCN: Messages = {
     bloqueado: "支持模式：仅可查看，未做任何修改。",
     naoEnvia: "支持模式下无法提交申领。{nome} 需要在自己的电脑上用自己的账号提交。",
   },
+  erroTela: {
+    titulo: "无法打开此页面",
+    texto: "请刷新页面。如果您正在提交内容，请先确认是否已保存再重新提交。如仍有问题，请在「疑问」中留言。",
+    atualizar: "刷新页面",
+  },
   confirmarRecebimento: {
     titulo: "你的物料到了吗？",
     texto: "发货部门已发货。如已收到，请确认收货；未确认前，网点不能提交新的申领单。",
@@ -960,6 +965,7 @@ export const zhCN: Messages = {
     },
     prioridade: { NORMAL: "普通", URGENTE: "紧急" },
     nova: {
+      atualizarPagina: "刷新页面（保留物料清单）",
       prazo: "物料够用多长时间？",
       prazoEscolha: "请选择期限",
       prazo1: "1 周（{data} 起可再次申领）",
