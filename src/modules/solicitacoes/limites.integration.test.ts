@@ -8,7 +8,8 @@ import type { CurrentUser } from "@/lib/auth/session";
 import { lancarEntrada } from "@/modules/estoque/service";
 import { aprovar, criar, enviarLote, recusar, separar } from "./service";
 import { produtosParaPedir } from "./queries";
-import { cancelarLiberacaoDia, liberarDia, liberarNovoPedido } from "./limites.service";
+import { fimDoPrazo, REGIONAIS_PRAZO_SEMANAS } from "./limites";
+import { cancelarLiberacaoDia, liberarDia, liberarNovoPedido, onShipped } from "./limites.service";
 
 const tag = `L${Date.now().toString(36).toUpperCase()}`;
 let userId: string;
@@ -318,6 +319,76 @@ describe("S23: liberar por hoje também libera o ciclo, para um pedido", () => {
     } finally {
       await db.solicitacao.deleteMany({ where: { baseId: b.id } });
       await db.base.delete({ where: { id: b.id } });
+    }
+  });
+});
+
+describe("S31: prazo em semanas nas bases de SPN", () => {
+  // A regional de teste entra na lista das que escolhem o prazo, para não depender de existir uma "SPN" no banco.
+  const codigo = `${tag}R`;
+  beforeAll(() => void REGIONAIS_PRAZO_SEMANAS.push(codigo));
+  afterAll(() => void REGIONAIS_PRAZO_SEMANAS.splice(REGIONAIS_PRAZO_SEMANAS.indexOf(codigo), 1));
+
+  const novaBase = async (sufixo: string) => {
+    const regionalId = (await db.base.findUniqueOrThrow({ where: { id: base } })).regionalId;
+    const b = await db.base.create({ data: { code: `${tag}-${sufixo}`, name: "Prazo", regionalId } });
+    const user = actor({ scope: "BASE", baseIds: [b.id], permissions: ["solicitacoes.criar", "solicitacoes.ver"] });
+    const pede = (prazoSemanas?: number, quem = user) => criar(quem, { baseId: b.id, priority: "NORMAL", notes: null, peopleCount: 3, prazoSemanas, itens: [{ produtoId: fita, quantity: 1 }] });
+    const ciclo = () => db.cicloBase.findUnique({ where: { baseId: b.id } });
+    const limpar = async () => {
+      await db.solicitacao.deleteMany({ where: { baseId: b.id } });
+      await db.base.delete({ where: { id: b.id } });
+    };
+    return { b, pede, ciclo, limpar };
+  };
+
+  it("sem escolher é barrada; 1 e 2 semanas travam até a segunda-feira certa", async () => {
+    for (const n of [1, 2]) {
+      const x = await novaBase(`PZ${n}`);
+      try {
+        await expect(x.pede()).rejects.toThrow(/1 ou 2 semanas/);
+        const s = await x.pede(n);
+        expect(s.prazoSemanas).toBe(n);
+        expect((await x.ciclo())!.blockedUntil).toEqual(fimDoPrazo(s.createdAt, n));
+        await expect(x.pede(n)).rejects.toThrow(/está no ciclo/);
+      } finally {
+        await x.limpar();
+      }
+    }
+  });
+
+  it("o envio não muda a data; quem aprova não escolhe nem entra no ciclo", async () => {
+    const x = await novaBase("PZE");
+    try {
+      const doAdmin = await x.pede(1, admin());
+      expect(doAdmin.prazoSemanas).toBeNull();
+      expect(await x.ciclo()).toBeNull();
+      await db.solicitacao.delete({ where: { id: doAdmin.id } });
+
+      const s = await x.pede(2);
+      const antes = (await x.ciclo())!.blockedUntil;
+      await onShipped(db, s.id, x.b.id, new Date());
+      expect((await x.ciclo())!.blockedUntil).toEqual(antes);
+    } finally {
+      await x.limpar();
+    }
+  });
+
+  it("as outras regionais seguem no ciclo em meses, mesmo se mandarem um prazo", async () => {
+    const r = await db.regional.create({ data: { code: `${tag}M`, name: "Outra" } });
+    const x = await novaBase("PZM");
+    await db.base.update({ where: { id: x.b.id }, data: { regionalId: r.id } });
+    await db.base.update({ where: { id: almox }, data: { regionalId: r.id } }); // S11: o saldo é o da regional da base
+    try {
+      const s = await x.pede(1);
+      expect(s.prazoSemanas).toBeNull();
+      const ciclo = (await x.ciclo())!;
+      expect(ciclo.reason).toMatch(/Ciclo automático/);
+      expect(ciclo.blockedUntil.getTime() - s.createdAt.getTime()).toBeGreaterThan(27 * 86_400_000);
+    } finally {
+      await db.base.update({ where: { id: almox }, data: { regionalId: (await db.base.findUniqueOrThrow({ where: { id: base } })).regionalId } });
+      await x.limpar();
+      await db.regional.delete({ where: { id: r.id } });
     }
   });
 });

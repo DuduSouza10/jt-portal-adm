@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, baseNoDiaDePedir, cicloFranquiaAcabou, diaDaSemana, diaDeHoje, estadoCicloFranquia, holdActive, limitError, limitFor, periodStart } from "./limites";
+import { addMonths, baseNoDiaDePedir, cicloFranquiaAcabou, diaDaSemana, diaDeHoje, escolhePrazo, estadoCicloFranquia, fimDoPrazo, holdActive, limitError, limitFor, periodStart } from "./limites";
 
 const now = new Date("2026-11-13T15:00:00Z");
 
@@ -89,5 +89,20 @@ describe("dia de pedir da base (S22)", () => {
     // Quarta 23:30 em Brasília já é quinta em UTC: a liberação ainda é de quarta.
     expect(diaDeHoje(new Date("2026-11-25T23:30:00-03:00"))).toBe("2026-11-25");
     expect(diaDeHoje(new Date("2026-11-26T00:10:00-03:00"))).toBe("2026-11-26");
+  });
+});
+
+describe("S31: prazo em semanas", () => {
+  it("só base da regional SPN escolhe", () => {
+    expect([escolhePrazo("BASE", "SPN"), escolhePrazo("BASE", "MG"), escolhePrazo("FRANQUIA", "SPN"), escolhePrazo("BASE", undefined)]).toEqual([true, false, false, false]);
+  });
+
+  it("libera às 0h da segunda-feira, 1 ou 2 semanas depois da semana do pedido", () => {
+    const fim = (d: string, n: number) => fimDoPrazo(new Date(d), n).toISOString();
+    expect(fim("2026-12-14T09:00:00-03:00", 1)).toBe("2026-12-21T03:00:00.000Z"); // segunda
+    expect(fim("2026-12-15T23:50:00-03:00", 1)).toBe("2026-12-21T03:00:00.000Z"); // terça à noite (já quarta em UTC)
+    expect(fim("2026-12-15T09:00:00-03:00", 2)).toBe("2026-12-28T03:00:00.000Z");
+    expect(fim("2026-12-20T10:00:00-03:00", 1)).toBe("2026-12-21T03:00:00.000Z"); // domingo, liberada por urgência
+    expect(fim("2026-12-29T09:00:00-03:00", 1)).toBe("2027-01-04T03:00:00.000Z"); // virada do ano
   });
 });

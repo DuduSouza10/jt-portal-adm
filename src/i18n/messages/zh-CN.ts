@@ -1816,7 +1816,7 @@ export const zhCN: Messages = {
     pedidosAjuda: "沿用 Eduardo 门户的规则：网点申领后，需等周期结束（从发货开始计算）才能再次申领。加盟店每个周期申领一次物料、一次封签，两次都完成后才会被锁定。",
     cicloAtivo: "开启周期",
     cicloMeses: "周期长度（月）",
-    cicloMesesAjuda: "默认 1 个月。如只需放开某个网点，请使用「申领单 → 周期与限制」。",
+    cicloMesesAjuda: "默认 1 个月。不适用于 SPN 网点（申领时选择 1 或 2 周）。如只需放开某个网点，请使用「申领单 → 周期与限制」。",
     titulo: "系统设置",
     descricao: "申领单各环节的 SLA 时限，以及计时使用的工作时间。",
     prazos: "SLA 时限（工作小时）",
@@ -1838,7 +1838,7 @@ export const zhCN: Messages = {
   ciclos: {
     limitesDesligados: "产品限额已在「管理 → 系统设置」中关闭：不会锁定任何产品。",
     titulo: "周期与限制",
-    descricao: "处于周期内的网点和加盟店（当前周期：{meses} 个月），以及因限额被锁定的产品。",
+    descricao: "处于周期内的网点和加盟店（当前周期：{meses} 个月；SPN 网点按申领时选择的 1 或 2 周），以及因限额被锁定的产品。",
     desligado: "网点和加盟店周期已在「管理 → 系统设置」中关闭。产品限额仍然有效。",
     basesNoCiclo: "周期内的网点和加盟店（{n}）",
     produtosBloqueados: "被锁定的产品（{n}）",
