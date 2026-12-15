@@ -227,6 +227,7 @@ export const zhCN: Messages = {
     faixa: "支持模式：你正在以 {nome} 的视角查看系统。仅可查看，至 {hora}。",
     sair: "退出支持模式",
     bloqueado: "支持模式：仅可查看，未做任何修改。",
+    naoEnvia: "支持模式下无法提交申领。{nome} 需要在自己的电脑上用自己的账号提交。",
   },
   confirmarRecebimento: {
     titulo: "你的物料到了吗？",

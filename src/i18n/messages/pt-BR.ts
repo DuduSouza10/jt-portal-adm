@@ -224,6 +224,7 @@ export const ptBR = {
     faixa: "Modo suporte: você está vendo o sistema como {nome}. Só visualização, até {hora}.",
     sair: "Sair do modo suporte",
     bloqueado: "Modo suporte: só visualização. Nada foi alterado.",
+    naoEnvia: "Modo suporte: daqui o pedido não é enviado. {nome} precisa enviar no próprio computador, com a própria conta.",
   },
   confirmarRecebimento: {
     titulo: "Seu pedido chegou?",

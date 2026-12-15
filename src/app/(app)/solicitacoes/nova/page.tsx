@@ -62,7 +62,7 @@ export default async function NovaSolicitacaoPage() {
       ) : (
         <Card className="max-w-4xl">
           <CardContent>
-            <PedidoForm bases={bases} produtos={comSaldo(produtos, disponivel)} disponivel={idsComSaldo(disponivel)} almoxes={almoxes} tiposAtivo={tiposAtivo} />
+            <PedidoForm bases={bases} produtos={comSaldo(produtos, disponivel)} disponivel={idsComSaldo(disponivel)} almoxes={almoxes} tiposAtivo={tiposAtivo} suporte={user.suporte ? user.name : undefined} />
           </CardContent>
         </Card>
       )}
