@@ -8,7 +8,7 @@ import type { CurrentUser } from "@/lib/auth/session";
 import { lancarEntrada } from "@/modules/estoque/service";
 import { aprovar, criar, enviarLote, recusar, separar } from "./service";
 import { produtosParaPedir } from "./queries";
-import { liberarNovoPedido } from "./limites.service";
+import { cancelarLiberacaoDia, liberarDia, liberarNovoPedido } from "./limites.service";
 
 const tag = `L${Date.now().toString(36).toUpperCase()}`;
 let userId: string;
@@ -289,6 +289,35 @@ describe("S23: liberação de urgência do dia", () => {
       await db.liberacaoDia.deleteMany({ where: { baseId: base } });
       await fechar(base);
       await db.cicloBase.deleteMany({ where: { baseId: base } });
+    }
+  });
+});
+
+describe("S23: liberar por hoje também libera o ciclo, para um pedido", () => {
+  it("a base no ciclo e com pedido em andamento pede uma vez; cancelar a liberação devolve o ciclo", async () => {
+    const regionalId = (await db.base.findUniqueOrThrow({ where: { id: base } })).regionalId;
+    const b = await db.base.create({ data: { code: `${tag}-LD`, name: "Liberar dia", regionalId } });
+    const user = actor({ scope: "BASE", baseIds: [b.id], permissions: ["solicitacoes.criar", "solicitacoes.ver"] });
+    const pede = () => criar(user, { baseId: b.id, priority: "NORMAL", notes: null, peopleCount: 3, itens: [{ produtoId: fita, quantity: 1 }] });
+    try {
+      const s1 = await pede();
+      await expect(pede()).rejects.toThrow(/está no ciclo/);
+      await expect(liberarDia(user, b.id)).rejects.toThrow(/permissão/);
+
+      await liberarDia(admin(), b.id);
+      const lib = await db.liberacaoDia.findFirstOrThrow({ where: { baseId: b.id } });
+      await cancelarLiberacaoDia(admin(), lib.id);
+      await expect(pede()).rejects.toThrow(/está no ciclo/);
+      expect((await db.solicitacao.findUniqueOrThrow({ where: { id: s1.id } })).novoPedidoLiberadoEm).toBeNull();
+
+      await liberarDia(admin(), b.id);
+      const s2 = await pede();
+      const ciclo = await db.cicloBase.findUniqueOrThrow({ where: { baseId: b.id } });
+      expect(ciclo).toMatchObject({ revokedAt: null, sourceSolicitacaoId: s2.id });
+      await expect(pede()).rejects.toThrow(/está no ciclo/);
+    } finally {
+      await db.solicitacao.deleteMany({ where: { baseId: b.id } });
+      await db.base.delete({ where: { id: b.id } });
     }
   });
 });
