@@ -6,6 +6,6 @@ import { suporteDoAlvo } from "@/modules/acessos/suporte.service";
 export async function GET() {
   const user = await getCurrentUser();
   // No modo suporte quem está olhando é o suporte: não mostra o pedido para ele.
-  if (!user || user.suporte) return NextResponse.json({ pedido: null, ativo: null });
+  if (!user || user.suporte) return NextResponse.json({ pedido: null, ativo: null, vendo: !!user?.suporte }, { headers: { "Cache-Control": "no-store" } });
   return NextResponse.json(await suporteDoAlvo(user.id), { headers: { "Cache-Control": "no-store" } });
 }

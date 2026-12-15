@@ -4,7 +4,7 @@ import { getCurrentUser, SUPORTE_COOKIE } from "@/lib/auth/session";
 import { getT } from "@/i18n/server";
 import { fmtDateTime } from "@/lib/format";
 import { SuporteAviso } from "./suporte-aviso";
-import { SuporteBloqueado, SuporteLimpar } from "./suporte-faixa-client";
+import { SuporteBloqueado, SuporteLimpar, SuporteVigia } from "./suporte-faixa-client";
 
 /**
  * E31 — no topo da tela. Suporte vendo como alguém: faixa fixa avisando e o botão de sair.
@@ -32,6 +32,7 @@ export async function SuporteFaixa() {
       <a href="/suporte/sair" className="rounded-md bg-white/20 px-2.5 py-1 font-semibold hover:bg-white/30">
         {t("suporte.sair")}
       </a>
+      <SuporteVigia />
       <SuporteBloqueado texto={t("suporte.bloqueado")} />
     </div>
   );

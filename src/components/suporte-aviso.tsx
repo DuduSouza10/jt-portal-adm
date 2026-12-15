@@ -25,7 +25,11 @@ export function SuporteAviso() {
     if (document.visibilityState !== "visible" || !navigator.onLine) return;
     try {
       const r = await fetch("/api/suporte/estado", { cache: "no-store" });
-      if (r.ok) setEstado((await r.json()) as Estado);
+      if (!r.ok) return;
+      const novo = (await r.json()) as Estado & { vendo?: boolean };
+      // Entrou no modo suporte por outra aba: esta ainda mostra o menu da conta de quem entrou. Recarrega por inteiro.
+      if (novo.vendo) window.location.reload();
+      else setEstado(novo);
     } catch {}
   }, []);
 

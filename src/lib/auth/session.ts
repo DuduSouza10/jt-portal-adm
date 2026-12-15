@@ -114,6 +114,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 export async function requireUser(opts: { allowPendingPasswordChange?: boolean } = {}): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  // E31: o acesso acabou (a pessoa encerrou, venceu ou saiu em outra aba), mas a tela ainda está no modo suporte. Nada abre
+  // nem grava com a conta de quem está logado até sair de vez: senão a faixa diria "só visualização" sobre dados e ações dele.
+  if (!user.suporte && (await cookies()).has(SUPORTE_COOKIE)) redirect("/suporte/sair");
   // E31: no modo suporte nada é gravado. Toda server action passa por aqui; volta para a tela com o aviso.
   if (user.suporte) {
     const h = await headers();
