@@ -12,9 +12,10 @@ import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 import { prioridadeText, statusText } from "@/i18n/labels";
-import { ETAPAS, etapasParaVoltar, FOTO_ENVIO_DIAS, formatNumber, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
-import { almoxarifadosAtivos, disponivelPorAlmox, getSolicitacao } from "@/modules/solicitacoes/queries";
-import { allowed, canSee } from "@/modules/solicitacoes/service";
+import { ETAPAS, etapasParaVoltar, FOTO_ENVIO_DIAS, formatNumber, lacreDaFranquia, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
+import { almoxarifadosAtivos, comEstoqueIlimitado, disponivelPorAlmox, disponivelPorRegional, getSolicitacao, produtosParaPedir } from "@/modules/solicitacoes/queries";
+import { getPedidoSettings } from "@/lib/settings";
+import { allowed, canSee, podeEditarItens } from "@/modules/solicitacoes/service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,7 +27,9 @@ import {
   editarComentarioAction,
   aprovarAction,
   cancelarAction,
+  adicionarItemAction,
   cancelarItemAction,
+  excluirItemAction,
   editarQuantidadeAction,
   comentarAction,
   liberarNovoPedidoAction,
@@ -37,7 +40,7 @@ import {
   voltarEtapaAction,
   transferirAction,
 } from "../actions";
-import { BotaoForm, CancelarItemForm, EditarQuantidadeForm, QuantidadesForm, TextoForm, TransferirForm, VoltarEtapaForm } from "./forms";
+import { AdicionarItemForm, BotaoForm, CancelarItemForm, EditarQuantidadeForm, ExcluirItemForm, QuantidadesForm, TextoForm, TransferirForm, VoltarEtapaForm } from "./forms";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -64,6 +67,12 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
   const podeTirarItem = pode("aprovar") && valem > 1;
   // S21: quem aprova muda a quantidade pedida enquanto o pedido aguarda aprovação.
   const podeEditarQtd = pode("aprovar");
+  // S33: quem fez o pedido adiciona e exclui itens só enquanto ele aguarda aprovação. Se também aprova, já tem "Cancelar item".
+  const souSolicitante = podeEditarItens(user, s);
+  const solicitanteEdita = souSolicitante && s.status === "PENDENTE";
+  const podeExcluirMeu = solicitanteEdita && !pode("aprovar") && valem > 1;
+  const itensTravados = souSolicitante && ["APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA"].includes(s.status);
+  const opcoesAdicionar = solicitanteEdita ? await opcoesParaAdicionar(s.base, new Set(itensValem.map((i) => i.produtoId))) : [];
 
   const [almoxarifados, disponivel] = pode("aprovar")
     ? await Promise.all([almoxarifadosAtivos(), disponivelPorAlmox(s.itens.filter((i) => !i.cancelledAt).map((i) => i.produtoId))])
@@ -176,10 +185,11 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                           {t("solicitacoes.detalhe.itemCancelado")}: {i.cancelNote}
                         </p>
                       )}
-                      {!i.cancelledAt && (podeEditarQtd || podeTirarItem) && (
+                      {!i.cancelledAt && (podeEditarQtd || podeTirarItem || podeExcluirMeu) && (
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                           {podeEditarQtd && <EditarQuantidadeForm id={s.id} action={editarQuantidadeAction} produtoId={i.produtoId} atual={i.requested} />}
                           {podeTirarItem && <CancelarItemForm id={s.id} action={cancelarItemAction} produtoId={i.produtoId} />}
+                          {podeExcluirMeu && <ExcluirItemForm id={s.id} action={excluirItemAction} produtoId={i.produtoId} />}
                         </div>
                       )}
                     </TableCell>
@@ -191,6 +201,19 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
               </TableBody>
             </Table>
           </Card>}
+
+          {solicitanteEdita && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t("solicitacoes.detalhe.adicionarTitulo")}</CardTitle>
+                <p className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.adicionarAjuda")}</p>
+              </CardHeader>
+              <CardContent>
+                <AdicionarItemForm id={s.id} action={adicionarItemAction} opcoes={opcoesAdicionar} aceitaTexto={s.base.type !== "FRANQUIA"} />
+              </CardContent>
+            </Card>
+          )}
+          {itensTravados && <p className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.itensTravados")}</p>}
 
           {/* A1: ativos pedidos junto, uma linha por peça; a plaqueta e a foto aparecem depois da separação. */}
           {s.ativos.length > 0 && (
@@ -218,6 +241,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                           <p className="text-xs text-muted-foreground">{t("ativos.pedido.semPlaqueta")}</p>
                         )}
                         {!a.cancelledAt && podeTirarItem && <CancelarItemForm id={s.id} action={cancelarItemAction} ativo={a.id} />}
+                        {!a.cancelledAt && podeExcluirMeu && <ExcluirItemForm id={s.id} action={excluirItemAction} ativo={a.id} />}
                       </div>
                       {a.ativo?.fotos[0] && (
                         <div className="w-24 overflow-hidden rounded-md border">
@@ -259,10 +283,11 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                             {t("solicitacoes.detalhe.itemCancelado")}: {o.cancelado.motivo}
                           </p>
                         )}
-                        {!o.cancelado && (podeEditarQtd || podeTirarItem) && (
+                        {!o.cancelado && (podeEditarQtd || podeTirarItem || podeExcluirMeu) && (
                           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                             {podeEditarQtd && <EditarQuantidadeForm id={s.id} action={editarQuantidadeAction} outro={i} atual={o.quantity} />}
                             {podeTirarItem && <CancelarItemForm id={s.id} action={cancelarItemAction} outro={i} />}
+                            {podeExcluirMeu && <ExcluirItemForm id={s.id} action={excluirItemAction} outro={i} />}
                           </div>
                         )}
                       </TableCell>
@@ -388,6 +413,8 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                                 ? t("solicitacoes.detalhe.transferidaEvento")
                               : e.type === "QUANTIDADE_ALTERADA"
                                 ? t("solicitacoes.detalhe.quantidadeAlteradaEvento")
+                              : e.type === "ITEM_ADICIONADO"
+                                ? t("solicitacoes.detalhe.itemAdicionadoEvento")
                                 : statusText(t, e.toStatus!)}
                       </span>
                       <span className="text-muted-foreground">
@@ -541,4 +568,11 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
       </div>
     </div>
   );
+}
+
+/** S33: o que quem fez o pedido pode adicionar: o mesmo da tela de pedido (S11, franquia só lacre), menos o que já está nele. */
+async function opcoesParaAdicionar(base: { type: string; regionalId: string }, noPedido: Set<string>) {
+  const [produtos, cfg, saldos] = await Promise.all([produtosParaPedir({ lacres: base.type === "FRANQUIA" ? true : "todos" }), getPedidoSettings(), disponivelPorRegional()]);
+  const disp = comEstoqueIlimitado(saldos, cfg.semTrava, produtos.map((p) => p.id))[base.regionalId] ?? {};
+  return produtos.filter((p) => (disp[p.id] ?? 0) > 0 && !noPedido.has(p.id) && (base.type !== "FRANQUIA" || lacreDaFranquia(p))).map((p) => ({ value: p.id, label: p.name, hint: p.code, description: p.unit }));
 }

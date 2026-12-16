@@ -7,7 +7,9 @@ import { requirePermission, requireUser } from "@/lib/auth/session";
 import { firstIssue, runAction, type FormState } from "@/lib/action-result";
 import {
   aprovarSchema,
+  adicionarItemSchema,
   cancelarItemSchema,
+  excluirItemSchema,
   comentarioSchema,
   criarSchema,
   editarQuantidadeSchema,
@@ -61,6 +63,26 @@ export async function cancelarItemAction(_: FormState, f: FormData): Promise<For
   const r = await runAction("solicitacao.cancelarItem", () => svc.cancelarItem(user, p.data));
   if (!r.error) refresh(p.data.id);
   return r.error ? r : { ok: true, message: "Item cancelado. Quem pediu foi avisado." };
+}
+
+/** S33: quem fez o pedido exclui um item enquanto aguarda aprovação. */
+export async function excluirItemAction(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requirePermission("solicitacoes.criar");
+  const p = excluirItemSchema.safeParse(form(f));
+  if (!p.success) return { error: firstIssue(p.error) };
+  const r = await runAction("solicitacao.excluirItem", () => svc.excluirItem(user, p.data));
+  if (!r.error) refresh(p.data.id);
+  return r.error ? r : { ok: true, message: "Item excluído do pedido." };
+}
+
+/** S33: quem fez o pedido adiciona um item enquanto aguarda aprovação. */
+export async function adicionarItemAction(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requirePermission("solicitacoes.criar");
+  const p = adicionarItemSchema.safeParse(form(f));
+  if (!p.success) return { error: firstIssue(p.error) };
+  const r = await runAction("solicitacao.adicionarItem", () => svc.adicionarItem(user, p.data));
+  if (!r.error) refresh(p.data.id);
+  return r.error ? r : { ok: true, message: "Item adicionado ao pedido." };
 }
 
 export async function editarQuantidadeAction(_: FormState, f: FormData): Promise<FormState> {

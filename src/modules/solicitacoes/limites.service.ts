@@ -147,7 +147,20 @@ export async function checkBeforeCreate(
   // S16: um pedido por vez (na franquia, um por tipo). A base já travada em criar() garante que dois envios ao mesmo tempo não passam.
   const aberto = await pedidoEmAndamento(tx, base.id, tipo ?? undefined);
   if (aberto) throw new DomainError(`A solicitação ${aberto} de ${base.code} ainda está em andamento. Só dá para fazer outra depois que ela for recebida, recusada ou cancelada.`);
-  if (!cfg.limitesAtivos) return;
+  await checkLimitesProdutos(tx, user, base, itens, produtos, cfg, now);
+}
+
+/** S3: produto bloqueado ou acima do limite do período. Vale ao criar e ao adicionar item num pedido aberto (S33). */
+export async function checkLimitesProdutos(
+  tx: Tx,
+  user: CurrentUser,
+  base: Base,
+  itens: { produtoId: string; quantity: number }[],
+  produtos: Produto[],
+  cfg: PedidoSettings,
+  now = new Date(),
+) {
+  if (isExempt(user) || !cfg.limitesAtivos) return;
   const blocks = new Map((await tx.bloqueioProduto.findMany({ where: { baseId: base.id, produtoId: { in: produtos.map((p) => p.id) } } })).map((b) => [b.produtoId, b]));
   for (const it of itens) {
     const p = produtos.find((x) => x.id === it.produtoId)!;
@@ -164,6 +177,13 @@ export async function checkBeforeCreate(
 /** Depois de criar: bloqueia o produto que atingiu o limite e começa o ciclo da base. */
 export async function afterCreate(tx: Tx, user: CurrentUser, base: Base, solicitacaoId: string, produtos: Produto[], cfg: PedidoSettings, now = new Date(), prazo: number | null = null) {
   if (isExempt(user)) return;
+  await bloquearAtingidos(tx, user, base, solicitacaoId, produtos, cfg, now);
+  await iniciarCiclo(tx, user, base, solicitacaoId, produtos, cfg, now, prazo);
+}
+
+/** S3: o produto que atingiu o limite com este pedido fica bloqueado. Vale ao criar e ao adicionar item (S33). */
+export async function bloquearAtingidos(tx: Tx, user: CurrentUser, base: Base, solicitacaoId: string, produtos: Produto[], cfg: PedidoSettings, now = new Date()) {
+  if (isExempt(user)) return;
   for (const p of cfg.limitesAtivos ? produtos : []) {
     const limit = limitFor(p, base.type);
     if (limit == null || limit <= 0) continue;
@@ -179,6 +199,10 @@ export async function afterCreate(tx: Tx, user: CurrentUser, base: Base, solicit
     };
     await tx.bloqueioProduto.upsert({ where: { baseId_produtoId: { baseId: base.id, produtoId: p.id } }, update: data, create: { ...data, baseId: base.id, produtoId: p.id } });
   }
+}
+
+/** S1/S20: o pedido novo começa (ou fecha, na franquia) o ciclo da base. */
+async function iniciarCiclo(tx: Tx, user: CurrentUser, base: Base, solicitacaoId: string, produtos: Produto[], cfg: PedidoSettings, now: Date, prazo: number | null) {
   if (base.type === "FRANQUIA" && cfg.cicloAtivo) {
     const tipo = tipoPedidoFranquia(produtos);
     const row = await tx.cicloBase.findUnique({ where: { baseId: base.id } });

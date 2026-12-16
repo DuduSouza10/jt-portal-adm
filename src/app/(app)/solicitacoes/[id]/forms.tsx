@@ -1,6 +1,7 @@
 "use client";
 
-import { SelectBox } from "@/components/ui/combobox";
+import { Combobox, SelectBox } from "@/components/ui/combobox";
+import type { ComboOption } from "@/components/ui/combobox-rules";
 import { useKeepForm } from "@/components/use-keep-form";
 import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -278,6 +279,121 @@ export function CancelarItemForm({
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => setAberto(false)}>
           {t("solicitacoes.detalhe.cancelarItemVoltar")}
+        </Button>
+      </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+/** S33: quem fez o pedido exclui um item enquanto aguarda aprovação (sem motivo, com confirmação). */
+export function ExcluirItemForm({
+  id,
+  action,
+  produtoId,
+  outro,
+  ativo,
+}: {
+  id: string;
+  action: (s: FormState, f: FormData) => Promise<FormState>;
+  produtoId?: string;
+  outro?: number;
+  ativo?: string;
+}) {
+  const t = useT();
+  const [aberto, setAberto] = useState(false);
+  const { state, pending, formProps } = useKeepForm(action, {});
+  if (!aberto)
+    return (
+      <button type="button" onClick={() => setAberto(true)} className="text-xs font-medium text-destructive underline-offset-4 hover:underline">
+        {t("solicitacoes.detalhe.excluirItem")}
+      </button>
+    );
+  return (
+    <form {...formProps} className="mt-1 w-full space-y-2">
+      <input type="hidden" name="id" value={id} />
+      {produtoId && <input type="hidden" name="produtoId" value={produtoId} />}
+      {outro !== undefined && <input type="hidden" name="outro" value={outro} />}
+      {ativo && <input type="hidden" name="ativo" value={ativo} />}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" size="sm" variant="destructive" disabled={pending} autoFocus>
+          {pending ? t("comum.salvando") : t("solicitacoes.detalhe.excluirItemConfirmar")}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setAberto(false)}>
+          {t("solicitacoes.detalhe.cancelarItemVoltar")}
+        </Button>
+      </div>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+/**
+ * S33: quem fez o pedido adiciona um item enquanto aguarda aprovação. Busca no cadastro (só o que o almoxarifado da
+ * regional tem) ou, na base, digita um item fora do cadastro. O servidor confere tudo de novo.
+ */
+export function AdicionarItemForm({
+  id,
+  action,
+  opcoes,
+  aceitaTexto,
+}: {
+  id: string;
+  action: (s: FormState, f: FormData) => Promise<FormState>;
+  opcoes: ComboOption[];
+  aceitaTexto: boolean;
+}) {
+  const t = useT();
+  const { state, pending, formProps } = useKeepForm(action, {});
+  const [produtoId, setProdutoId] = useState("");
+  const [livre, setLivre] = useState("");
+  const [qtd, setQtd] = useState("");
+  // Depois de adicionar, o formulário limpa para o próximo item.
+  const [ultimo, setUltimo] = useState(state);
+  if (state !== ultimo) {
+    setUltimo(state);
+    if (state.ok) {
+      setProdutoId("");
+      setLivre("");
+      setQtd("");
+    }
+  }
+  return (
+    <form {...formProps} className="space-y-2">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="produtoId" value={produtoId} />
+      <input type="hidden" name="outro" value={produtoId ? "" : livre} />
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-56 flex-1">
+          <Combobox
+            options={opcoes}
+            value={produtoId}
+            onValueChange={(v) => {
+              setProdutoId(v);
+              if (v) setLivre("");
+            }}
+            {...(aceitaTexto && { freeText: livre, onFreeTextChange: setLivre })}
+            placeholder={t("solicitacoes.detalhe.adicionarBusca")}
+            aria-label={t("solicitacoes.detalhe.adicionarTitulo")}
+            emptyText={t("solicitacoes.nova.semInsumos")}
+          />
+        </div>
+        <Input
+          name="quantity"
+          type="number"
+          min={1}
+          max={99999}
+          step={1}
+          inputMode="numeric"
+          required
+          value={qtd}
+          onChange={(e) => setQtd(e.target.value)}
+          placeholder={t("solicitacoes.detalhe.adicionarQtd")}
+          aria-label={t("solicitacoes.detalhe.adicionarQtd")}
+          className="w-24 text-right"
+        />
+        <Button type="submit" disabled={pending || (!produtoId && !livre.trim())}>
+          {pending ? t("comum.salvando") : t("solicitacoes.detalhe.adicionarBotao")}
         </Button>
       </div>
       <Feedback state={state} />

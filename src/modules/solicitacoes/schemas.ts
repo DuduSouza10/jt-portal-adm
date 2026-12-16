@@ -135,6 +135,29 @@ export const cancelarItemSchema = z
   .refine((v) => (v.produtoId ? 1 : 0) + (v.outro !== undefined ? 1 : 0) + (v.ativo ? 1 : 0) === 1, { message: "Item inválido.", path: ["produtoId"] });
 export type CancelarItemInput = z.infer<typeof cancelarItemSchema>;
 
+/** S33: quem fez o pedido exclui um item (sem motivo). Mesma identificação do item do S17. */
+export const excluirItemSchema = z
+  .object({
+    id: z.string().min(1),
+    produtoId: z.string().min(1).optional(),
+    outro: z.preprocess((v) => (v === "" || v === undefined ? undefined : v), z.coerce.number().int().min(0).optional()),
+    ativo: z.string().min(1).optional(),
+  })
+  .refine((v) => (v.produtoId ? 1 : 0) + (v.outro !== undefined ? 1 : 0) + (v.ativo ? 1 : 0) === 1, { message: "Item inválido.", path: ["produtoId"] });
+export type ExcluirItemInput = z.infer<typeof excluirItemSchema>;
+
+/** S33: quem fez o pedido adiciona um item: do cadastro (`produtoId`) ou digitado fora do cadastro (`outro`). */
+export const adicionarItemSchema = z
+  .object({
+    id: z.string().min(1),
+    produtoId: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
+    outro: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().trim().min(2, "Informe o nome do insumo.").max(120, "Nome do insumo muito longo.").optional()),
+    quantity: z.coerce.number({ error: "Informe a quantidade." }).int("Informe uma quantidade inteira.").min(1, "Informe uma quantidade maior que zero.").max(99_999, "Quantidade muito alta."),
+  })
+  .refine((v) => !!v.produtoId || !!v.outro, { message: "Escolha o produto.", path: ["produtoId"] })
+  .transform((v) => (v.produtoId ? { ...v, outro: undefined } : v));
+export type AdicionarItemInput = z.infer<typeof adicionarItemSchema>;
+
 /** S25: volta o pedido para uma etapa anterior (só Admin/Dev). O motivo é opcional, mas aparece no histórico e nos avisos. */
 export const voltarSchema = z.object({
   id: z.string().min(1),
