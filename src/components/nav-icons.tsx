@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Boxes,
+  CirclePlay,
   ClipboardList,
   History,
   Images,
@@ -23,6 +24,7 @@ import {
 /** Ícone de cada área do menu (pela rota). Área nova sem ícone usa o genérico. */
 const ICONS: Record<string, LucideIcon> = {
   "/": LayoutDashboard,
+  "/tutoriais": CirclePlay,
   "/solicitacoes/nova": ShoppingCart,
   "/solicitacoes": ClipboardList,
   "/separacao": PackageCheck,

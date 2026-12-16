@@ -7,6 +7,7 @@ import { formatNumber } from "@/modules/solicitacoes/rules";
 import { filaExpedicao } from "@/modules/solicitacoes/queries";
 import { PageHeader } from "@/components/page-header";
 import { ShippingBoard, type ReadyOrder, type ShippedOrder } from "./shipping-board";
+import { TutorialBotao } from "@/components/tutorial-botao";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -47,7 +48,7 @@ export default async function ExpedicaoPage(props: PageProps<"/expedicao">) {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("nav.expedicao.label")} description={t("solicitacoes.expedicao.descricao")} />
+      <PageHeader title={t("nav.expedicao.label")} description={t("solicitacoes.expedicao.descricao")} actions={<TutorialBotao assunto="expedicao" />} />
       <div className="max-w-4xl">
         <ShippingBoard ready={readyRows} shipped={shippedRows} preselect={typeof pedido === "string" ? pedido : undefined}
           regionalInicial={typeof regional === "string" ? regional : ""}

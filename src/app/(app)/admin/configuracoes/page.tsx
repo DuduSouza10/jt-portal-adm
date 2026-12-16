@@ -8,7 +8,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/page-header";
-import { salvarPedidosAction, salvarSlaAction } from "./actions";
+import { linkDoVideo, TUTORIAIS } from "@/modules/tutoriais/rules";
+import { getVideos } from "@/modules/tutoriais/service";
+import { salvarPedidosAction, salvarSlaAction, salvarTutoriaisAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -21,7 +23,7 @@ const DAYS = [1, 2, 3, 4, 5, 6, 0];
 export default async function ConfiguracoesPage() {
   await requirePermission("configuracoes.editar");
   const t = await getT();
-  const [s, ped] = await Promise.all([getSlaSettings(), getPedidoSettings()]);
+  const [s, ped, videos] = await Promise.all([getSlaSettings(), getPedidoSettings(), getVideos()]);
   const br = (d: string) => d.split("-").reverse().join("/");
 
   return (
@@ -107,6 +109,21 @@ export default async function ConfiguracoesPage() {
               <p className="text-xs text-muted-foreground">{t("configuracoes.limitesAjuda")}</p>
             </div>
             <p className="border-t pt-4 text-xs text-muted-foreground">{t("configuracoes.travaEstoqueAjuda")}</p>
+          </ActionForm>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent>
+          <ActionForm action={salvarTutoriaisAction} submitLabel={t("comum.salvar")} className="space-y-4">
+            <div>
+              <h2 className="font-semibold">{t("tutoriais.config")}</h2>
+              <p className="text-sm text-muted-foreground">{t("tutoriais.configAjuda")}</p>
+            </div>
+            {TUTORIAIS.map(({ key }) => (
+              <Field key={key} label={t(`tutoriais.assunto.${key}`)} htmlFor={`video.${key}`}>
+                <Input id={`video.${key}`} name={`video.${key}`} inputMode="url" autoComplete="off" maxLength={300} placeholder="https://youtu.be/..." defaultValue={videos[key] ? linkDoVideo(videos[key]) : ""} />
+              </Field>
+            ))}
           </ActionForm>
         </CardContent>
       </Card>

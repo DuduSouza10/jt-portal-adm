@@ -13,6 +13,7 @@ import { can } from "@/lib/permissions/check";
 import { tiposDeAtivo } from "@/modules/ativos/queries";
 import { PedidoForm } from "./pedido-form";
 import { escolhePrazo, fimDoPrazo, PRAZOS_SEMANAS } from "@/modules/solicitacoes/limites";
+import { TutorialBotao } from "@/components/tutorial-botao";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -53,6 +54,7 @@ export default async function NovaSolicitacaoPage() {
       <PageHeader
         title={t("solicitacoes.solicitar")}
         description={t("solicitacoes.nova.descricao")}
+        actions={<TutorialBotao assunto="solicitar" />}
         back={{ href: "/solicitacoes", label: t("solicitacoes.titulo") }}
       />
       {bases.length === 0 ? (

@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth/session";
 import { firstIssue, runAction, type FormState } from "@/lib/action-result";
+import { idDoYoutube, TUTORIAIS, type Videos } from "@/modules/tutoriais/rules";
+import { salvarVideos } from "@/modules/tutoriais/service";
 import { pedidoSettingsSchema, savePedidoSettings, saveSlaSettings, slaSettingsSchema, getPedidoSettings } from "@/lib/settings";
 
 /** Feriado digitado como 25/12/2026 ou 2026-12-25 → 2026-12-25. Linhas vazias são ignoradas. */
@@ -50,5 +52,22 @@ export async function salvarPedidosAction(_: FormState, f: FormData): Promise<Fo
   if (r.error) return r;
   revalidatePath("/admin/configuracoes");
   revalidatePath("/solicitacoes/ciclos");
+  return { ok: true, message: "Configurações salvas." };
+}
+
+/** E34: links dos vídeos de ajuda. Em branco = tira o botão daquele assunto. */
+export async function salvarTutoriaisAction(_: FormState, f: FormData): Promise<FormState> {
+  const user = await requirePermission("configuracoes.editar");
+  const videos: Videos = {};
+  for (const { key } of TUTORIAIS) {
+    const link = String(f.get(`video.${key}`) ?? "").trim();
+    if (!link) continue;
+    const id = idDoYoutube(link);
+    if (!id) return { error: "Link de vídeo inválido. Cole o link do YouTube (ex.: https://youtu.be/...)." };
+    videos[key] = id;
+  }
+  const r = await runAction("configuracao.tutoriais", () => salvarVideos(user, videos));
+  if (r.error) return r;
+  revalidatePath("/", "layout");
   return { ok: true, message: "Configurações salvas." };
 }

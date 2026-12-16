@@ -60,6 +60,7 @@ const ZH: [string, string][] = [
   ["Este ativo já passou por um pedido: o histórico precisa ficar e ele não pode ser apagado.", "该资产已用于申领单：记录必须保留，不能删除。"],
   ["Ativo não encontrado.", "未找到该资产。"],
   ["Escolha para quanto tempo são os insumos: 1 ou 2 semanas. Para mais de 2 semanas, fale com o administrador.", "请选择物料期限：1 周或 2 周。超过 2 周请联系管理员。"],
+  ["Link de vídeo inválido. Cole o link do YouTube (ex.: https://youtu.be/...).", "视频链接无效。请粘贴 YouTube 链接（例如：https://youtu.be/...）。"],
   ["Pedido urgente: escreva o motivo da urgência na observação (mínimo {x} letras).", "紧急申领：请在备注中填写紧急原因（至少 {x} 个字）。"],
   ["Esta pendência não existe mais.", "该待处理项已不存在。"],
   // ------------------------------------------------------------- Comunicados (E33)

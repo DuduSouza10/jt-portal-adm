@@ -7,6 +7,7 @@ import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
 import { isFeishuLoginEnabled } from "@/lib/feishu/config";
 import { LoginForm } from "./login-form";
+import { TutorialBotao } from "@/components/tutorial-botao";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -28,6 +29,7 @@ export default async function LoginPage() {
             {t("login.criarConta")}
           </Link>
         </Button>
+        <TutorialBotao assunto="criarConta" className="w-full" />
       </div>
     </AuthShell>
   );

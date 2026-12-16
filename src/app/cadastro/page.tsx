@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { opcoesCadastro } from "@/modules/acessos/cadastro.service";
 import { AuthShell } from "@/components/auth-shell";
 import { CadastroForm } from "./cadastro-form";
+import { TutorialBotao } from "@/components/tutorial-botao";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -18,6 +19,7 @@ export default async function CadastroPage() {
   const { regionais, franquias } = await opcoesCadastro();
   return (
     <AuthShell title={t("cadastro.titulo")} subtitle={t("cadastro.subtitulo")} wide>
+      <TutorialBotao assunto="criarConta" className="w-full" />
       <CadastroForm regionais={regionais} franquias={franquias} />
     </AuthShell>
   );

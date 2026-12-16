@@ -10,6 +10,7 @@ import { contadores } from "@/modules/solicitacoes/queries";
 import { getT } from "@/i18n/server";
 import { navText, profileText } from "@/i18n/labels";
 import { Breadcrumb, MobileNav, SidebarNav, TopAvatar, UserCard, type NavGroup } from "@/components/app-nav";
+import { videosPara } from "@/modules/tutoriais/service";
 import { LanguageSwitch, ThemeToggle } from "@/components/preferences";
 
 /**
@@ -19,12 +20,19 @@ import { LanguageSwitch, ThemeToggle } from "@/components/preferences";
 const loadNav = cache(async function loadNav() {
   const [user, t] = await Promise.all([requireUser({ allowPendingPasswordChange: true }), getT()]);
   // Contadores do menu: o que está esperando por esta pessoa (aprovar, separar, enviar).
-  const c = await contadores(user);
+  const [c, tutoriais] = await Promise.all([contadores(user), videosPara(user)]);
   const badges: Record<string, number> = { "/solicitacoes": c.pendentes, "/separacao": c.separar, "/expedicao": c.enviar };
   const items = navFor(user);
   const sections = Object.keys(SECTION_LABEL) as NavItem["section"][];
   const groups: NavGroup[] = [
-    { label: "", items: [{ href: "/", label: navText(t, { href: "/", label: "Início", description: "" }).label }] },
+    {
+      label: "",
+      items: [
+        { href: "/", label: navText(t, { href: "/", label: "Início", description: "" }).label },
+        // E34: só aparece quando há vídeo que sirva para esta pessoa.
+        ...(tutoriais.length ? [{ href: "/tutoriais", label: t("tutoriais.titulo") }] : []),
+      ],
+    },
     ...sections
       .map((s) => ({
         label: t.maybe(`secoes.${s}`) ?? SECTION_LABEL[s],
