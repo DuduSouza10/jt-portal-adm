@@ -113,6 +113,9 @@ export function voltarError(de: SolicitacaoStatus, para: SolicitacaoStatus, numb
 export const FOTO_ENVIO_DIAS = 37;
 /** S35: dias que a foto da separação fica guardada (pedido do Diogo, 2026-12-16). */
 export const FOTO_SEPARACAO_DIAS = 20;
+/** S35: insumos à mostra e a caixa já fechada. As duas são opcionais. */
+export const FOTOS_SEPARACAO = ["INSUMOS", "FECHADA"] as const;
+export type FotoSeparacaoTipo = (typeof FOTOS_SEPARACAO)[number];
 
 export const formatNumber = (n: number) => `SOL-${String(n).padStart(6, "0")}`;
 
