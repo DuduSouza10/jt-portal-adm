@@ -69,7 +69,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-3 text-left align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
+        "h-10 px-3 py-1.5 text-left align-middle text-xs font-semibold text-muted-foreground [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -82,7 +82,8 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "px-3 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        // Texto quebra linha para a tabela caber na tela sem rolar para o lado; número (tabular-nums ou à direita) não quebra.
+        "px-3 py-2.5 align-middle [&.tabular-nums]:whitespace-nowrap [&.text-right]:whitespace-nowrap [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

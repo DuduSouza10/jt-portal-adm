@@ -13,6 +13,8 @@ import { Combobox } from "@/components/ui/combobox";
 import { UNIDADES_COMUNS } from "@/modules/produtos/schemas";
 import { saveProdutoAction } from "../actions";
 import { ExcluirProduto } from "./excluir-produto";
+import { listAlmoxarifados, listMovimentos } from "@/modules/estoque/queries";
+import { fmtDateTime } from "@/lib/format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -26,6 +28,11 @@ export default async function ProdutoEditPage(props: PageProps<"/produtos/[id]">
   const isNew = id === "novo";
   const produto = isNew ? null : await db.produto.findUnique({ where: { id } });
   if (!isNew && !produto) notFound();
+  // P9: as últimas movimentações deste produto, nos almoxarifados que a pessoa vê (só com estoque.ver).
+  const verMov = !!produto && can(me, "estoque.ver");
+  const almox = verMov ? await listAlmoxarifados(me, { includeInactive: true }) : [];
+  const mov = verMov && almox.length ? await listMovimentos({ baseIds: almox.map((a) => a.id), produtoId: produto!.id, page: 1, pageSize: 10 }) : null;
+  const fmtDelta = (n: number) => (n > 0 ? `+${n}` : String(n));
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -77,6 +84,47 @@ export default async function ProdutoEditPage(props: PageProps<"/produtos/[id]">
           </ActionForm>
         </CardContent>
       </Card>
+      {mov && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("produtos.movTitulo")}</CardTitle>
+            <CardDescription>{t("produtos.movDescricao")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {mov.rows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("produtos.movVazio")}</p>
+            ) : (
+              <ul className="divide-y">
+                {mov.rows.map((m) => (
+                  <li key={m.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                    <div className="min-w-0">
+                      <a href={`/estoque/movimentacoes?lote=${m.batchId}`} className="font-medium hover:underline">
+                        {t(`tiposMovimento.${m.type}`)}
+                      </a>
+                      <span className="text-muted-foreground"> · {m.base.code}</span>
+                      <div className="text-xs text-muted-foreground">
+                        {fmtDateTime(m.createdAt, t.locale)} · {m.actor?.name ?? t("comum.sistema")}
+                        {(m.document || m.reason) && <> · {[m.document, m.reason].filter(Boolean).join(" · ")}</>}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <div className={m.quantity < 0 ? "text-destructive" : m.quantity > 0 ? "text-success" : "text-muted-foreground"}>
+                        {m.quantity === 0 ? t("movimentacoes.reservadoDelta", { n: fmtDelta(m.reservedDelta) }) : `${fmtDelta(m.quantity)} ${produto!.unit}`}
+                      </div>
+                      <div className="text-xs text-muted-foreground">{t("produtos.movSaldo", { n: m.balanceAfter })}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {mov.total > 0 && (
+              <a href={`/estoque/movimentacoes?produto=${produto!.id}`} className="mt-3 inline-block text-sm font-medium text-primary hover:underline">
+                {t("produtos.movVerTodas", { n: mov.total })}
+              </a>
+            )}
+          </CardContent>
+        </Card>
+      )}
       {produto && can(me, "produtos.excluir") && (
         <Card>
           <CardHeader>
