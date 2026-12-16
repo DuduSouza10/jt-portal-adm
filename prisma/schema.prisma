@@ -790,6 +790,7 @@ enum AtivoMovTipo {
   RECEBIMENTO
   ESTORNO
   INVENTARIO // planilha de inventário: mudou a base ou os dados
+  EDICAO // A9: dados corrigidos na ficha
 }
 
 /// Lista oficial de descrições (Notebook, PDA...).

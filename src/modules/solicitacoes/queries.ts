@@ -176,11 +176,13 @@ export function getSolicitacao(id: string) {
 
 /**
  * S34: o que a base já tinha pedido antes deste pedido, para quem aprova decidir. Recusados e cancelados não contam.
+ * `outrasBases`: os 3 últimos da mesma pessoa por outras bases (quem cuida de várias), no alcance de quem vê.
  * `ultimos`: os 3 pedidos anteriores. `porProduto`: a última vez que pediu cada insumo deste pedido.
  */
-export async function pedidosAnteriores(s: { id: string; baseId: string; createdAt: Date }, produtoIds: string[]) {
+export async function pedidosAnteriores(actor: Actor, s: { id: string; baseId: string; createdById: string; createdAt: Date }, produtoIds: string[]) {
+  const scope = baseScopeWhere(actor);
   const antes = { baseId: s.baseId, id: { not: s.id }, createdAt: { lt: s.createdAt }, status: { in: COUNTED } } satisfies Prisma.SolicitacaoWhereInput;
-  const [ultimos, itens] = await Promise.all([
+  const [ultimos, itens, outrasBases] = await Promise.all([
     db.solicitacao.findMany({
       where: antes,
       orderBy: { createdAt: "desc" },
@@ -198,8 +200,14 @@ export async function pedidosAnteriores(s: { id: string; baseId: string; created
       distinct: ["produtoId"],
       select: { produtoId: true, requested: true, approved: true, solicitacao: { select: { createdAt: true } } },
     }),
+    db.solicitacao.findMany({
+      where: { createdById: s.createdById, baseId: { not: s.baseId }, createdAt: { lt: s.createdAt }, status: { in: COUNTED }, ...(scope && { base: scope }) },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: { id: true, number: true, status: true, createdAt: true, base: { select: { code: true } } },
+    }),
   ]);
-  return { ultimos, porProduto: new Map(itens.map((i) => [i.produtoId, i])) };
+  return { ultimos, outrasBases, porProduto: new Map(itens.map((i) => [i.produtoId, i])) };
 }
 
 /** Saldo disponível dos produtos do pedido em cada almoxarifado (ajuda a escolher quem atende). */

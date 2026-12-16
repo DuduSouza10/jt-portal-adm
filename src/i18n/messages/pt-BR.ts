@@ -899,6 +899,7 @@ export const ptBR = {
       tirada: "Tirada em {data}. É apagada depois de {n} dias.",
     },
     ultimo: {
+      outrasBases: "{nome} também pediu por outras bases:",
       titulo: "Último pedido desta base:",
       mesmoDia: "no mesmo dia",
       umDia: "1 dia antes deste",
@@ -1906,6 +1907,19 @@ export const ptBR = {
     },
   },
   ativos: {
+    editar: {
+      botao: "Editar dados",
+      fechar: "Fechar edição",
+      ajuda: "Plaqueta, base e responsável não mudam aqui: eles mudam pelo pedido. O que você alterar fica no histórico.",
+    },
+    noPedido: {
+      botao: "Cadastrar este ativo",
+      titulo: "Cadastrar {plaqueta}",
+      ajuda: "Ao salvar, você volta para o pedido com a plaqueta já preenchida. Só vai faltar a foto dela.",
+      baseOrigem: "Base de origem (onde está agora)",
+      salvar: "Cadastrar e voltar ao pedido",
+      voltar: "Voltar sem cadastrar",
+    },
     pedido: { titulo: "Ativos (com plaqueta)", ajuda: "Notebook, PDA, monitor, cadeira... Vão junto com o pedido e ficam no seu nome.", qual: "Qual ativo?", adicionar: "Adicionar ativo", semPlaqueta: "A plaqueta entra na separação." },
     separar: {
       plaquetaPh: "Leia ou digite a plaqueta",
@@ -2068,7 +2082,7 @@ export const ptBR = {
       EM_MANUTENCAO: "Em manutenção",
       SUCATA: "Sucata",
     },
-    mov: {
+    mov: { EDICAO: "Dados editados",
       CADASTRO: "Cadastrado",
       SEPARACAO: "Separado para um pedido",
       ENVIO: "Enviado: mudou de base e de responsável",

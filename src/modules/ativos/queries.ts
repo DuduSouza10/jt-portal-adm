@@ -75,3 +75,13 @@ export async function numerosDosPedidos(ids: (string | null)[]) {
   const rows = await db.solicitacao.findMany({ where: { id: { in: ids.filter((x) => x !== null) } }, select: { id: true, number: true } });
   return new Map(rows.map((r) => [r.id, r.number]));
 }
+
+/** Descrições e bases do alcance, para cadastrar um ativo (na tela de cadastro e dentro do pedido, A9). */
+export async function opcoesCadastroAtivo(actor: Actor) {
+  const scope = baseScopeWhere(actor);
+  const [tipos, bases] = await Promise.all([
+    tiposDeAtivo(),
+    db.base.findMany({ where: { active: true, type: { not: "FRANQUIA" }, ...(scope && { AND: [scope] }) }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
+  ]);
+  return { tipos: tipos.map((x) => ({ id: x.id, nome: x.nome })), bases };
+}
