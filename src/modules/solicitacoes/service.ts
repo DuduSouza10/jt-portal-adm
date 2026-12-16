@@ -8,8 +8,8 @@ import { DomainError } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import { can, canAccessAlmoxarifado, canAccessBase, canAny } from "@/lib/permissions/check";
 import { baixarReserva, entradaFranquia, estornarBaixa, estornarEntradaFranquia, liberarReserva, reservar, STOCK_TX } from "@/modules/estoque/api";
-import { cancelarItemError, editarQuantidadeError, ETAPAS, formatNumber, planQuantities, STATUS_LABEL, TO, transitionError, voltarError, type Acao, type OutroItem } from "./rules";
-import type { AprovarInput, CancelarItemInput, CriarInput, EditarQuantidadeInput, EnvioInput, SepararInput, TransferirInput, VoltarInput } from "./schemas";
+import { cancelarItemError, editarItensSolicitanteError, editarQuantidadeError, ETAPAS, formatNumber, planQuantities, STATUS_LABEL, TO, transitionError, voltarError, type Acao, type OutroItem } from "./rules";
+import type { AdicionarItemInput, AprovarInput, CancelarItemInput, CriarInput, EditarQuantidadeInput, ExcluirItemInput, EnvioInput, SepararInput, TransferirInput, VoltarInput } from "./schemas";
 import { notificar } from "./notify";
 import { fotoNoFeishu, purgeOldShipmentPhotos } from "./fotos";
 import * as limites from "./limites.service";
@@ -52,6 +52,11 @@ export function allowed(user: CurrentUser, acao: Acao, s: { base: BaseRef; almox
     case "receber":
       return can(user, "solicitacoes.criar") && naBase;
   }
+}
+
+/** S33: quem fez o pedido adiciona e exclui itens (o status, só aguardando aprovação, é conferido à parte). */
+export function podeEditarItens(user: CurrentUser, s: { base: BaseRef; createdById: string }) {
+  return s.createdById === user.id && can(user, "solicitacoes.criar") && canAccessBase(user, s.base);
 }
 
 async function load(tx: Tx, user: CurrentUser, id: string, acao: Acao) {
@@ -112,6 +117,23 @@ function plan(linhas: Parameters<typeof planQuantities>[0], informado: Record<st
   }
 }
 
+/** S11: só pede o que o almoxarifado da regional da base tem disponível agora (a menos que a trava esteja desligada). */
+async function conferirDisponivel(tx: Tx, semTrava: string[], base: BaseRef, itens: { produtoId: string; quantity: number }[], produtos: { id: string; code: string }[]) {
+  if (semTrava.includes(base.regionalId) || itens.length === 0) return;
+  const disp = await tx.stockBalance.findMany({
+    where: { produtoId: { in: itens.map((i) => i.produtoId) }, base: { type: "ALMOXARIFADO", active: true, regionalId: base.regionalId } },
+    select: { produtoId: true, quantity: true, reserved: true },
+  });
+  for (const it of itens) {
+    const tem = disp.filter((d) => d.produtoId === it.produtoId).reduce((s, d) => s + Math.max(0, d.quantity - d.reserved), 0);
+    if (it.quantity > tem) {
+      const p = produtos.find((x) => x.id === it.produtoId)!;
+      // Não diz quanto há: base e franquia não veem a quantidade em estoque.
+      throw new DomainError(tem > 0 ? `${p.code}: quantidade acima do disponível no almoxarifado da sua regional.` : `${p.code}: sem estoque no almoxarifado da sua regional.`);
+    }
+  }
+}
+
 // ------------------------------------------------------------------ Base
 
 export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros" | "ativos"> & Partial<Pick<CriarInput, "outros" | "ativos">>) {
@@ -134,20 +156,7 @@ export async function criar(user: CurrentUser, dados: Omit<CriarInput, "outros" 
     // (Door-to-Door/DZ e First Mile/FB). Nada de insumo, nem item fora do cadastro.
     if (base.type === "FRANQUIA" && (produtos.some((p) => !lacreDaFranquia(p)) || input.outros.length > 0 || input.ativos.length > 0))
       throw new DomainError("Franquia só pode pedir lacres. Use Solicitar lacres.");
-    // S11: só pede o que o almoxarifado da regional da base tem disponível agora (a menos que a trava esteja desligada).
-    const travada = !cfg.semTrava.includes(base.regionalId);
-    const disp = !travada ? [] : await tx.stockBalance.findMany({
-      where: { produtoId: { in: ids }, base: { type: "ALMOXARIFADO", active: true, regionalId: base.regionalId } },
-      select: { produtoId: true, quantity: true, reserved: true },
-    });
-    for (const it of travada ? input.itens : []) {
-      const tem = disp.filter((d) => d.produtoId === it.produtoId).reduce((s, d) => s + Math.max(0, d.quantity - d.reserved), 0);
-      if (it.quantity > tem) {
-        const p = produtos.find((x) => x.id === it.produtoId)!;
-        // Não diz quanto há: base e franquia não veem a quantidade em estoque.
-        throw new DomainError(tem > 0 ? `${p.code}: quantidade acima do disponível no almoxarifado da sua regional.` : `${p.code}: sem estoque no almoxarifado da sua regional.`);
-      }
-    }
+    await conferirDisponivel(tx, cfg.semTrava, base, input.itens, produtos);
     // S1–S3 (regras do portal do Eduardo) e S20: ciclo, nº de pessoas e limite por produto.
     // S31: em SPN, a base diz se os insumos são para 1 ou 2 semanas.
     const agora = new Date();
@@ -309,13 +318,27 @@ export async function recusar(user: CurrentUser, id: string, reason: string) {
  * Depois da aprovação o estoque já está reservado: tirar item aí exigiria liberar a reserva item a item (não feito).
  */
 export async function cancelarItem(user: CurrentUser, input: CancelarItemInput) {
+  return tirarItem(user, input, input.reason, "aprovador");
+}
+
+/**
+ * S33: quem fez o pedido exclui um item enquanto ele aguarda aprovação. Sem motivo; fica riscado no pedido como
+ * "Excluído pelo solicitante". Mesmas regras do S17 (não tira o último item; depois da aprovação, não dá mais).
+ */
+export async function excluirItem(user: CurrentUser, input: ExcluirItemInput) {
+  return tirarItem(user, input, "Excluído pelo solicitante", "solicitante");
+}
+
+async function tirarItem(user: CurrentUser, input: ExcluirItemInput, motivo: string, quem: "aprovador" | "solicitante") {
   return db.$transaction(async (tx) => {
     // Duas pessoas cancelando itens do mesmo pedido ao mesmo tempo não podem sobrescrever a lista de itens digitados.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`pedido-item:${input.id}`}, 0))`;
     const s = await tx.solicitacao.findUnique({ where: { id: input.id }, include: withBases });
     if (!s || !canSee(user, s)) throw new DomainError("Solicitação não encontrada.");
-    if (!allowed(user, "aprovar", s)) throw new DomainError("Você não tem permissão para isso.");
+    if (quem === "aprovador" ? !allowed(user, "aprovar", s) : !podeEditarItens(user, s)) throw new DomainError("Você não tem permissão para isso.");
     const number = formatNumber(s.number);
+    const errSolicitante = quem === "solicitante" ? editarItensSolicitanteError(s.status, number) : null;
+    if (errSolicitante) throw new DomainError(errSolicitante);
     const outros = listaOutros(s);
     const ativos = [...s.itens, ...s.ativos].filter((i) => !i.cancelledAt).length + outros.filter((o) => !o.cancelado).length;
     // Primeiro o status e se o item existe/já foi tirado; só depois "é o último que sobrou".
@@ -331,7 +354,7 @@ export async function cancelarItem(user: CurrentUser, input: CancelarItemInput) 
     let nome: string;
     if (input.produtoId) {
       const it = alvo as (typeof s.itens)[number];
-      await tx.solicitacaoItem.update({ where: { id: it.id }, data: { cancelledAt: agora, cancelNote: input.reason, approved: 0 } });
+      await tx.solicitacaoItem.update({ where: { id: it.id }, data: { cancelledAt: agora, cancelNote: motivo, approved: 0 } });
       // Se este item fez o produto atingir o limite, o bloqueio automático cai: o item não foi atendido.
       await tx.bloqueioProduto.updateMany({
         where: { sourceSolicitacaoId: s.id, produtoId: it.produtoId, revokedAt: null },
@@ -340,22 +363,71 @@ export async function cancelarItem(user: CurrentUser, input: CancelarItemInput) 
       nome = `${it.produto.code} ${it.produto.name} (${it.requested} ${it.produto.unit})`;
     } else if (input.ativo) {
       const a = alvo as (typeof s.ativos)[number];
-      await tx.solicitacaoAtivo.update({ where: { id: a.id }, data: { cancelledAt: agora, cancelNote: input.reason } });
+      await tx.solicitacaoAtivo.update({ where: { id: a.id }, data: { cancelledAt: agora, cancelNote: motivo } });
       nome = a.tipo.nome;
     } else {
       const o = alvo as OutroItem;
-      const novo = outros.map((x, i) => (i === input.outro ? { ...x, cancelado: { motivo: input.reason, em: agora.toISOString() } } : x));
+      const novo = outros.map((x, i) => (i === input.outro ? { ...x, cancelado: { motivo, em: agora.toISOString() } } : x));
       await tx.solicitacao.update({ where: { id: s.id }, data: { outrosItens: novo } });
       nome = `${o.nome} (${o.quantity})`;
     }
     await tx.solicitacaoEvento.create({
-      data: { solicitacaoId: s.id, type: "ITEM_CANCELADO", note: `${nome}: ${input.reason}`, actorId: user.id },
+      data: { solicitacaoId: s.id, type: "ITEM_CANCELADO", note: `${nome}: ${motivo}`, actorId: user.id },
     });
     await audit(
-      { actorId: user.id, action: "solicitacao.cancelarItem", entity: "Solicitacao", entityId: s.id, summary: `${number} (${s.base.code}): item cancelado, ${nome} · ${input.reason}` },
+      { actorId: user.id, action: quem === "aprovador" ? "solicitacao.cancelarItem" : "solicitacao.excluirItem", entity: "Solicitacao", entityId: s.id, summary: `${number} (${s.base.code}): item ${quem === "aprovador" ? "cancelado" : "excluído pelo solicitante"}, ${nome} · ${motivo}` },
       tx,
     );
-    await notificar(tx, s.id, { tipo: "itemCancelado", item: nome, motivo: input.reason }, user);
+    // Quem pediu é avisado quando quem aprova tira um item; quando é ele mesmo, não há a quem avisar.
+    if (quem === "aprovador") await notificar(tx, s.id, { tipo: "itemCancelado", item: nome, motivo }, user);
+  });
+}
+
+/**
+ * S33: quem fez o pedido adiciona um item enquanto ele aguarda aprovação. Valem as mesmas regras do pedido novo para
+ * o item: produto ativo, franquia só lacre, S11 (disponível no almoxarifado da regional) e S3 (bloqueio e limite).
+ * Item do cadastro que já está no pedido não entra de novo; o que foi excluído volta com a quantidade nova.
+ */
+export async function adicionarItem(user: CurrentUser, input: AdicionarItemInput) {
+  const cfg = await getPedidoSettings();
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`pedido-item:${input.id}`}, 0))`;
+    const s = await tx.solicitacao.findUnique({ where: { id: input.id }, include: withBases });
+    if (!s || !canSee(user, s)) throw new DomainError("Solicitação não encontrada.");
+    if (!podeEditarItens(user, s)) throw new DomainError("Você não tem permissão para isso.");
+    const number = formatNumber(s.number);
+    const err = editarItensSolicitanteError(s.status, number);
+    if (err) throw new DomainError(err);
+    // Mesma trava do pedido novo: o limite do período não é furado por dois envios ao mesmo tempo.
+    await limites.lockBase(tx, s.base.id);
+    const agora = new Date();
+    let nome: string;
+    if (input.produtoId) {
+      const p = await tx.produto.findUnique({ where: { id: input.produtoId } });
+      if (!p) throw new DomainError("Produto não encontrado.");
+      if (!p.active) throw new DomainError(`${p.code} não está mais disponível para pedido.`);
+      if (s.base.type === "FRANQUIA" && !lacreDaFranquia(p)) throw new DomainError("Franquia só pode pedir lacres. Use Solicitar lacres.");
+      const existente = s.itens.find((i) => i.produtoId === p.id);
+      if (existente && !existente.cancelledAt) throw new DomainError(`${p.code} já está no pedido.`);
+      const item = { produtoId: p.id, quantity: input.quantity };
+      await conferirDisponivel(tx, cfg.semTrava, s.base, [item], [p]);
+      await limites.checkLimitesProdutos(tx, user, s.base, [item], [p], cfg, agora);
+      if (existente) await tx.solicitacaoItem.update({ where: { id: existente.id }, data: { requested: input.quantity, cancelledAt: null, cancelNote: null, approved: null } });
+      else await tx.solicitacaoItem.create({ data: { solicitacaoId: s.id, produtoId: p.id, requested: input.quantity } });
+      await limites.bloquearAtingidos(tx, user, s.base, s.id, [p], cfg, agora);
+      nome = `${p.code} ${p.name} (${input.quantity} ${p.unit})`;
+    } else {
+      if (s.base.type === "FRANQUIA") throw new DomainError("Franquia só pode pedir lacres. Use Solicitar lacres.");
+      const outros = listaOutros(s);
+      const novoNome = input.outro!.replace(/\s+/g, " ").trim();
+      const igual = (x: string) => x.trim().toLocaleLowerCase("pt-BR") === novoNome.toLocaleLowerCase("pt-BR");
+      if (outros.some((o) => !o.cancelado && igual(o.nome))) throw new DomainError(`${novoNome} já está no pedido.`);
+      if (outros.length >= 30) throw new DomainError("Máximo de 30 itens fora do cadastro por pedido.");
+      await tx.solicitacao.update({ where: { id: s.id }, data: { outrosItens: [...outros, { nome: novoNome, quantity: input.quantity }] } });
+      nome = `${novoNome} (${input.quantity}, fora do cadastro)`;
+    }
+    await tx.solicitacaoEvento.create({ data: { solicitacaoId: s.id, type: "ITEM_ADICIONADO", note: nome, actorId: user.id } });
+    await audit({ actorId: user.id, action: "solicitacao.adicionarItem", entity: "Solicitacao", entityId: s.id, summary: `${number} (${s.base.code}): item adicionado pelo solicitante, ${nome}` }, tx);
   });
 }
 

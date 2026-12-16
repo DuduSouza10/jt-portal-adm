@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abaDe, ehLacre, ABAS, cancelarItemError, editarQuantidadeError, etapasParaVoltar, formatNumber, linkDoQr, parseScan, planQuantities, tipoPedidoFranquia, totalDaAba, transitionError, voltarError } from "./rules";
+import { abaDe, ehLacre, ABAS, cancelarItemError, editarItensSolicitanteError, editarQuantidadeError, etapasParaVoltar, formatNumber, linkDoQr, parseScan, planQuantities, tipoPedidoFranquia, totalDaAba, transitionError, voltarError } from "./rules";
 import { lacreDaFranquia } from "./rules";
 
 describe("transitionError (S4)", () => {
@@ -151,5 +151,13 @@ describe("voltar etapa (S25)", () => {
     expect(voltarError("CANCELADA", "PENDENTE", "SOL-1")).toMatch(/cancelada/);
     expect(voltarError("RECUSADA", "PENDENTE", "SOL-1")).toMatch(/recusada/);
     expect(voltarError("PENDENTE", "PENDENTE", "SOL-1")).toMatch(/não há etapa anterior/);
+  });
+});
+
+describe("editarItensSolicitanteError (S33)", () => {
+  it("quem pediu adiciona e exclui itens só enquanto aguarda aprovação", () => {
+    expect(editarItensSolicitanteError("PENDENTE", "SOL-000001")).toBeNull();
+    for (const st of ["APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA", "RECEBIDA", "RECUSADA", "CANCELADA"] as const)
+      expect(editarItensSolicitanteError(st, "SOL-000001")).toBe("Só dá para adicionar ou excluir itens enquanto SOL-000001 aguarda aprovação.");
   });
 });

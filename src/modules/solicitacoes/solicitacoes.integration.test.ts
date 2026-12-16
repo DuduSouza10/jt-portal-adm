@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth/session";
 import { lancarEntrada } from "@/modules/estoque/service";
 import { getPedidoSettings, savePedidoSettings } from "@/lib/settings";
-import { aprovar, cancelar, cancelarItem, criar, editarQuantidade, enviarLote, iniciarSeparacao, lookupParaEnvio, receber, recusar, separar } from "./service";
+import { adicionarItem, aprovar, cancelar, cancelarItem, criar, editarQuantidade, excluirItem, enviarLote, iniciarSeparacao, lookupParaEnvio, receber, recusar, separar } from "./service";
 
 const tag = `S${Date.now().toString(36).toUpperCase()}`;
 let regionalId: string;
@@ -293,5 +293,74 @@ describe("S21: editar quantidade pedida", () => {
     await aprovar(gestor(), { id: s.id, almoxarifadoId: almox, quantidades: {}, note: null });
     expect((await db.solicitacaoItem.findFirstOrThrow({ where: { solicitacaoId: s.id } })).approved).toBe(7);
     await expect(editarQuantidade(gestor(), { id: s.id, produtoId: p4, quantity: 9 })).rejects.toThrow(/aguarda aprovação/);
+  });
+});
+
+describe("S33: quem pediu adiciona e exclui itens enquanto aguarda aprovação", () => {
+  it("adiciona (do cadastro e digitado) e exclui sem motivo; mesmas regras do pedido novo; depois de aprovado, trava", async () => {
+    const perfil = await db.accessProfile.findUniqueOrThrow({ where: { key: tag.toLowerCase() } });
+    const req = await db.user.create({ data: { name: "Quem pediu S33", login: `${tag.toLowerCase()}s33`, profileId: perfil.id } });
+    const colega = await db.user.create({ data: { name: "Colega S33", login: `${tag.toLowerCase()}s33b`, profileId: perfil.id } });
+    const naBase = (id: string) => actor({ id, scope: "BASE", baseIds: [base], permissions: ["produtos.ver", "solicitacoes.criar", "solicitacoes.ver"] });
+    const pediu = naBase(req.id);
+    await db.solicitacao.updateMany({ where: { baseId: base, status: { in: ["PENDENTE", "APROVADA", "EM_SEPARACAO", "SEPARADA", "ENVIADA"] } }, data: { status: "RECEBIDA" } });
+    const p6 = (await db.produto.create({ data: { code: `${tag}-P6`, name: "Produto 6" } })).id;
+    const p7 = (await db.produto.create({ data: { code: `${tag}-P7`, name: "Produto 7 sem estoque" } })).id;
+    const p8 = (await db.produto.create({ data: { code: `${tag}-P8`, name: "Produto 8 com limite", limitBase: 5 } })).id;
+    await lancarEntrada(actor({}), { baseId: almox, document: "NF6", reason: null, itens: [{ produtoId: p6, quantity: 30 }, { produtoId: p8, quantity: 30 }] });
+
+    const s = await criar(pediu, { baseId: base, priority: "NORMAL", peopleCount: 5, notes: null, itens: [{ produtoId: p1, quantity: 2 }] });
+
+    // Adicionar do cadastro e digitado.
+    await adicionarItem(pediu, { id: s.id, produtoId: p6, quantity: 3 });
+    expect(await db.solicitacaoItem.findFirstOrThrow({ where: { solicitacaoId: s.id, produtoId: p6 } })).toMatchObject({ requested: 3, cancelledAt: null });
+    await adicionarItem(pediu, { id: s.id, outro: "Fita crepe", quantity: 2 });
+    expect((await db.solicitacao.findUniqueOrThrow({ where: { id: s.id } })).outrosItens).toEqual([{ nome: "Fita crepe", quantity: 2 }]);
+    const adicionados = await db.solicitacaoEvento.findMany({ where: { solicitacaoId: s.id, type: "ITEM_ADICIONADO" }, orderBy: { createdAt: "asc" } });
+    expect(adicionados.map((e) => e.note)).toEqual([`${tag}-P6 Produto 6 (3 un)`, "Fita crepe (2, fora do cadastro)"]);
+
+    // Mesmas regras do pedido novo.
+    await expect(adicionarItem(pediu, { id: s.id, produtoId: p6, quantity: 1 })).rejects.toThrow(/já está no pedido/);
+    await expect(adicionarItem(pediu, { id: s.id, outro: "fita CREPE", quantity: 1 })).rejects.toThrow(/já está no pedido/);
+    await expect(adicionarItem(pediu, { id: s.id, produtoId: p7, quantity: 1 })).rejects.toThrow(/sem estoque/);
+    const cfg = await getPedidoSettings();
+    try {
+      await savePedidoSettings(actor({ id: userId }), { ...cfg, limitesAtivos: true });
+      await expect(adicionarItem(pediu, { id: s.id, produtoId: p8, quantity: 6 })).rejects.toThrow(/Limite de insumos excedido/);
+      // Atingiu o limite com o item adicionado: o produto fica bloqueado, como no pedido novo.
+      await adicionarItem(pediu, { id: s.id, produtoId: p8, quantity: 5 });
+      expect(await db.bloqueioProduto.findUnique({ where: { baseId_produtoId: { baseId: base, produtoId: p8 } } })).toMatchObject({ sourceSolicitacaoId: s.id, revokedAt: null });
+    } finally {
+      await savePedidoSettings(actor({ id: userId }), cfg);
+    }
+
+    // Só quem fez o pedido: nem o colega da base, nem quem aprova.
+    await expect(adicionarItem(naBase(colega.id), { id: s.id, produtoId: p6, quantity: 1 })).rejects.toThrow(/permissão/);
+    await expect(excluirItem(naBase(colega.id), { id: s.id, produtoId: p6 })).rejects.toThrow(/permissão/);
+    await expect(adicionarItem(gestor(), { id: s.id, outro: "Grampo", quantity: 1 })).rejects.toThrow(/permissão/);
+
+    // Excluir: sem motivo, fica riscado; ninguém é avisado; volta se for adicionado de novo.
+    await excluirItem(pediu, { id: s.id, produtoId: p6 });
+    expect(await db.solicitacaoItem.findFirstOrThrow({ where: { solicitacaoId: s.id, produtoId: p6 } })).toMatchObject({ cancelNote: "Excluído pelo solicitante", approved: 0 });
+    expect(await db.notification.count({ where: { refType: "solicitacao", refId: s.id, title: { contains: "item cancelado" } } })).toBe(0);
+    await adicionarItem(pediu, { id: s.id, produtoId: p6, quantity: 4 });
+    expect(await db.solicitacaoItem.findFirstOrThrow({ where: { solicitacaoId: s.id, produtoId: p6 } })).toMatchObject({ requested: 4, cancelledAt: null, cancelNote: null, approved: null });
+    await excluirItem(pediu, { id: s.id, outro: 0 });
+    await excluirItem(pediu, { id: s.id, produtoId: p8 });
+    // Excluir o p8 tira o bloqueio automático que ele tinha causado.
+    expect((await db.bloqueioProduto.findUniqueOrThrow({ where: { baseId_produtoId: { baseId: base, produtoId: p8 } } })).revokedAt).not.toBeNull();
+    await excluirItem(pediu, { id: s.id, produtoId: p6 });
+    await expect(excluirItem(pediu, { id: s.id, produtoId: p1 })).rejects.toThrow(/único item/);
+
+    // Depois da aprovação, não dá mais.
+    await adicionarItem(pediu, { id: s.id, produtoId: p6, quantity: 1 });
+    await aprovar(gestor(), { id: s.id, almoxarifadoId: almox, quantidades: {}, note: null });
+    await expect(adicionarItem(pediu, { id: s.id, produtoId: p2, quantity: 1 })).rejects.toThrow("aguarda aprovação");
+    await expect(excluirItem(pediu, { id: s.id, produtoId: p6 })).rejects.toThrow("aguarda aprovação");
+    await expect(excluirItem(pediu, { id: s.id, produtoId: p1 })).rejects.toThrow("aguarda aprovação");
+
+    await cancelar(gestor(), s.id, "fim do teste");
+    await db.bloqueioProduto.deleteMany({ where: { produtoId: { in: [p6, p7, p8] } } });
+    await db.notification.deleteMany({ where: { userId: { in: [req.id, colega.id] } } });
   });
 });

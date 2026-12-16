@@ -173,6 +173,14 @@ export function cancelarItemError(status: SolicitacaoStatus, number: string, ati
   return null;
 }
 
+// ------------------------------------------------------------------ Solicitante mexe nos itens (S33)
+
+/** Mensagem de erro se quem fez o pedido não pode mais adicionar nem excluir itens, ou null. Só enquanto aguarda aprovação. */
+export function editarItensSolicitanteError(status: SolicitacaoStatus, number: string): string | null {
+  if (status === "PENDENTE") return null;
+  return `Só dá para adicionar ou excluir itens enquanto ${number} aguarda aprovação.`;
+}
+
 // ------------------------------------------------------------------ Editar quantidade (S21)
 
 /** Mensagem de erro se não dá para mudar a quantidade pedida agora, ou null. Só enquanto aguarda aprovação. */
