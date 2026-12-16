@@ -1,5 +1,5 @@
 import "server-only";
-import { purgeOldShipmentPhotos } from "@/modules/solicitacoes/fotos";
+import { purgeOldFotosSeparacao, purgeOldShipmentPhotos } from "@/modules/solicitacoes/fotos";
 import { purgeAnexos } from "@/modules/anexos/service";
 import { db } from "@/lib/db";
 import { card, escapeMd, type Template } from "@/lib/feishu/cards";
@@ -162,6 +162,7 @@ export async function runScheduledJobs(now = new Date()) {
     ["dailySummary", () => runDailySummary(now)],
     ["outbox", () => processOutbox(50)],
     ["shipmentPhotos", () => purgeOldShipmentPhotos(now)],
+    ["fotosSeparacao", () => purgeOldFotosSeparacao(now)],
     ["notifications", () => purgeOldNotifications(now)],
     ["anexos", () => purgeAnexos(now)],
   ] as const) {

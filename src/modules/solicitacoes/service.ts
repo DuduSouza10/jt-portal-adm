@@ -11,7 +11,7 @@ import { baixarReserva, entradaFranquia, estornarBaixa, estornarEntradaFranquia,
 import { cancelarItemError, editarItensSolicitanteError, editarQuantidadeError, ETAPAS, formatNumber, planQuantities, STATUS_LABEL, TO, transitionError, voltarError, type Acao, type OutroItem } from "./rules";
 import type { AdicionarItemInput, AprovarInput, CancelarItemInput, CriarInput, EditarQuantidadeInput, ExcluirItemInput, EnvioInput, SepararInput, TransferirInput, VoltarInput } from "./schemas";
 import { notificar } from "./notify";
-import { fotoNoFeishu, purgeOldShipmentPhotos } from "./fotos";
+import { fotoNoFeishu, purgeOldFotosSeparacao, purgeOldShipmentPhotos } from "./fotos";
 import * as limites from "./limites.service";
 import { getPedidoSettings } from "@/lib/settings";
 import { errorInfo, logger } from "@/lib/logger";
@@ -657,6 +657,37 @@ export async function loadPhoto(user: CurrentUser, id: string) {
   });
   if (!photo || !photo.solicitacoes.some((s) => canSee(user, s))) return null;
   return { mime: photo.mime, data: photo.data };
+}
+
+// ------------------------------------------------------------------ Foto da separação (S35)
+
+/** Guarda (ou troca) a foto do pedido separado. Só quem separa este pedido, e só até mandar para a expedição. */
+export async function salvarFotoSeparacao(user: CurrentUser, solicitacaoId: string, photo: { mime: string; data: Uint8Array }) {
+  if (!PHOTO_TYPES.includes(photo.mime)) throw new DomainError("A foto precisa ser JPG, PNG ou WEBP.");
+  if (photo.data.byteLength > MAX_PHOTO_BYTES) throw new DomainError("Foto grande demais (máximo 3 MB).");
+  await purgeOldFotosSeparacao();
+  return db.$transaction(async (tx) => {
+    const s = await load(tx, user, solicitacaoId, "separar");
+    // Apaga e cria (em vez de trocar o conteúdo): o endereço muda e o navegador não mostra a antiga.
+    const { count } = await tx.fotoSeparacao.deleteMany({ where: { solicitacaoId } });
+    const nova = await tx.fotoSeparacao.create({ data: { solicitacaoId, mime: photo.mime, data: Buffer.from(photo.data), createdById: user.id }, select: { id: true } });
+    await audit({ actorId: user.id, action: "solicitacao.fotoSeparacao", entity: "Solicitacao", entityId: s.id, summary: `${count ? "Trocou" : "Tirou"} a foto da separação de ${formatNumber(s.number)}` }, tx);
+    return nova;
+  });
+}
+
+export async function removerFotoSeparacao(user: CurrentUser, solicitacaoId: string) {
+  await db.$transaction(async (tx) => {
+    const s = await load(tx, user, solicitacaoId, "separar");
+    const { count } = await tx.fotoSeparacao.deleteMany({ where: { solicitacaoId } });
+    if (count) await audit({ actorId: user.id, action: "solicitacao.fotoSeparacao", entity: "Solicitacao", entityId: s.id, summary: `Removeu a foto da separação de ${formatNumber(s.number)}` }, tx);
+  });
+}
+
+/** Abre para quem pode ver o pedido (a base vê a do próprio pedido). */
+export async function loadFotoSeparacao(user: CurrentUser, id: string) {
+  const f = await db.fotoSeparacao.findUnique({ where: { id }, include: { solicitacao: { include: { base: true, almoxarifado: true } } } });
+  return f && canSee(user, f.solicitacao) ? { mime: f.mime, data: f.data } : null;
 }
 
 // ------------------------------------------------------------------ Transferir para outra regional (S26)

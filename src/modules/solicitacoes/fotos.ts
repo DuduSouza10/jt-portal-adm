@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { isBotEnabled } from "@/lib/feishu/config";
 import { uploadImage } from "@/lib/feishu/send";
 import { errorInfo, logger } from "@/lib/logger";
-import { FOTO_ENVIO_DIAS } from "./rules";
+import { FOTO_ENVIO_DIAS, FOTO_SEPARACAO_DIAS } from "./rules";
 
 /**
  * Apaga as fotos de envio com mais de FOTO_ENVIO_DIAS dias, para não encher o banco (X5). O pedido continua, sem a foto.
@@ -11,6 +11,12 @@ import { FOTO_ENVIO_DIAS } from "./rules";
  */
 export async function purgeOldShipmentPhotos(now = new Date()) {
   const r = await db.shipmentPhoto.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - FOTO_ENVIO_DIAS * 86_400_000) } } });
+  return { deleted: r.count };
+}
+
+/** S35: apaga as fotos de separação vencidas. Roda no agendador e a cada foto nova. */
+export async function purgeOldFotosSeparacao(now = new Date()) {
+  const r = await db.fotoSeparacao.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - FOTO_SEPARACAO_DIAS * 86_400_000) } } });
   return { deleted: r.count };
 }
 

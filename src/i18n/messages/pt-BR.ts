@@ -891,6 +891,25 @@ export const ptBR = {
   },
 
   solicitacoes: {
+    fotoSeparacao: {
+      titulo: "Foto do pedido separado",
+      ajuda: "Opcional. Mostre os insumos separados antes de fechar. A foto é apagada depois de {n} dias.",
+      salvando: "Salvando...",
+      alt: "Foto da separação de {pedido}",
+      tirada: "Tirada em {data}. É apagada depois de {n} dias.",
+    },
+    ultimo: {
+      titulo: "Último pedido desta base:",
+      mesmoDia: "no mesmo dia",
+      umDia: "1 dia antes deste",
+      dias: "{n} dias antes deste",
+      primeiro: "Esta base não tem pedido anterior. Recusados e cancelados não contam.",
+      quando: "{data} · por {nome}",
+      verItens: "Ver o que foi pedido ({n})",
+      aprovado: "aprovado: {n}",
+      antes: "Antes dele:",
+      item: "Última vez: {n} em {data}",
+    },
     trava: {
       ligada: "Estoque ilimitado {r}: desligado",
       desligada: "Estoque ilimitado {r}: LIGADO",

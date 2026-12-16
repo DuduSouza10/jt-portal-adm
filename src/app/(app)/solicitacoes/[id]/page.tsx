@@ -8,12 +8,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, Laptop, Printer, Truck, TriangleAlert } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
-import { fmtDateTime } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 import { prioridadeText, statusText } from "@/i18n/labels";
-import { ETAPAS, etapasParaVoltar, FOTO_ENVIO_DIAS, formatNumber, lacreDaFranquia, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
-import { almoxarifadosAtivos, comEstoqueIlimitado, disponivelPorAlmox, disponivelPorRegional, getSolicitacao, produtosParaPedir } from "@/modules/solicitacoes/queries";
+import { ETAPAS, etapasParaVoltar, FOTO_ENVIO_DIAS, FOTO_SEPARACAO_DIAS, formatNumber, lacreDaFranquia, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
+import { almoxarifadosAtivos, comEstoqueIlimitado, disponivelPorAlmox, disponivelPorRegional, getSolicitacao, pedidosAnteriores, produtosParaPedir } from "@/modules/solicitacoes/queries";
 import { getPedidoSettings } from "@/lib/settings";
 import { allowed, canSee, podeEditarItens } from "@/modules/solicitacoes/service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -22,6 +22,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/page-header";
 import { PriorityBadge, StatusBadge } from "../badges";
+import { FotoSeparacao } from "./foto-separacao";
+import { UltimoPedido } from "./ultimo-pedido";
 import {
   apagarComentarioAction,
   editarComentarioAction,
@@ -81,6 +83,9 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
   const almoxOrdenados = [...almoxarifados].sort((a, b) => Number(b.regionalId === s.base.regionalId) - Number(a.regionalId === s.base.regionalId));
   // S26: transferido para outro almoxarifado antes da aprovação: ele já vem escolhido.
   const almoxDefault = s.almoxarifadoId ?? almoxOrdenados.find((a) => a.regionalId === s.base.regionalId)?.id;
+
+  // S34: quem aprova vê quando a base pediu pela última vez e quanto pediu de cada insumo.
+  const anteriores = can(user, "solicitacoes.aprovar") ? await pedidosAnteriores(s, s.itens.map((i) => i.produtoId)) : null;
 
   const etapaAtual = ETAPAS.indexOf(s.status);
   const encerrada = s.status === "RECUSADA" || s.status === "CANCELADA";
@@ -162,6 +167,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
+          {anteriores && <UltimoPedido pedidos={anteriores.ultimos} criadoEm={s.createdAt} />}
           {(s.itens.length > 0 || s.ativos.length === 0) && <Card className="py-0">
             <Table>
               <TableHeader>
@@ -185,6 +191,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                           {t("solicitacoes.detalhe.itemCancelado")}: {i.cancelNote}
                         </p>
                       )}
+                      {anteriores && !i.cancelledAt && <UltimaVez i={anteriores.porProduto.get(i.produtoId)} t={t} />}
                       {!i.cancelledAt && (podeEditarQtd || podeTirarItem || podeExcluirMeu) && (
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                           {podeEditarQtd && <EditarQuantidadeForm id={s.id} action={editarQuantidadeAction} produtoId={i.produtoId} atual={i.requested} />}
@@ -322,6 +329,21 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                 <span className="font-medium">{t("solicitacoes.detalhe.observacao")}</span> {s.notes}
               </p>
             )
+          )}
+
+          {/* S35: prova do que foi separado. Na separação ela aparece no quadro de concluir. */}
+          {s.fotoSeparacao && !pode("separar") && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("solicitacoes.fotoSeparacao.titulo")}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="w-64 max-w-full overflow-hidden rounded-md border">
+                  <FotoEnvio rota="/api/fotos-separacao" id={s.fotoSeparacao.id} alt={t("solicitacoes.fotoSeparacao.alt", { pedido: number })} arquivo={`separacao-${number}.jpg`} />
+                </div>
+                <p className="text-xs text-muted-foreground">{t("solicitacoes.fotoSeparacao.tirada", { data: fmtDateTime(s.fotoSeparacao.createdAt, t.locale), n: FOTO_SEPARACAO_DIAS })}</p>
+              </CardContent>
+            </Card>
           )}
 
           {s.shippedAt && (
@@ -506,7 +528,8 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
               <CardHeader>
                 <CardTitle>{t("solicitacoes.detalhe.concluirSeparacao")}</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
+                <FotoSeparacao solicitacaoId={s.id} numero={number} fotoId={s.fotoSeparacao?.id ?? null} dias={FOTO_SEPARACAO_DIAS} />
                 <QuantidadesForm
                   id={s.id}
                   action={separarAction}
@@ -575,4 +598,9 @@ async function opcoesParaAdicionar(base: { type: string; regionalId: string }, n
   const [produtos, cfg, saldos] = await Promise.all([produtosParaPedir({ lacres: base.type === "FRANQUIA" ? true : "todos" }), getPedidoSettings(), disponivelPorRegional()]);
   const disp = comEstoqueIlimitado(saldos, cfg.semTrava, produtos.map((p) => p.id))[base.regionalId] ?? {};
   return produtos.filter((p) => (disp[p.id] ?? 0) > 0 && !noPedido.has(p.id) && (base.type !== "FRANQUIA" || lacreDaFranquia(p))).map((p) => ({ value: p.id, label: p.name, hint: p.code, description: p.unit }));
+}
+
+/** S34: embaixo do insumo, quanto a base pediu dele da última vez. Nada quando nunca pediu. */
+function UltimaVez({ i, t }: { i?: { requested: number; solicitacao: { createdAt: Date } }; t: Awaited<ReturnType<typeof getT>> }) {
+  return i ? <p className="text-xs text-muted-foreground">{t("solicitacoes.ultimo.item", { n: i.requested, data: fmtDate(i.solicitacao.createdAt, t.locale) })}</p> : null;
 }
