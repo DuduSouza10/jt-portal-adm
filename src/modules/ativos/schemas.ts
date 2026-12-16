@@ -22,6 +22,21 @@ export const cadastrarAtivoSchema = z.object({
 });
 export type CadastrarAtivoInput = z.infer<typeof cadastrarAtivoSchema>;
 
+/** A9: só os dados que a ficha deixa mudar. */
+const textoFicha = optionalText.refine((v) => !v || v.length <= 300, "Texto muito longo (máximo 300 letras).");
+export const editarAtivoSchema = z.object({
+  id: z.string().min(1),
+  estado: z.enum(ATIVO_ESTADOS),
+  local: textoFicha,
+  marca: textoFicha,
+  modelo: textoFicha,
+  serie: textoFicha,
+  imei: textoFicha,
+  notaFiscal: textoFicha,
+  observacao: textoFicha,
+});
+export type EditarAtivoInput = z.infer<typeof editarAtivoSchema>;
+
 /** Uma peça separada: qual linha do pedido, a plaqueta lida e a foto dela. */
 export const separarAtivoSchema = z.object({
   linhaId: z.string().min(1),

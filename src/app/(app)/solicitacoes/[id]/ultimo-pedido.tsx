@@ -10,21 +10,24 @@ import { formatNumber, type OutroItem } from "@/modules/solicitacoes/rules";
 import { PriorityBadge, StatusBadge } from "../badges";
 
 /** S34: para quem aprova: quando a base pediu pela última vez, o quê, e os pedidos anteriores. */
-export async function UltimoPedido({ pedidos, criadoEm }: { pedidos: Awaited<ReturnType<typeof pedidosAnteriores>>["ultimos"]; criadoEm: Date }) {
+type Anteriores = Awaited<ReturnType<typeof pedidosAnteriores>>;
+
+export async function UltimoPedido({ pedidos, outrasBases, pessoa, criadoEm }: { pedidos: Anteriores["ultimos"]; outrasBases: Anteriores["outrasBases"]; pessoa: string; criadoEm: Date }) {
   const t = await getT();
   const [ultimo, ...outros] = pedidos;
   const ha = (d: Date) => {
     const n = diasEntre(d, criadoEm);
     return n === 0 ? t("solicitacoes.ultimo.mesmoDia") : n === 1 ? t("solicitacoes.ultimo.umDia") : t("solicitacoes.ultimo.dias", { n });
   };
-  const recente = !!ultimo && diasEntre(ultimo.createdAt, criadoEm) <= PEDIDO_RECENTE_DIAS;
+  const ehRecente = (d?: Date) => !!d && diasEntre(d, criadoEm) <= PEDIDO_RECENTE_DIAS;
+  const recente = ehRecente(ultimo?.createdAt) || ehRecente(outrasBases[0]?.createdAt);
   const livres = ultimo && Array.isArray(ultimo.outrosItens) ? (ultimo.outrosItens as OutroItem[]).filter((o) => !o.cancelado) : [];
   return (
     <Card className={cn(recente && "border-warning/50 bg-warning/5")}>
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           <History className={cn("size-4", recente && "text-warning")} aria-hidden /> {t("solicitacoes.ultimo.titulo")}
-          {ultimo && <span className={cn("font-semibold", recente && "text-warning")}>{ha(ultimo.createdAt)}</span>}
+          {ultimo && <span className={cn("font-semibold", ehRecente(ultimo.createdAt) && "text-warning")}>{ha(ultimo.createdAt)}</span>}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
@@ -82,6 +85,23 @@ export async function UltimoPedido({ pedidos, criadoEm }: { pedidos: Awaited<Ret
               </p>
             )}
           </>
+        )}
+        {outrasBases.length > 0 && (
+          <div className="space-y-2 border-t pt-3">
+            <p className="font-medium">{t("solicitacoes.ultimo.outrasBases", { nome: pessoa })}</p>
+            <ul className="space-y-1.5">
+              {outrasBases.map((o) => (
+                <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Link href={`/solicitacoes/${o.id}`} className="font-mono font-semibold underline underline-offset-2">
+                    {formatNumber(o.number)}
+                  </Link>
+                  <span className="font-medium">{o.base.code}</span>
+                  <StatusBadge status={o.status} />
+                  <span className={ehRecente(o.createdAt) ? "font-medium text-warning" : "text-muted-foreground"}>{ha(o.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </CardContent>
     </Card>

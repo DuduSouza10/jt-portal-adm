@@ -61,6 +61,9 @@ const ZH: [string, string][] = [
   ["Ativo não encontrado.", "未找到该资产。"],
   ["Escolha para quanto tempo são os insumos: 1 ou 2 semanas. Para mais de 2 semanas, fale com o administrador.", "请选择物料期限：1 周或 2 周。超过 2 周请联系管理员。"],
   ["Tire a foto do pedido separado.", "请拍摄已拣货申领单的照片。"],
+  ["Dados do ativo salvos.", "资产资料已保存。"],
+  ["Texto muito longo (máximo 300 letras).", "文字过长（最多 300 个字符）。"],
+  ["O ativo {x} está em um pedido: não dá para marcar como manutenção ou sucata agora.", "资产 {x} 在申领单中：目前不能标记为维修或报废。"],
   ["Pedido urgente: escreva o motivo da urgência na observação (mínimo {x} letras).", "紧急申领：请在备注中填写紧急原因（至少 {x} 个字）。"],
   ["Esta pendência não existe mais.", "该待处理项已不存在。"],
   // ------------------------------------------------------------- Comunicados (E33)

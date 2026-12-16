@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useServerMessage, useT } from "@/i18n/client";
 import { compressPhoto } from "@/lib/compress-photo";
 import { buscarPlaquetaAction, type PlaquetaAchada } from "../../ativos/actions";
+import { CadastrarAtivoNoPedido, type OpcoesCadastro } from "./cadastrar-ativo";
 
 export type LinhaAtivo = { id: string; tipoId: string; tipo: string };
 type Peca = { plaqueta: string; achada: PlaquetaAchada | null; fotoId: string; previa: string; confirmaTipo: boolean };
@@ -19,12 +20,14 @@ const vazia: Peca = { plaqueta: "", achada: null, fotoId: "", previa: "", confir
  * A2: para cada ativo do pedido, quem separa lê (ou digita) a plaqueta e tira a foto dela. Sem os dois, o botão de
  * concluir fica travado; o servidor confere tudo de novo.
  */
-export function AtivosSeparacao({ linhas, onPronto }: { linhas: LinhaAtivo[]; onPronto: (ok: boolean) => void }) {
+export function AtivosSeparacao({ linhas, onPronto, cadastro }: { linhas: LinhaAtivo[]; onPronto: (ok: boolean) => void; cadastro?: OpcoesCadastro }) {
   const t = useT();
   const tm = useServerMessage();
   const [pecas, setPecas] = useState<Record<string, Peca>>(() => Object.fromEntries(linhas.map((l) => [l.id, vazia])));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [ocupado, setOcupado] = useState("");
+  // Dois aparelhos seguidos costumam sair da mesma base: o segundo cadastro já vem com a do primeiro.
+  const [baseOrigem, setBaseOrigem] = useState(cadastro?.baseId ?? "");
   // Dois seletores por item: um abre direto a câmera, o outro deixa escolher uma imagem já salva (galeria ou arquivos).
   const fotoRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const galeriaRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -102,6 +105,18 @@ export function AtivosSeparacao({ linhas, onPronto }: { linhas: LinhaAtivo[]; on
               />
             </div>
             {a && !a.ok && <p className="font-medium text-destructive">{tm(a.error)}</p>}
+            {a && !a.ok && a.cadastrar && cadastro && (
+              <CadastrarAtivoNoPedido
+                key={a.cadastrar}
+                plaqueta={a.cadastrar}
+                tipoId={l.tipoId}
+                opcoes={{ ...cadastro, baseId: baseOrigem }}
+                onCadastrado={(base) => {
+                  setBaseOrigem(base);
+                  void buscar(l.id, atual.current[l.id].plaqueta);
+                }}
+              />
+            )}
             {a?.ok && (
               <div className="rounded-md bg-muted p-2">
                 <p className="font-medium">

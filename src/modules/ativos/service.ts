@@ -7,7 +7,7 @@ import { DomainError } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import { can, canAccessBase } from "@/lib/permissions/check";
 import { erroParaSeparar, simularFeishu, type StatusMatriz } from "./rules";
-import type { CadastrarAtivoInput, ImportarAtivosInput, SepararAtivoInput } from "./schemas";
+import type { CadastrarAtivoInput, EditarAtivoInput, ImportarAtivosInput, SepararAtivoInput } from "./schemas";
 import { tirarFotos } from "./tirar-fotos";
 
 type Tx = Prisma.TransactionClient;
@@ -82,6 +82,36 @@ export async function cadastrarAtivo(user: CurrentUser, { pendenciaId, ...input 
     await audit({ actorId: user.id, action: "ativo.cadastrar", entity: "Ativo", entityId: a.id, summary: `${a.plaqueta} (${tipo.nome}) cadastrado em ${base.code}` }, tx);
     return a;
   });
+}
+
+/**
+ * A9: corrige ou completa os dados da ficha. Plaqueta, descrição, base, responsável e status não mudam aqui. Grava no
+ * histórico só o que mudou.
+ */
+export async function editarAtivo(user: CurrentUser, { id, ...input }: EditarAtivoInput) {
+  if (!can(user, "ativos.operar")) throw new DomainError("Você não tem permissão para isso.");
+  await db.$transaction(async (tx) => {
+    // Trava a linha: a separação ou o envio não mudam o ativo no meio da conferência.
+    await tx.$queryRaw`SELECT id FROM "Ativo" WHERE id = ${id} FOR UPDATE`;
+    const a = await tx.ativo.findUnique({ where: { id }, include: { base: true } });
+    if (!a || !canAccessBase(user, a.base)) throw new DomainError("Ativo não encontrado.");
+    const campos = (Object.keys(input) as (keyof typeof input)[]).filter((c) => (input[c] ?? null) !== (a[c] ?? null));
+    if (!campos.length) return;
+    if (campos.includes("estado") && (input.estado === "EM_MANUTENCAO" || input.estado === "SUCATA") && (a.status === "RESERVADO" || a.status === "EM_TRANSITO"))
+      throw new DomainError(`O ativo ${a.plaqueta} está em um pedido: não dá para marcar como manutenção ou sucata agora.`);
+    await tx.ativo.update({ where: { id }, data: Object.fromEntries(campos.map((c) => [c, input[c] ?? null])) });
+    const nota = campos.map((c) => `${CAMPO_EDITAVEL[c]}: ${a[c] || "—"} → ${input[c] || "—"}`).join(" · ");
+    await tx.ativoMovimentacao.create({ data: { ativoId: id, tipo: "EDICAO", baseAntes: a.base.code, baseDepois: a.base.code, actorId: user.id, actorNome: user.name, nota: nota.slice(0, 500), ...(await responsavelAgora(tx, a.responsavelId)) } });
+    await audit({ actorId: user.id, action: "ativo.editar", entity: "Ativo", entityId: id, summary: `${a.plaqueta}: ${nota}`.slice(0, 500) }, tx);
+  });
+}
+
+const CAMPO_EDITAVEL: Record<keyof Omit<EditarAtivoInput, "id">, string> = { estado: "Estado", local: "Local", marca: "Marca", modelo: "Modelo", serie: "Nº de série", imei: "IMEI", notaFiscal: "NF", observacao: "Observação" };
+
+/** Mesmo responsável antes e depois: o histórico não mostra troca. */
+async function responsavelAgora(tx: Tx, id: string | null) {
+  const nome = id ? (await tx.user.findUnique({ where: { id }, select: { name: true } }))?.name : undefined;
+  return { responsavelAntes: nome, responsavelDepois: nome };
 }
 
 // ------------------------------------------------------------------ Importação da planilha de inventário (A6)
@@ -176,7 +206,7 @@ export async function descartarPendencia(user: CurrentUser, id: string) {
 }
 
 /** Tipos de histórico de quem nunca passou por pedido. Passou por pedido: o histórico do envio precisa ficar. */
-export const SO_CADASTRO = ["CADASTRO", "INVENTARIO"] as const;
+export const SO_CADASTRO = ["CADASTRO", "INVENTARIO", "EDICAO"] as const;
 
 /** A8: apaga de vez um ativo cadastrado por engano, com as fotos e o histórico dele. Fica a linha na auditoria. */
 export async function apagarAtivo(user: CurrentUser, id: string) {

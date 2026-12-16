@@ -14,6 +14,7 @@ import { getT } from "@/i18n/server";
 import { prioridadeText, statusText } from "@/i18n/labels";
 import { ETAPAS, etapasParaVoltar, FOTO_ENVIO_DIAS, FOTO_SEPARACAO_DIAS, formatNumber, lacreDaFranquia, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
 import { almoxarifadosAtivos, comEstoqueIlimitado, disponivelPorAlmox, disponivelPorRegional, getSolicitacao, pedidosAnteriores, produtosParaPedir } from "@/modules/solicitacoes/queries";
+import { opcoesCadastroAtivo } from "@/modules/ativos/queries";
 import { getPedidoSettings } from "@/lib/settings";
 import { allowed, canSee, podeEditarItens } from "@/modules/solicitacoes/service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -85,7 +86,11 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
   const almoxDefault = s.almoxarifadoId ?? almoxOrdenados.find((a) => a.regionalId === s.base.regionalId)?.id;
 
   // S34: quem aprova vê quando a base pediu pela última vez e quanto pediu de cada insumo.
-  const anteriores = can(user, "solicitacoes.aprovar") ? await pedidosAnteriores(s, s.itens.map((i) => i.produtoId)) : null;
+  const anteriores = can(user, "solicitacoes.aprovar") ? await pedidosAnteriores(user, s, s.itens.map((i) => i.produtoId)) : null;
+
+  // A9: plaqueta que não existe pode ser cadastrada na própria separação, por quem cadastra ativos.
+  const opcoesAtivo = pode("separar") && ativosValem.length > 0 && can(user, "ativos.operar") ? await opcoesCadastroAtivo(user) : undefined;
+  const cadastroAtivo = opcoesAtivo && { ...opcoesAtivo, baseId: opcoesAtivo.bases.find((b) => b.id === s.almoxarifadoId)?.id ?? "" };
 
   const etapaAtual = ETAPAS.indexOf(s.status);
   const encerrada = s.status === "RECUSADA" || s.status === "CANCELADA";
@@ -167,7 +172,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
-          {anteriores && <UltimoPedido pedidos={anteriores.ultimos} criadoEm={s.createdAt} />}
+          {anteriores && <UltimoPedido pedidos={anteriores.ultimos} outrasBases={anteriores.outrasBases} pessoa={s.createdBy.name} criadoEm={s.createdAt} />}
           {(s.itens.length > 0 || s.ativos.length === 0) && <Card className="py-0">
             <Table>
               <TableHeader>
@@ -537,6 +542,7 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                   colLabel={t("solicitacoes.detalhe.col.separado")}
                   itens={itensAprovados.map((i) => ({ produtoId: i.produtoId, code: i.produto.code, name: i.produto.name, unit: i.produto.unit, max: i.approved! }))}
                   ativos={ativosValem.map((a) => ({ id: a.id, tipoId: a.tipoId, tipo: a.tipo.nome }))}
+                  cadastroAtivo={cadastroAtivo}
                 />
               </CardContent>
             </Card>

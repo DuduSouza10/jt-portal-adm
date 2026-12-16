@@ -74,11 +74,14 @@ describe("S34: pedidos anteriores da base", () => {
     const recente = await criar(a, 10, "RECEBIDA", 4);
     await criar(a, 8, "RECUSADA", 99);
     await criar(a, 7, "CANCELADA", 98);
-    await criar(b, 6, "RECEBIDA", 97);
+    const outra = await criar(b, 6, "RECEBIDA", 97);
     const atual = await criar(a, 5, "PENDENTE", 3);
-    const r = await pedidosAnteriores(atual, [prod]);
+    const r = await pedidosAnteriores(actor(), atual, [prod]);
     expect(r.ultimos.map((x) => x.id)).toEqual([recente.id, velho.id]);
     expect(r.porProduto.get(prod)?.requested).toBe(4);
-    expect((await pedidosAnteriores(velho, [prod])).ultimos).toEqual([]);
+    // A mesma pessoa pediu por outra base: aparece separado, e só para quem alcança a outra base.
+    expect(r.outrasBases.map((x) => x.id)).toEqual([outra.id]);
+    expect((await pedidosAnteriores(daBase(a), atual, [prod])).outrasBases).toEqual([]);
+    expect((await pedidosAnteriores(actor(), velho, [prod])).ultimos).toEqual([]);
   });
 });

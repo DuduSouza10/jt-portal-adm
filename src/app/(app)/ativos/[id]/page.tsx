@@ -14,6 +14,7 @@ import { getAtivo, numerosDosPedidos } from "@/modules/ativos/queries";
 import { SO_CADASTRO } from "@/modules/ativos/service";
 import { formatNumber } from "@/modules/solicitacoes/rules";
 import { ApagarAtivo } from "./apagar-ativo";
+import { EditarAtivo } from "./editar-ativo";
 import { MudancaFeishu } from "../mudanca-feishu";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("ativos.ficha.titulo") };
 }
 
-/** Ficha do ativo. Só leitura: base, responsável e status mudam pelos pedidos, nunca aqui. Cadastro errado pode ser apagado (A8). */
+/** Ficha do ativo. Base, responsável e status mudam pelos pedidos, nunca aqui; os outros dados dá para editar (A9). Cadastro errado pode ser apagado (A8). */
 export default async function AtivoPage(props: PageProps<"/ativos/[id]">) {
   const user = await requirePermission("ativos.ver");
   const t = await getT();
@@ -43,6 +44,16 @@ export default async function AtivoPage(props: PageProps<"/ativos/[id]">) {
     ["notaFiscal", a.notaFiscal],
     ["observacao", a.observacao],
   ] as const;
+  const ficha = (
+    <dl className="grid gap-3 text-sm sm:grid-cols-2">
+      {campos.map(([c, v]) => (
+        <div key={c}>
+          <dt className="text-xs text-muted-foreground">{t(`ativos.campo.${c}`)}</dt>
+          <dd className="font-medium">{v || "—"}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 
   return (
     <div className="space-y-4">
@@ -52,14 +63,13 @@ export default async function AtivoPage(props: PageProps<"/ativos/[id]">) {
         <div className="space-y-4">
           <Card>
             <CardContent>
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                {campos.map(([c, v]) => (
-                  <div key={c}>
-                    <dt className="text-xs text-muted-foreground">{t(`ativos.campo.${c}`)}</dt>
-                    <dd className="font-medium">{v || "—"}</dd>
-                  </div>
-                ))}
-              </dl>
+              {can(user, "ativos.operar") ? (
+                <EditarAtivo id={a.id} dados={{ estado: a.estado, local: a.local, marca: a.marca, modelo: a.modelo, serie: a.serie, imei: a.imei, notaFiscal: a.notaFiscal, observacao: a.observacao }}>
+                  {ficha}
+                </EditarAtivo>
+              ) : (
+                ficha
+              )}
             </CardContent>
           </Card>
           <Card>

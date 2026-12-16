@@ -11,6 +11,7 @@ import { Field } from "@/components/form-field";
 import { useServerMessage, useT } from "@/i18n/client";
 import type { FormState } from "@/lib/action-result";
 import { AtivosSeparacao, type LinhaAtivo } from "./ativos-separacao";
+import type { OpcoesCadastro } from "./cadastrar-ativo";
 
 type Item = { produtoId: string; code: string; name: string; unit: string; max: number };
 type Almox = { id: string; code: string; name: string };
@@ -46,6 +47,7 @@ export function QuantidadesForm({
   disponivel,
   colLabel,
   ativos = [],
+  cadastroAtivo,
 }: {
   id: string;
   action: (s: FormState, f: FormData) => Promise<FormState>;
@@ -57,6 +59,8 @@ export function QuantidadesForm({
   disponivel?: Record<string, Record<string, number>>;
   /** A2: ativos a separar (cada um pede plaqueta e foto). */
   ativos?: LinhaAtivo[];
+  /** A9: listas para cadastrar um ativo que ainda não existe, sem sair do pedido. */
+  cadastroAtivo?: OpcoesCadastro;
 }) {
   const t = useT();
   const { state, pending, formProps } = useKeepForm(action, {});
@@ -119,7 +123,7 @@ export function QuantidadesForm({
           );
         })}
       </div>
-      {ativos.length > 0 && <AtivosSeparacao linhas={ativos} onPronto={setAtivosProntos} />}
+      {ativos.length > 0 && <AtivosSeparacao linhas={ativos} onPronto={setAtivosProntos} cadastro={cadastroAtivo} />}
       {almoxarifados && (
         <Field label={t("solicitacoes.detalhe.observacaoOpc")} htmlFor="note">
           <Input id="note" name="note" maxLength={300} />

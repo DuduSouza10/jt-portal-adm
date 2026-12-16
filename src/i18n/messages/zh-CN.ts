@@ -902,6 +902,7 @@ export const zhCN: Messages = {
       tirada: "拍摄于 {data}，{n} 天后删除。",
     },
     ultimo: {
+      outrasBases: "{nome} 也为其他站点申领过：",
       titulo: "该站点上一次申领：",
       mesmoDia: "同一天",
       umDia: "比本单早 1 天",
@@ -1909,6 +1910,19 @@ export const zhCN: Messages = {
     },
   },
   ativos: {
+    editar: {
+      botao: "编辑资料",
+      fechar: "关闭编辑",
+      ajuda: "资产标签、站点和负责人不能在此修改，它们随申领单变化。您的修改会记录在历史中。",
+    },
+    noPedido: {
+      botao: "登记此资产",
+      titulo: "登记 {plaqueta}",
+      ajuda: "保存后返回申领单，标签号已自动填写，只需再拍标签照片。",
+      baseOrigem: "来源站点（目前所在）",
+      salvar: "登记并返回申领单",
+      voltar: "不登记，返回",
+    },
     pedido: { titulo: "资产（带标签）", ajuda: "笔记本、PDA、显示器、椅子等。随申领单一起发出，并登记在你名下。", qual: "哪种资产？", adicionar: "添加资产", semPlaqueta: "资产标签在拣货时登记。" },
     separar: {
       plaquetaPh: "扫描或输入资产标签",
@@ -2071,7 +2085,7 @@ export const zhCN: Messages = {
       EM_MANUTENCAO: "维修中",
       SUCATA: "报废品",
     },
-    mov: {
+    mov: { EDICAO: "资料已编辑",
       CADASTRO: "已登记",
       SEPARACAO: "已为申领单拣货",
       ENVIO: "已发出：更换网点和责任人",
