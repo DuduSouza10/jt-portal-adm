@@ -16,7 +16,6 @@ export const zhCN: Messages = {
   comum: {
     salvar: "保存",
     salvando: "保存中...",
-    filtrar: "筛选",
     limparFiltros: "清除筛选",
     filtrosMantidos: "已保留上次的筛选条件",
     buscar: "搜索",
@@ -615,6 +614,11 @@ export const zhCN: Messages = {
     limiteFranquia: "加盟商限额",
     diasBloqueio: "周期与锁定（天）",
     diasDica: "默认 60。只有在「系统设置」中开启限额开关后才生效。",
+    movTitulo: "库存流水",
+    movDescricao: "你能查看的仓库中，该产品最近的库存变化。",
+    movVazio: "该产品还没有库存流水。",
+    movVerTodas: "查看全部流水（{n}）",
+    movSaldo: "库存 {n}",
     excluirTitulo: "删除产品",
     excluirDescricao: "用于误建的产品。删除会彻底移除该产品，且仅当它从未有过申领单、库存记录或调价记录时才可执行；否则请取消勾选上方的「产品已启用」（它将从申领中消失，历史记录保留）。",
     excluir: "彻底删除产品",
@@ -871,6 +875,12 @@ export const zhCN: Messages = {
     verLote: "查看整张单据",
     solicitacao: "申领单 {id}",
     reservadoApos: "（预留 {n}）",
+    de: "从",
+    ate: "到",
+    soProduto: "仅 {produto}",
+    todosProdutos: "查看全部产品",
+    reservadoDelta: "预留 {n}",
+    colTipoAlmox: "类型 / 仓库",
   },
   tiposMovimento: {
     ENTRADA: "入库",
@@ -880,7 +890,7 @@ export const zhCN: Messages = {
     INVENTARIO: "盘点",
     RESERVA: "预留",
     LIBERACAO: "释放预留",
-    BAIXA: "发货扣减",
+    BAIXA: "出库",
   },
 
   solicitacoes: {

@@ -64,7 +64,8 @@ export async function move(tx: Tx, m: MoveInput): Promise<MovementResult> {
   });
   await tx.stockMovement.create({
     data: {
-      type: m.op.type,
+      // K8: o envio de pedido (operação BAIXA: tira do físico e do reservado) fica registrado como Saída.
+      type: m.op.type === "BAIXA" ? "SAIDA" : m.op.type,
       baseId: m.baseId,
       produtoId: m.produtoId,
       quantity: result.delta,

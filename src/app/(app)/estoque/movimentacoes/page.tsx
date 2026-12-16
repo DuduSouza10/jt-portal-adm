@@ -4,8 +4,9 @@ import type { Metadata } from "next";
 import type { StockMovementType } from "@/generated/prisma/enums";
 import { requirePermission } from "@/lib/auth/session";
 import { fmtDateTime } from "@/lib/format";
-import { listAlmoxarifados, listMovimentos, PAGE_SIZE } from "@/modules/estoque/queries";
+import { listAlmoxarifados, listMovimentos, PAGE_SIZE, produtoDoFiltro } from "@/modules/estoque/queries";
 import { MOVEMENT_LABEL } from "@/modules/estoque/schemas";
+import { periodoMovimentos } from "@/modules/estoque/rules";
 import { getT } from "@/i18n/server";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,9 +33,13 @@ export default async function MovimentacoesPage(props: PageProps<"/estoque/movim
   const tipo = tipoRaw in MOVEMENT_LABEL ? (tipoRaw as StockMovementType) : undefined;
   const q = param(sp, "q");
   const lote = param(sp, "lote");
+  // K9: período (datas do formulário, horário de São Paulo) e o produto vindo da página do produto.
+  const de = param(sp, "de");
+  const ate = param(sp, "ate");
+  const produto = await produtoDoFiltro(param(sp, "produto") || undefined);
   const page = pageParam(sp);
   const baseIds = base && almox.some((a) => a.id === base) ? [base] : almox.map((a) => a.id);
-  const { rows, total } = await listMovimentos({ baseIds, type: tipo, q, batchId: lote || undefined, page });
+  const { rows, total } = await listMovimentos({ baseIds, type: tipo, q, batchId: lote || undefined, produtoId: produto?.id, ...periodoMovimentos(de, ate), page });
 
   return (
     <>
@@ -58,6 +63,23 @@ export default async function MovimentacoesPage(props: PageProps<"/estoque/movim
           ))}
         </SelectBox>
         <Input name="q" defaultValue={q} placeholder={t("movimentacoes.busca")} className="max-w-xs" />
+        <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          {t("movimentacoes.de")}
+          <Input type="date" name="de" defaultValue={de} max={ate || undefined} className="w-40" />
+        </label>
+        <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          {t("movimentacoes.ate")}
+          <Input type="date" name="ate" defaultValue={ate} min={de || undefined} className="w-40" />
+        </label>
+        {produto && <input type="hidden" name="produto" value={produto.id} />}
+        {produto && (
+          <span className="flex items-center gap-2 rounded-md border bg-muted/40 px-2.5 py-1 text-sm">
+            {t("movimentacoes.soProduto", { produto: `${produto.code} ${produto.name}` })}
+            <a href="/estoque/movimentacoes" className="text-primary hover:underline">
+              {t("movimentacoes.todosProdutos")}
+            </a>
+          </span>
+        )}
         {lote && <input type="hidden" name="lote" value={lote} />}
         {lote && (
           <Button asChild variant="ghost">
@@ -73,41 +95,44 @@ export default async function MovimentacoesPage(props: PageProps<"/estoque/movim
             <TableHeader>
               <TableRow>
                 <TableHead>{t("movimentacoes.colQuando")}</TableHead>
-                <TableHead>{t("movimentacoes.colAlmox")}</TableHead>
-                <TableHead>{t("movimentacoes.colTipo")}</TableHead>
+                <TableHead>{t("movimentacoes.colTipoAlmox")}</TableHead>
                 <TableHead>{t("movimentacoes.colProduto")}</TableHead>
                 <TableHead className="text-right">{t("movimentacoes.colFisico")}</TableHead>
-                <TableHead className="text-right">{t("movimentacoes.colReservado")}</TableHead>
                 <TableHead className="text-right">{t("movimentacoes.colSaldo")}</TableHead>
                 <TableHead>{t("movimentacoes.colDoc")}</TableHead>
-                <TableHead>{t("movimentacoes.colQuem")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((m) => (
                 <TableRow key={m.id}>
-                  <TableCell className="text-muted-foreground">{fmtDateTime(m.createdAt, t.locale)}</TableCell>
-                  <TableCell>{m.base.code}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    <div className="whitespace-nowrap">{fmtDateTime(m.createdAt, t.locale)}</div>
+                    <div className="text-xs">{m.actor?.name ?? t("comum.sistema")}</div>
+                  </TableCell>
                   <TableCell>
                     <a href={`/estoque/movimentacoes?lote=${m.batchId}`} className="hover:underline" title={t("movimentacoes.verLote")}>
                       {t(`tiposMovimento.${m.type}`)}
                     </a>
+                    <div className="text-xs text-muted-foreground">{m.base.code}</div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="min-w-36">
                     <span className="font-medium">{m.produto.code}</span> {m.produto.name}
                   </TableCell>
-                  <TableCell className={`text-right tabular-nums ${m.quantity < 0 ? "text-destructive" : m.quantity > 0 ? "text-success" : ""}`}>
-                    {fmtDelta(m.quantity)}
+                  <TableCell className="text-right tabular-nums">
+                    <div className={m.quantity < 0 ? "text-destructive" : m.quantity > 0 ? "text-success" : ""}>{fmtDelta(m.quantity)}</div>
+                    {m.reservedDelta !== 0 && (
+                      <div className="text-xs text-muted-foreground">{t("movimentacoes.reservadoDelta", { n: fmtDelta(m.reservedDelta) })}</div>
+                    )}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">{fmtDelta(m.reservedDelta)}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {m.balanceAfter}
-                    {m.reservedAfter > 0 && <span className="text-xs text-muted-foreground"> {t("movimentacoes.reservadoApos", { n: m.reservedAfter })}</span>}
+                    {m.reservedAfter > 0 && <div className="text-xs text-muted-foreground">{t("movimentacoes.reservadoApos", { n: m.reservedAfter })}</div>}
                   </TableCell>
-                  <TableCell className="max-w-56 truncate text-muted-foreground" title={[m.document, m.reason].filter(Boolean).join(" · ")}>
-                    {[m.document, m.reason, m.refType === "solicitacao" ? t("movimentacoes.solicitacao", { id: m.refId ?? "" }) : null].filter(Boolean).join(" · ") || "—"}
+                  <TableCell className="min-w-36 text-muted-foreground">
+                    <span className="line-clamp-2" title={[m.document, m.reason].filter(Boolean).join(" · ")}>
+                      {[m.document, m.reason, m.refType === "solicitacao" ? t("movimentacoes.solicitacao", { id: m.refId ?? "" }) : null].filter(Boolean).join(" · ") || "—"}
+                    </span>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{m.actor?.name ?? t("comum.sistema")}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -119,7 +144,7 @@ export default async function MovimentacoesPage(props: PageProps<"/estoque/movim
         total={total}
         pageSize={PAGE_SIZE}
         basePath="/estoque/movimentacoes"
-        params={{ base, tipo: tipo ?? undefined, q, lote }}
+        params={{ base, tipo: tipo ?? undefined, q, lote, de, ate, produto: produto?.id }}
       />
     </>
   );

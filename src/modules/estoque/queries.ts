@@ -72,13 +72,21 @@ export async function listSaldos(f: SaldoFilter) {
   return { rows, total };
 }
 
-export type MovFilter = { baseIds: string[]; type?: StockMovementType; q?: string; batchId?: string; page: number };
+/** K9: `de`/`ateExclusivo` vêm de `periodoMovimentos`; `produtoId` é a lista do próprio produto (página do produto). */
+export type MovFilter = { baseIds: string[]; type?: StockMovementType; q?: string; batchId?: string; produtoId?: string; de?: Date; ateExclusivo?: Date; page: number; pageSize?: number };
+
+/** K9: nome do produto para o aviso "Só …" da lista de movimentações filtrada pela página do produto. */
+export async function produtoDoFiltro(id: string | undefined) {
+  return id ? db.produto.findUnique({ where: { id }, select: { id: true, code: true, name: true } }) : null;
+}
 
 export async function listMovimentos(f: MovFilter) {
   const where: Prisma.StockMovementWhereInput = {
     baseId: { in: f.baseIds },
     ...(f.type && { type: f.type }),
     ...(f.batchId && { batchId: f.batchId }),
+    ...(f.produtoId && { produtoId: f.produtoId }),
+    ...((f.de || f.ateExclusivo) && { createdAt: { ...(f.de && { gte: f.de }), ...(f.ateExclusivo && { lt: f.ateExclusivo }) } }),
     ...(f.q && {
       OR: [
         { produto: { code: { contains: f.q.toUpperCase() } } },
@@ -92,8 +100,8 @@ export async function listMovimentos(f: MovFilter) {
       where,
       include: { produto: { select: { code: true, name: true, unit: true } }, base: { select: { code: true } }, actor: { select: { name: true } } },
       orderBy: { createdAt: "desc" },
-      skip: (f.page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      skip: (f.page - 1) * (f.pageSize ?? PAGE_SIZE),
+      take: f.pageSize ?? PAGE_SIZE,
     }),
     db.stockMovement.count({ where }),
   ]);

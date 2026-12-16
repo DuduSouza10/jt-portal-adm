@@ -276,7 +276,7 @@ export default async function UsersPage(props: PageProps<"/admin/usuarios">) {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="pl-4">{t("usuarios.colNome")}</TableHead>
-                    <TableHead className="hidden md:table-cell">{t("usuarios.colLogin")}</TableHead>
+                    <TableHead className="hidden xl:table-cell">{t("usuarios.colLogin")}</TableHead>
                     <TableHead className="hidden sm:table-cell">{t("usuarios.colTipo")}</TableHead>
                     <TableHead className="hidden sm:table-cell">{t("usuarios.colBases")}</TableHead>
                     <TableHead className="hidden lg:table-cell">{t("usuarios.colUltimoAcesso")}</TableHead>
@@ -297,15 +297,15 @@ export default async function UsersPage(props: PageProps<"/admin/usuarios">) {
                               <Avatar nome={u.name} />
                             </span>
                             <span className="min-w-0">
-                              <span className={cn("block truncate font-medium group-hover:underline", !u.active && "text-muted-foreground")}>{u.name}</span>
-                              <span className="block truncate text-xs text-muted-foreground">{u.email ?? u.login}</span>
+                              <span className={cn("block max-w-64 truncate font-medium group-hover:underline", !u.active && "text-muted-foreground")}>{u.name}</span>
+                              <span className="block max-w-64 truncate text-xs text-muted-foreground"><span className="xl:hidden">{u.email ? `${u.login} · ${u.email}` : u.login}</span><span className="hidden xl:inline">{u.email ?? u.login}</span></span>
                               <span className="mt-0.5 block truncate text-xs text-muted-foreground sm:hidden">
                                 {profileText(t, u.profile).name} · <span className={u.active ? "text-success" : ""}>{u.active ? t("usuarios.situacaoAtivo") : t("comum.inativo")}</span>
                               </span>
                             </span>
                           </Link>
                         </TableCell>
-                        <TableCell className="hidden text-muted-foreground md:table-cell">{u.login}</TableCell>
+                        <TableCell className="hidden text-muted-foreground xl:table-cell">{u.login}</TableCell>
                         <TableCell className="hidden sm:table-cell">
                           <Badge variant="secondary">{profileText(t, u.profile).name}</Badge>
                         </TableCell>

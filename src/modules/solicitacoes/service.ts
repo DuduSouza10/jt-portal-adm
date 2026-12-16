@@ -553,7 +553,7 @@ async function enviarUm(user: CurrentUser, id: string, data: EnvioInput & { phot
     }
     // Custo de cada item no envio (custo médio do almoxarifado, gravado na baixa): base do gasto por base.
     const baixas = await tx.stockMovement.findMany({
-      where: { refType: "solicitacao", refId: s.id, type: "BAIXA" },
+      where: { refType: "solicitacao", refId: s.id, type: "SAIDA" },
       select: { produtoId: true, unitCost: true },
       orderBy: { createdAt: "desc" }, // S25: depois de um estorno há mais de uma baixa; vale a mais recente
     });
