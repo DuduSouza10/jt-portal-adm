@@ -1,6 +1,7 @@
 import "server-only";
 import { lacreDaFranquia } from "./rules";
 import { usarAnexo } from "@/modules/anexos/service";
+import type { FotoSeparacaoTipo } from "./rules";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -661,26 +662,28 @@ export async function loadPhoto(user: CurrentUser, id: string) {
 
 // ------------------------------------------------------------------ Foto da separação (S35)
 
-/** Guarda (ou troca) a foto do pedido separado. Só quem separa este pedido, e só até mandar para a expedição. */
-export async function salvarFotoSeparacao(user: CurrentUser, solicitacaoId: string, photo: { mime: string; data: Uint8Array }) {
+const NOME_FOTO: Record<FotoSeparacaoTipo, string> = { INSUMOS: "dos insumos separados", FECHADA: "da caixa fechada" };
+
+/** Guarda (ou troca) uma das fotos do pedido separado. Só quem separa este pedido, e só até mandar para a expedição. */
+export async function salvarFotoSeparacao(user: CurrentUser, solicitacaoId: string, tipo: FotoSeparacaoTipo, photo: { mime: string; data: Uint8Array }) {
   if (!PHOTO_TYPES.includes(photo.mime)) throw new DomainError("A foto precisa ser JPG, PNG ou WEBP.");
   if (photo.data.byteLength > MAX_PHOTO_BYTES) throw new DomainError("Foto grande demais (máximo 3 MB).");
   await purgeOldFotosSeparacao();
   return db.$transaction(async (tx) => {
     const s = await load(tx, user, solicitacaoId, "separar");
     // Apaga e cria (em vez de trocar o conteúdo): o endereço muda e o navegador não mostra a antiga.
-    const { count } = await tx.fotoSeparacao.deleteMany({ where: { solicitacaoId } });
-    const nova = await tx.fotoSeparacao.create({ data: { solicitacaoId, mime: photo.mime, data: Buffer.from(photo.data), createdById: user.id }, select: { id: true } });
-    await audit({ actorId: user.id, action: "solicitacao.fotoSeparacao", entity: "Solicitacao", entityId: s.id, summary: `${count ? "Trocou" : "Tirou"} a foto da separação de ${formatNumber(s.number)}` }, tx);
+    const { count } = await tx.fotoSeparacao.deleteMany({ where: { solicitacaoId, tipo } });
+    const nova = await tx.fotoSeparacao.create({ data: { solicitacaoId, tipo, mime: photo.mime, data: Buffer.from(photo.data), createdById: user.id }, select: { id: true } });
+    await audit({ actorId: user.id, action: "solicitacao.fotoSeparacao", entity: "Solicitacao", entityId: s.id, summary: `${count ? "Trocou" : "Tirou"} a foto ${NOME_FOTO[tipo]} de ${formatNumber(s.number)}` }, tx);
     return nova;
   });
 }
 
-export async function removerFotoSeparacao(user: CurrentUser, solicitacaoId: string) {
+export async function removerFotoSeparacao(user: CurrentUser, solicitacaoId: string, tipo: FotoSeparacaoTipo) {
   await db.$transaction(async (tx) => {
     const s = await load(tx, user, solicitacaoId, "separar");
-    const { count } = await tx.fotoSeparacao.deleteMany({ where: { solicitacaoId } });
-    if (count) await audit({ actorId: user.id, action: "solicitacao.fotoSeparacao", entity: "Solicitacao", entityId: s.id, summary: `Removeu a foto da separação de ${formatNumber(s.number)}` }, tx);
+    const { count } = await tx.fotoSeparacao.deleteMany({ where: { solicitacaoId, tipo } });
+    if (count) await audit({ actorId: user.id, action: "solicitacao.fotoSeparacao", entity: "Solicitacao", entityId: s.id, summary: `Removeu a foto ${NOME_FOTO[tipo]} de ${formatNumber(s.number)}` }, tx);
   });
 }
 

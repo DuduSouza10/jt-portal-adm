@@ -169,7 +169,7 @@ export function getSolicitacao(id: string) {
       itens: { include: { produto: true }, orderBy: { produto: { code: "asc" } } },
       ativos: { include: { tipo: true, ativo: { select: { id: true, plaqueta: true, marca: true, modelo: true, tipoId: true, fotos: { where: { solicitacaoId: id }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } } } }, orderBy: { id: "asc" } },
       eventos: { include: { actor: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
-      fotoSeparacao: { select: { id: true, createdAt: true } },
+      fotosSeparacao: { select: { id: true, tipo: true, createdAt: true } },
     },
   });
 }

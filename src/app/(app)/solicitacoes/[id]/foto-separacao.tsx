@@ -7,9 +7,10 @@ import { FotoEnvio } from "@/components/foto-envio";
 import { Button } from "@/components/ui/button";
 import { useServerMessage, useT } from "@/i18n/client";
 import { compressPhoto } from "@/lib/compress-photo";
+import type { FotoSeparacaoTipo } from "@/modules/solicitacoes/rules";
 
-/** S35: foto do pedido separado. Fica salva assim que é tirada; dá para trocar ou remover até mandar para a expedição. */
-export function FotoSeparacao({ solicitacaoId, numero, fotoId, dias }: { solicitacaoId: string; numero: string; fotoId: string | null; dias: number }) {
+/** S35: uma das fotos do pedido separado (insumos ou caixa fechada). Fica salva assim que é tirada; dá para trocar ou remover até mandar para a expedição. */
+export function FotoSeparacao({ solicitacaoId, tipo, numero, fotoId }: { solicitacaoId: string; tipo: FotoSeparacaoTipo; numero: string; fotoId: string | null }) {
   const t = useT();
   const tm = useServerMessage();
   const router = useRouter();
@@ -40,20 +41,21 @@ export function FotoSeparacao({ solicitacaoId, numero, fotoId, dias }: { solicit
     setOcupado(true);
     const corpo = new FormData();
     corpo.set("solicitacaoId", solicitacaoId);
+    corpo.set("tipo", tipo);
     corpo.set("foto", await compressPhoto(file), "separacao.jpg");
     await enviar("/api/fotos-separacao", { method: "POST", body: corpo });
   }
 
   return (
-    <div className="space-y-2 border-b pb-4">
-      <p className="text-sm font-medium">{t("solicitacoes.fotoSeparacao.titulo")}</p>
+    <div className="space-y-2">
+      <p className="text-sm font-medium">{t(`solicitacoes.fotoSeparacao.tipo.${tipo}`)}</p>
       <input
         ref={entrada}
         type="file"
         accept="image/*"
         capture="environment"
         className="sr-only"
-        aria-label={t("solicitacoes.fotoSeparacao.titulo")}
+        aria-label={t(`solicitacoes.fotoSeparacao.tipo.${tipo}`)}
         onChange={(e) => {
           const f = e.target.files?.[0];
           void usar(f);
@@ -62,7 +64,7 @@ export function FotoSeparacao({ solicitacaoId, numero, fotoId, dias }: { solicit
       />
       {id && (
         <div className="overflow-hidden rounded-md border">
-          <FotoEnvio key={id} rota="/api/fotos-separacao" id={id} alt={t("solicitacoes.fotoSeparacao.alt", { pedido: numero })} arquivo={`separacao-${numero}.jpg`} />
+          <FotoEnvio key={id} rota="/api/fotos-separacao" id={id} alt={`${t(`solicitacoes.fotoSeparacao.tipo.${tipo}`)} · ${numero}`} arquivo={`separacao-${numero}-${tipo.toLowerCase()}.jpg`} />
         </div>
       )}
       <div className="flex flex-wrap gap-2">
@@ -70,7 +72,7 @@ export function FotoSeparacao({ solicitacaoId, numero, fotoId, dias }: { solicit
           {ocupado ? <LoaderCircle className="animate-spin" /> : <Camera />} {t(ocupado ? "solicitacoes.fotoSeparacao.salvando" : id ? "solicitacoes.expedicao.tirarOutra" : "solicitacoes.expedicao.tirarFoto")}
         </Button>
         {id && (
-          <Button type="button" variant="ghost" disabled={ocupado} onClick={() => void enviar(`/api/fotos-separacao?solicitacao=${encodeURIComponent(solicitacaoId)}`, { method: "DELETE" })}>
+          <Button type="button" variant="ghost" disabled={ocupado} onClick={() => void enviar(`/api/fotos-separacao?solicitacao=${encodeURIComponent(solicitacaoId)}&tipo=${tipo}`, { method: "DELETE" })}>
             <X /> {t("solicitacoes.expedicao.removerFoto")}
           </Button>
         )}
@@ -80,7 +82,6 @@ export function FotoSeparacao({ solicitacaoId, numero, fotoId, dias }: { solicit
           {erro}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">{t("solicitacoes.fotoSeparacao.ajuda", { n: dias })}</p>
     </div>
   );
 }

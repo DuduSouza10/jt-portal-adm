@@ -37,22 +37,29 @@ afterAll(async () => {
 
 describe("S35: foto da separação", () => {
   it("salva, troca e só abre para quem vê o pedido", async () => {
-    const f1 = await salvarFotoSeparacao(actor(), pedido, foto);
-    const f2 = await salvarFotoSeparacao(actor(), pedido, foto);
+    const f1 = await salvarFotoSeparacao(actor(), pedido, "INSUMOS", foto);
+    const f2 = await salvarFotoSeparacao(actor(), pedido, "INSUMOS", foto);
     expect(await db.fotoSeparacao.count({ where: { solicitacaoId: pedido } })).toBe(1);
     expect(await loadFotoSeparacao(actor(), f1.id)).toBeNull();
     expect(await loadFotoSeparacao(daBase(a), f2.id)).toMatchObject({ mime: "image/jpeg" });
     expect(await loadFotoSeparacao(daBase(b), f2.id)).toBeNull();
   });
+  it("insumos e caixa fechada ficam juntas; remover uma mantém a outra", async () => {
+    const tipos = async () => (await db.fotoSeparacao.findMany({ where: { solicitacaoId: pedido }, orderBy: { tipo: "asc" } })).map((f) => f.tipo);
+    await salvarFotoSeparacao(actor(), pedido, "FECHADA", foto);
+    expect(await tipos()).toEqual(["FECHADA", "INSUMOS"]);
+    await removerFotoSeparacao(actor(), pedido, "FECHADA");
+    expect(await tipos()).toEqual(["INSUMOS"]);
+  });
   it("a base não salva nem remove; formato errado é recusado", async () => {
-    await expect(salvarFotoSeparacao(daBase(a), pedido, foto)).rejects.toThrow("permissão");
-    await expect(removerFotoSeparacao(daBase(a), pedido)).rejects.toThrow("permissão");
-    await expect(salvarFotoSeparacao(actor(), pedido, { ...foto, mime: "text/html" })).rejects.toThrow("JPG");
+    await expect(salvarFotoSeparacao(daBase(a), pedido, "INSUMOS", foto)).rejects.toThrow("permissão");
+    await expect(removerFotoSeparacao(daBase(a), pedido, "INSUMOS")).rejects.toThrow("permissão");
+    await expect(salvarFotoSeparacao(actor(), pedido, "INSUMOS", { ...foto, mime: "text/html" })).rejects.toThrow("JPG");
   });
   it("depois de separado não troca mais", async () => {
     await db.solicitacao.update({ where: { id: pedido }, data: { status: "SEPARADA" } });
-    await expect(salvarFotoSeparacao(actor(), pedido, foto)).rejects.toThrow();
-    await expect(removerFotoSeparacao(actor(), pedido)).rejects.toThrow();
+    await expect(salvarFotoSeparacao(actor(), pedido, "INSUMOS", foto)).rejects.toThrow();
+    await expect(removerFotoSeparacao(actor(), pedido, "INSUMOS")).rejects.toThrow();
   });
   it("apaga depois de 20 dias; o pedido continua", async () => {
     const idade = (d: number) => db.fotoSeparacao.updateMany({ where: { solicitacaoId: pedido }, data: { createdAt: new Date(Date.now() - d * 86_400_000) } });

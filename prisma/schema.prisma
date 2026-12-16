@@ -487,7 +487,7 @@ model Solicitacao {
   itens         SolicitacaoItem[]
   eventos       SolicitacaoEvento[]
   cartoesFeishu FeishuCartao[]
-  fotoSeparacao FotoSeparacao?
+  fotosSeparacao FotoSeparacao[]
   ativos        SolicitacaoAtivo[]
 
   @@index([baseId, createdAt])
@@ -542,10 +542,11 @@ model SolicitacaoEvento {
 }
 
 /// Foto do carregamento, tirada na expedição. Fica no banco (reduzida no celular, ~200 KB).
-/// S35: prova do que foi separado. Uma por pedido; apagada depois de FOTO_SEPARACAO_DIAS.
+/// S35: prova do que foi separado. Uma de cada tipo por pedido; apagada depois de FOTO_SEPARACAO_DIAS.
 model FotoSeparacao {
   id            String   @id @default(cuid())
-  solicitacaoId String   @unique
+  solicitacaoId String
+  tipo          String   @default("INSUMOS") // INSUMOS ou FECHADA (caixa pronta)
   mime          String
   data          Bytes
   createdById   String // quem tirou (a auditoria guarda o resto)
@@ -553,6 +554,7 @@ model FotoSeparacao {
 
   solicitacao Solicitacao @relation(fields: [solicitacaoId], references: [id], onDelete: Cascade)
 
+  @@unique([solicitacaoId, tipo])
   @@index([createdAt])
 }
 

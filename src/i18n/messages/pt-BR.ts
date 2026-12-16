@@ -892,11 +892,11 @@ export const ptBR = {
 
   solicitacoes: {
     fotoSeparacao: {
-      titulo: "Foto do pedido separado",
-      ajuda: "Opcional. Mostre os insumos separados antes de fechar. A foto é apagada depois de {n} dias.",
+      titulo: "Fotos do pedido separado",
+      ajuda: "As duas são opcionais e são apagadas depois de {n} dias.",
       salvando: "Salvando...",
-      alt: "Foto da separação de {pedido}",
-      tirada: "Tirada em {data}. É apagada depois de {n} dias.",
+      prazo: "Apagadas depois de {n} dias.",
+      tipo: { INSUMOS: "Foto dos insumos separados", FECHADA: "Foto da caixa fechada" },
     },
     ultimo: {
       outrasBases: "{nome} também pediu por outras bases:",

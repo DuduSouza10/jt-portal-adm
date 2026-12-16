@@ -896,10 +896,10 @@ export const zhCN: Messages = {
   solicitacoes: {
     fotoSeparacao: {
       titulo: "拣货完成照片",
-      ajuda: "可选。封箱前请拍下已拣的物料。照片会在 {n} 天后删除。",
+      ajuda: "两张照片均为可选，{n} 天后删除。",
       salvando: "保存中...",
-      alt: "{pedido} 的拣货照片",
-      tirada: "拍摄于 {data}，{n} 天后删除。",
+      prazo: "{n} 天后删除。",
+      tipo: { INSUMOS: "已拣物料照片", FECHADA: "封箱后照片" },
     },
     ultimo: {
       outrasBases: "{nome} 也为其他站点申领过：",

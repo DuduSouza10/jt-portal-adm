@@ -60,6 +60,7 @@ const ZH: [string, string][] = [
   ["Este ativo já passou por um pedido: o histórico precisa ficar e ele não pode ser apagado.", "该资产已用于申领单：记录必须保留，不能删除。"],
   ["Ativo não encontrado.", "未找到该资产。"],
   ["Escolha para quanto tempo são os insumos: 1 ou 2 semanas. Para mais de 2 semanas, fale com o administrador.", "请选择物料期限：1 周或 2 周。超过 2 周请联系管理员。"],
+  ["Recarregue a página e tente de novo.", "请刷新页面后重试。"],
   ["Tire a foto do pedido separado.", "请拍摄已拣货申领单的照片。"],
   ["Dados do ativo salvos.", "资产资料已保存。"],
   ["Texto muito longo (máximo 300 letras).", "文字过长（最多 300 个字符）。"],

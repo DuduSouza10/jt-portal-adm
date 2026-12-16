@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { DomainError } from "@/lib/errors";
 import { errorInfo, logger } from "@/lib/logger";
 import { can } from "@/lib/permissions/check";
+import { FOTOS_SEPARACAO, type FotoSeparacaoTipo } from "@/modules/solicitacoes/rules";
 import { MAX_PHOTO_BYTES, removerFotoSeparacao, salvarFotoSeparacao } from "@/modules/solicitacoes/service";
 
 // S35: foto do pedido separado. É rota (e não server action) por causa do tamanho do arquivo.
@@ -20,6 +21,12 @@ async function rodar(fn: (user: NonNullable<Awaited<ReturnType<typeof getCurrent
   }
 }
 
+function tipoDaFoto(v: unknown): FotoSeparacaoTipo {
+  const tipo = FOTOS_SEPARACAO.find((x) => x === v);
+  if (!tipo) throw new DomainError("Recarregue a página e tente de novo.");
+  return tipo;
+}
+
 export const POST = (req: Request) =>
   rodar(async (user) => {
     const form = await req.formData();
@@ -27,13 +34,14 @@ export const POST = (req: Request) =>
     const foto = form.get("foto");
     if (!(foto instanceof File) || !foto.size) throw new DomainError("Tire a foto do pedido separado.");
     if (foto.size > MAX_PHOTO_BYTES) throw new DomainError("Foto grande demais (máximo 3 MB).");
-    const { id } = await salvarFotoSeparacao(user, solicitacaoId, { mime: foto.type, data: new Uint8Array(await foto.arrayBuffer()) });
+    const { id } = await salvarFotoSeparacao(user, solicitacaoId, tipoDaFoto(form.get("tipo")), { mime: foto.type, data: new Uint8Array(await foto.arrayBuffer()) });
     return { solicitacaoId, id };
   });
 
 export const DELETE = (req: Request) =>
   rodar(async (user) => {
-    const solicitacaoId = new URL(req.url).searchParams.get("solicitacao") ?? "";
-    await removerFotoSeparacao(user, solicitacaoId);
+    const sp = new URL(req.url).searchParams;
+    const solicitacaoId = sp.get("solicitacao") ?? "";
+    await removerFotoSeparacao(user, solicitacaoId, tipoDaFoto(sp.get("tipo")));
     return { solicitacaoId };
   });

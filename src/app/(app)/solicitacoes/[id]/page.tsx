@@ -12,7 +12,7 @@ import { fmtDate, fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getT } from "@/i18n/server";
 import { prioridadeText, statusText } from "@/i18n/labels";
-import { ETAPAS, etapasParaVoltar, FOTO_ENVIO_DIAS, FOTO_SEPARACAO_DIAS, formatNumber, lacreDaFranquia, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
+import { ETAPAS, etapasParaVoltar, FOTO_ENVIO_DIAS, FOTO_SEPARACAO_DIAS, FOTOS_SEPARACAO, formatNumber, lacreDaFranquia, transitionError, type Acao, type OutroItem } from "@/modules/solicitacoes/rules";
 import { almoxarifadosAtivos, comEstoqueIlimitado, disponivelPorAlmox, disponivelPorRegional, getSolicitacao, pedidosAnteriores, produtosParaPedir } from "@/modules/solicitacoes/queries";
 import { opcoesCadastroAtivo } from "@/modules/ativos/queries";
 import { getPedidoSettings } from "@/lib/settings";
@@ -337,16 +337,29 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
           )}
 
           {/* S35: prova do que foi separado. Na separação ela aparece no quadro de concluir. */}
-          {s.fotoSeparacao && !pode("separar") && (
+          {s.fotosSeparacao.length > 0 && !pode("separar") && (
             <Card>
               <CardHeader>
                 <CardTitle>{t("solicitacoes.fotoSeparacao.titulo")}</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="w-64 max-w-full overflow-hidden rounded-md border">
-                  <FotoEnvio rota="/api/fotos-separacao" id={s.fotoSeparacao.id} alt={t("solicitacoes.fotoSeparacao.alt", { pedido: number })} arquivo={`separacao-${number}.jpg`} />
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap gap-4">
+                  {FOTOS_SEPARACAO.flatMap((tipo) => s.fotosSeparacao.filter((f) => f.tipo === tipo)).map((f) => {
+                    const nome = t(f.tipo === "FECHADA" ? "solicitacoes.fotoSeparacao.tipo.FECHADA" : "solicitacoes.fotoSeparacao.tipo.INSUMOS");
+                    return (
+                      <figure key={f.id} className="w-64 max-w-full space-y-1">
+                        <div className="overflow-hidden rounded-md border">
+                          <FotoEnvio rota="/api/fotos-separacao" id={f.id} alt={`${nome} · ${number}`} arquivo={`separacao-${number}-${f.tipo.toLowerCase()}.jpg`} />
+                        </div>
+                        <figcaption className="text-sm">
+                          <span className="font-medium">{nome}</span>
+                          <span className="block text-xs text-muted-foreground">{fmtDateTime(f.createdAt, t.locale)}</span>
+                        </figcaption>
+                      </figure>
+                    );
+                  })}
                 </div>
-                <p className="text-xs text-muted-foreground">{t("solicitacoes.fotoSeparacao.tirada", { data: fmtDateTime(s.fotoSeparacao.createdAt, t.locale), n: FOTO_SEPARACAO_DIAS })}</p>
+                <p className="text-xs text-muted-foreground">{t("solicitacoes.fotoSeparacao.prazo", { n: FOTO_SEPARACAO_DIAS })}</p>
               </CardContent>
             </Card>
           )}
@@ -534,7 +547,12 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
                 <CardTitle>{t("solicitacoes.detalhe.concluirSeparacao")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <FotoSeparacao solicitacaoId={s.id} numero={number} fotoId={s.fotoSeparacao?.id ?? null} dias={FOTO_SEPARACAO_DIAS} />
+                <div className="space-y-4 border-b pb-4">
+                  {FOTOS_SEPARACAO.map((tipo) => (
+                    <FotoSeparacao key={tipo} tipo={tipo} solicitacaoId={s.id} numero={number} fotoId={s.fotosSeparacao.find((f) => f.tipo === tipo)?.id ?? null} />
+                  ))}
+                  <p className="text-xs text-muted-foreground">{t("solicitacoes.fotoSeparacao.ajuda", { n: FOTO_SEPARACAO_DIAS })}</p>
+                </div>
                 <QuantidadesForm
                   id={s.id}
                   action={separarAction}
