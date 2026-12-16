@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, CircleCheck, TriangleAlert } from "lucide-react";
+import { Camera, CircleCheck, ImageUp, TriangleAlert } from "lucide-react";
 import { CameraScanButton } from "@/components/camera-scanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,7 +25,9 @@ export function AtivosSeparacao({ linhas, onPronto }: { linhas: LinhaAtivo[]; on
   const [pecas, setPecas] = useState<Record<string, Peca>>(() => Object.fromEntries(linhas.map((l) => [l.id, vazia])));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [ocupado, setOcupado] = useState("");
+  // Dois seletores por item: um abre direto a câmera, o outro deixa escolher uma imagem já salva (galeria ou arquivos).
   const fotoRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const galeriaRefs = useRef<Record<string, HTMLInputElement | null>>({});
   // Guarda também fora do estado: duas respostas do servidor que chegam juntas não se atropelam.
   const atual = useRef(pecas);
 
@@ -117,28 +119,34 @@ export function AtivosSeparacao({ linhas, onPronto }: { linhas: LinhaAtivo[]; on
                 </span>
               </label>
             )}
-            <input
-              ref={(el) => {
-                fotoRefs.current[l.id] = el;
-              }}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="sr-only"
-              tabIndex={-1}
-              aria-label={t("ativos.separar.fotoDe", { tipo: l.tipo })}
-              onChange={(e) => {
-                void enviarFoto(l.id, e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-            <div className="flex items-center gap-3">
+            {(["camera", "galeria"] as const).map((origem) => (
+              <input
+                key={origem}
+                ref={(el) => {
+                  (origem === "camera" ? fotoRefs : galeriaRefs).current[l.id] = el;
+                }}
+                type="file"
+                accept="image/*"
+                {...(origem === "camera" && { capture: "environment" as const })}
+                className="sr-only"
+                tabIndex={-1}
+                aria-label={t("ativos.separar.fotoDe", { tipo: l.tipo })}
+                onChange={(e) => {
+                  void enviarFoto(l.id, e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            ))}
+            <div className="flex flex-wrap items-center gap-3">
               {p.previa && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.previa} alt={t("ativos.separar.fotoDe", { tipo: l.tipo })} className="h-16 w-20 rounded-md border object-cover" />
               )}
               <Button type="button" variant="outline" className="h-11" disabled={ocupado === l.id} onClick={() => fotoRefs.current[l.id]?.click()}>
                 <Camera /> {ocupado === l.id ? t("comum.salvando") : t(p.fotoId ? "ativos.separar.trocarFoto" : "ativos.separar.tirarFoto")}
+              </Button>
+              <Button type="button" variant="outline" className="h-11" disabled={ocupado === l.id} onClick={() => galeriaRefs.current[l.id]?.click()}>
+                <ImageUp /> {t("ativos.separar.anexarFoto")}
               </Button>
               {pronta(l, p) && <CircleCheck className="size-5 text-success" aria-label={t("ativos.separar.pronto")} />}
             </div>

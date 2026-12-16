@@ -1880,6 +1880,7 @@ export const zhCN: Messages = {
       outroTipo: "申领的是 {pedido}，但此标签属于 {lido}。如仍要发出请勾选。",
       tirarFoto: "拍摄标签照片",
       trocarFoto: "更换照片",
+      anexarFoto: "上传图片",
       fotoDe: "标签照片：{tipo}",
       pronto: "已完成",
       falta: "请先登记每件资产的标签并拍照，才能完成。",
