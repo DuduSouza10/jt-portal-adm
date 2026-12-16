@@ -30,6 +30,12 @@ Supabase–Vercel). O envio para a tabela da matriz continua **só em simulaçã
 - **Importar planilha de inventário** (`/ativos/importar`): o navegador lê os .xlsx do modelo "Preencher" (de qualquer tamanho),
   tira as fotos e lê o QR das etiquetas. A prévia mostra tudo antes de gravar. Plaqueta nova entra; a que já existe só recebe
   o que veio preenchido; a que está em outra base só muda se a pessoa marcar. Código em `planilha.ts` e `importacao-rules.ts`.
+  Até **6 fotos** por linha (`MAX_FOTOS_IMPORTACAO`), para a linha repetida que juntou as fotos de outra (2026-12-15).
+- **Descrições do inventário MG 2026** (pedido do Eduardo, 2026-12-15): migration `20261215140000_ativos_tipos_inventario_mg`
+  acrescenta 20 descrições que vieram no inventário e não existiam (BALANÇA, IMPRESSORA TÉRMICA, LEITOR DE CÓDIGO, GAIOLA,
+  MÁQUINA OPERACIONAL, EXTINTOR, PORTA-SACAS, PALETEIRA, TELEVISÃO, EQUIPAMENTO DE REDE, MOUSE, CHALEIRA ELÉTRICA, TELEFONE,
+  RELÓGIO DE PONTO, EQUIPAMENTO DE CFTV, UTENSÍLIOS, CAFETEIRA, SANDUICHEIRA, FILTRO DE LINHA, OUTROS). Entram no cadastro, não
+  em "Solicitar insumos" (`solicitavel = false`), igual às descrições da `20261212090000_ativos_importacao`.
 - **Ativos sem plaqueta** (`/ativos/pendencias`): decisão do Diogo. O que veio sem plaqueta, fora do padrão de 10 caracteres,
   repetido ou com o QR diferente do digitado fica aqui, por base, com as fotos. "Cadastrar" já leva tudo preenchido. Subir a
   mesma planilha (mesmo nome) refaz a lista dela.

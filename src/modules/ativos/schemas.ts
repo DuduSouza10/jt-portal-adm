@@ -33,7 +33,9 @@ export const separarAtivoSchema = z.object({
 export type SepararAtivoInput = z.infer<typeof separarAtivoSchema>;
 
 const curto = z.string().trim().max(300).nullable();
-const daLinha = { serie: curto, local: curto, estado: z.enum(ATIVO_ESTADOS).nullable(), observacao: curto, fotoIds: z.array(z.string().min(1)).max(3) };
+/** Fotos por linha da planilha de inventário (linhas repetidas juntam as fotos num item só). */
+export const MAX_FOTOS_IMPORTACAO = 6;
+const daLinha = { serie: curto, local: curto, estado: z.enum(ATIVO_ESTADOS).nullable(), observacao: curto, fotoIds: z.array(z.string().min(1)).max(MAX_FOTOS_IMPORTACAO) };
 
 /** Um pedaço da planilha de inventário, já conferido na tela. */
 export const importarAtivosSchema = z.object({
