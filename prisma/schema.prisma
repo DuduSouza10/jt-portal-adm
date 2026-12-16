@@ -351,7 +351,7 @@ enum StockMovementType {
   INVENTARIO // ajuste: define o saldo para a quantidade contada
   RESERVA // aprovação de solicitação: só mexe no reservado
   LIBERACAO // recusa/cancelamento: devolve o reservado
-  BAIXA // envio de solicitação: tira do físico e do reservado
+  BAIXA // não é mais gravado: o envio de solicitação vira SAIDA (K8, migration 20261216150000)
 }
 
 /// Livro-razão do estoque: toda mudança de saldo gera uma linha. Nunca editado nem apagado.

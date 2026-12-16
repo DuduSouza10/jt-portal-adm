@@ -207,7 +207,7 @@ export async function estornarBaixa(tx: Tx, p: { solicitacaoId: string; actorId:
     const common = { baseId: r.baseId, produtoId: r.produtoId, label: produtoLabel(r.produto), batchId, actorId: p.actorId, refType: REF, refId: p.solicitacaoId };
     if (r.shipped > 0) {
       const baixa = await tx.stockMovement.findFirst({
-        where: { refType: REF, refId: p.solicitacaoId, baseId: r.baseId, produtoId: r.produtoId, type: "BAIXA" },
+        where: { refType: REF, refId: p.solicitacaoId, baseId: r.baseId, produtoId: r.produtoId, type: "SAIDA" },
         orderBy: { createdAt: "desc" },
         select: { unitCost: true },
       });

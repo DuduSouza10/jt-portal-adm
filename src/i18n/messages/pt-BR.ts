@@ -13,7 +13,6 @@ export const ptBR = {
   comum: {
     salvar: "Salvar",
     salvando: "Salvando...",
-    filtrar: "Filtrar",
     limparFiltros: "Limpar filtros",
     filtrosMantidos: "Mantive os filtros da última vez",
     buscar: "Buscar",
@@ -612,6 +611,11 @@ export const ptBR = {
     limiteFranquia: "Limite por franquia",
     diasBloqueio: "Período e bloqueio (dias)",
     diasDica: "Padrão: 60. Os limites só valem com a chave ligada em Configurações.",
+    movTitulo: "Movimentações",
+    movDescricao: "As últimas mudanças de saldo deste produto nos almoxarifados que você vê.",
+    movVazio: "Este produto ainda não teve movimentação.",
+    movVerTodas: "Ver todas as movimentações ({n})",
+    movSaldo: "saldo {n}",
     excluirTitulo: "Excluir produto",
     excluirDescricao: "Para produto cadastrado por engano. Excluir apaga o produto de vez e só funciona se ele nunca teve pedido, movimentação de estoque nem alteração de preço; senão, desmarque \"Produto ativo\" acima (ele some das solicitações e o histórico fica).",
     excluir: "Excluir produto permanentemente",
@@ -868,6 +872,12 @@ export const ptBR = {
     verLote: "Ver o lançamento inteiro",
     solicitacao: "solicitação {id}",
     reservadoApos: "({n} res.)",
+    de: "De",
+    ate: "Até",
+    soProduto: "Só {produto}",
+    todosProdutos: "Ver todos os produtos",
+    reservadoDelta: "res. {n}",
+    colTipoAlmox: "Tipo / almox.",
   },
   tiposMovimento: {
     ENTRADA: "Entrada",
@@ -877,7 +887,7 @@ export const ptBR = {
     INVENTARIO: "Inventário",
     RESERVA: "Reserva",
     LIBERACAO: "Liberação de reserva",
-    BAIXA: "Baixa (envio)",
+    BAIXA: "Saída",
   },
 
   solicitacoes: {

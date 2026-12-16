@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMovement, available, normalizeItems, planShipment, MAX_QTY } from "./rules";
+import { applyMovement, available, normalizeItems, periodoMovimentos, planShipment, MAX_QTY } from "./rules";
 
 const b = (quantity: number, reserved = 0) => ({ quantity, reserved });
 
@@ -98,5 +98,26 @@ describe("reserva com a trava de estoque desligada (S11)", () => {
   it("passa do disponível e deixa o disponível negativo; sem a marca, recusa", () => {
     expect(applyMovement({ quantity: 3, reserved: 0 }, { type: "RESERVA", quantity: 20, semSaldo: true })).toMatchObject({ quantity: 3, reserved: 20 });
     expect(() => applyMovement({ quantity: 3, reserved: 0 }, { type: "RESERVA", quantity: 20 })).toThrow(/insuficiente/);
+  });
+});
+
+describe("periodoMovimentos (K9)", () => {
+  it("usa o dia inteiro no horário de Brasília: de 00:00 até antes das 00:00 do dia seguinte ao 'até'", () => {
+    expect(periodoMovimentos("2026-12-01", "2026-12-15")).toEqual({
+      de: new Date("2026-12-01T03:00:00Z"),
+      ateExclusivo: new Date("2026-12-16T03:00:00Z"),
+    });
+  });
+  it("aceita só um dos lados", () => {
+    expect(periodoMovimentos("2026-12-01")).toEqual({ de: new Date("2026-12-01T03:00:00Z") });
+    expect(periodoMovimentos(undefined, "2026-12-01")).toEqual({ ateExclusivo: new Date("2026-12-02T03:00:00Z") });
+  });
+  it("inverte se vierem trocadas e ignora data inválida", () => {
+    expect(periodoMovimentos("2026-12-15", "2026-12-01")).toEqual({
+      de: new Date("2026-12-01T03:00:00Z"),
+      ateExclusivo: new Date("2026-12-16T03:00:00Z"),
+    });
+    expect(periodoMovimentos("2026-02-30", "lixo")).toEqual({});
+    expect(periodoMovimentos("", "")).toEqual({});
   });
 });

@@ -174,3 +174,22 @@ export function mergeUnitCosts(items: { produtoId: string; quantity: number; uni
   }
   return new Map([...acc].map(([id, a]) => [id, a.missing || !a.q ? null : round4(a.v / a.q)]));
 }
+
+/**
+ * K9: período do filtro de movimentações. Recebe as datas do formulário (AAAA-MM-DD, horário de São Paulo, sem horário
+ * de verão desde 2019) e devolve o intervalo [de 00:00, dia seguinte ao "até" 00:00). Data inválida é ignorada; se "de"
+ * vier depois de "até", as duas são trocadas.
+ */
+export function periodoMovimentos(de?: string, ate?: string): { de?: Date; ateExclusivo?: Date } {
+  const dia = (v?: string) => {
+    if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined;
+    // 2026-02-31 não existe: a data "de volta" tem que ser a mesma digitada.
+    const meioDia = new Date(`${v}T12:00:00Z`);
+    if (Number.isNaN(meioDia.getTime()) || meioDia.toISOString().slice(0, 10) !== v) return undefined;
+    return new Date(`${v}T00:00:00-03:00`);
+  };
+  let a = dia(de);
+  let b = dia(ate);
+  if (a && b && a > b) [a, b] = [b, a];
+  return { ...(a && { de: a }), ...(b && { ateExclusivo: new Date(b.getTime() + 24 * 3600 * 1000) }) };
+}

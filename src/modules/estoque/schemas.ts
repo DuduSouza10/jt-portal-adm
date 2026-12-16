@@ -74,7 +74,6 @@ export const MOVEMENT_LABEL = {
   INVENTARIO: "Inventário",
   RESERVA: "Reserva",
   LIBERACAO: "Liberação de reserva",
-  BAIXA: "Baixa (envio)",
 } as const;
 
 /** Uso no estoque da franquia (K7): um produto por vez, quantidade inteira > 0. */

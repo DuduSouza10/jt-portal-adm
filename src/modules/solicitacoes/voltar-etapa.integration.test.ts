@@ -116,6 +116,11 @@ describe("voltar etapa (S25)", () => {
     await enviar(id);
     expect(await bal(almox)).toMatchObject({ quantity: 82, reserved: 0 });
     expect((await sol(id)).itens[0].unitCost).not.toBeNull();
+    // K8: o envio fica no livro-razão como Saída (não mais "Baixa"), tirando do físico e do reservado.
+    const envio = await db.stockMovement.findMany({ where: { refType: "solicitacao", refId: id, quantity: { lt: 0 } } });
+    expect(envio.map((m) => m.type)).toEqual(["SAIDA"]);
+    expect(envio[0].quantity).toBe(-18);
+    expect(envio[0].reservedDelta).toBeLessThan(0);
 
     await voltarEtapa(admin(), { id, para: "SEPARADA", note: null });
     const s = await sol(id);
