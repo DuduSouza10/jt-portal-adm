@@ -894,6 +894,25 @@ export const zhCN: Messages = {
   },
 
   solicitacoes: {
+    fotoSeparacao: {
+      titulo: "拣货完成照片",
+      ajuda: "可选。封箱前请拍下已拣的物料。照片会在 {n} 天后删除。",
+      salvando: "保存中...",
+      alt: "{pedido} 的拣货照片",
+      tirada: "拍摄于 {data}，{n} 天后删除。",
+    },
+    ultimo: {
+      titulo: "该站点上一次申领：",
+      mesmoDia: "同一天",
+      umDia: "比本单早 1 天",
+      dias: "比本单早 {n} 天",
+      primeiro: "该站点之前没有申领记录（不含已拒绝和已取消）。",
+      quando: "{data} · {nome}",
+      verItens: "查看申领内容（{n}）",
+      aprovado: "批准：{n}",
+      antes: "更早的申领：",
+      item: "上次：{n}（{data}）",
+    },
     trava: {
       ligada: "{r} 无限库存：关闭",
       desligada: "{r} 无限库存：开启",

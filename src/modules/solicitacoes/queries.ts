@@ -5,6 +5,7 @@ import type { Prisma, SolicitacaoStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { TZ } from "@/lib/format";
 import { almoxarifadosExpedicaoWhere, baseScopeWhere, can, isOwnScope, type Actor } from "@/lib/permissions/check";
+import { COUNTED } from "./limites";
 
 /** Consultas de leitura de solicitações, separação e expedição. Sempre dentro do alcance do usuário. */
 
@@ -168,8 +169,37 @@ export function getSolicitacao(id: string) {
       itens: { include: { produto: true }, orderBy: { produto: { code: "asc" } } },
       ativos: { include: { tipo: true, ativo: { select: { id: true, plaqueta: true, marca: true, modelo: true, tipoId: true, fotos: { where: { solicitacaoId: id }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } } } }, orderBy: { id: "asc" } },
       eventos: { include: { actor: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
+      fotoSeparacao: { select: { id: true, createdAt: true } },
     },
   });
+}
+
+/**
+ * S34: o que a base já tinha pedido antes deste pedido, para quem aprova decidir. Recusados e cancelados não contam.
+ * `ultimos`: os 3 pedidos anteriores. `porProduto`: a última vez que pediu cada insumo deste pedido.
+ */
+export async function pedidosAnteriores(s: { id: string; baseId: string; createdAt: Date }, produtoIds: string[]) {
+  const antes = { baseId: s.baseId, id: { not: s.id }, createdAt: { lt: s.createdAt }, status: { in: COUNTED } } satisfies Prisma.SolicitacaoWhereInput;
+  const [ultimos, itens] = await Promise.all([
+    db.solicitacao.findMany({
+      where: antes,
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: {
+        id: true, number: true, status: true, priority: true, createdAt: true, outrosItens: true,
+        createdBy: { select: { name: true } },
+        itens: { where: { cancelledAt: null }, orderBy: { produto: { code: "asc" } }, select: { id: true, requested: true, approved: true, produto: { select: { code: true, name: true, unit: true } } } },
+        ativos: { where: { cancelledAt: null }, select: { tipo: { select: { nome: true } } } },
+      },
+    }),
+    db.solicitacaoItem.findMany({
+      where: { produtoId: { in: produtoIds }, cancelledAt: null, solicitacao: antes },
+      orderBy: { solicitacao: { createdAt: "desc" } },
+      distinct: ["produtoId"],
+      select: { produtoId: true, requested: true, approved: true, solicitacao: { select: { createdAt: true } } },
+    }),
+  ]);
+  return { ultimos, porProduto: new Map(itens.map((i) => [i.produtoId, i])) };
 }
 
 /** Saldo disponível dos produtos do pedido em cada almoxarifado (ajuda a escolher quem atende). */

@@ -118,3 +118,11 @@ export function fimDoPrazo(now: Date, semanas: number) {
   const desdeSegunda = (diaDaSemana(now) + 6) % 7;
   return new Date(hoje.getTime() + (semanas * 7 - desdeSegunda) * 86_400_000);
 }
+
+/** S34: dias de calendário (Brasília) entre dois pedidos: ontem à noite → hoje cedo = 1 dia. */
+export function diasEntre(antes: Date, depois: Date) {
+  const dia = (d: Date) => Date.parse(`${diaDeHoje(d)}T00:00:00Z`);
+  return Math.round((dia(depois) - dia(antes)) / 86_400_000);
+}
+/** S34: pedido anterior há estes dias ou menos chama a atenção de quem aprova. */
+export const PEDIDO_RECENTE_DIAS = 7;

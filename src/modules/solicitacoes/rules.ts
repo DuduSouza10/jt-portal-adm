@@ -111,6 +111,8 @@ export function voltarError(de: SolicitacaoStatus, para: SolicitacaoStatus, numb
 /** SOL-000123 */
 /** Dias que a foto do envio fica guardada (pedido do Diogo, 2026-12-10). */
 export const FOTO_ENVIO_DIAS = 37;
+/** S35: dias que a foto da separação fica guardada (pedido do Diogo, 2026-12-16). */
+export const FOTO_SEPARACAO_DIAS = 20;
 
 export const formatNumber = (n: number) => `SOL-${String(n).padStart(6, "0")}`;
 

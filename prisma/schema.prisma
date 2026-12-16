@@ -487,6 +487,7 @@ model Solicitacao {
   itens         SolicitacaoItem[]
   eventos       SolicitacaoEvento[]
   cartoesFeishu FeishuCartao[]
+  fotoSeparacao FotoSeparacao?
   ativos        SolicitacaoAtivo[]
 
   @@index([baseId, createdAt])
@@ -541,6 +542,20 @@ model SolicitacaoEvento {
 }
 
 /// Foto do carregamento, tirada na expedição. Fica no banco (reduzida no celular, ~200 KB).
+/// S35: prova do que foi separado. Uma por pedido; apagada depois de FOTO_SEPARACAO_DIAS.
+model FotoSeparacao {
+  id            String   @id @default(cuid())
+  solicitacaoId String   @unique
+  mime          String
+  data          Bytes
+  createdById   String // quem tirou (a auditoria guarda o resto)
+  createdAt     DateTime @default(now())
+
+  solicitacao Solicitacao @relation(fields: [solicitacaoId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}
+
 model ShipmentPhoto {
   id             String   @id @default(cuid())
   mime           String
