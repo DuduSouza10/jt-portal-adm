@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ChevronRight, KeyRound, LogOut, Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
@@ -22,42 +22,76 @@ function activeHref(path: string, groups: NavGroup[]) {
   return matches.sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
+/** Até este total de opções, o menu mostra tudo: recolher só daria um clique a mais (bases, expedição...). */
+const SEM_GRUPOS_ATE = 7;
+
+const Contador = ({ n }: { n: number }) => (
+  <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1.5 text-[11px] leading-none font-semibold text-muted-foreground tabular-nums">{n > 99 ? "99+" : n}</span>
+);
+
+/**
+ * Grupos (Operação, Gestão, Administração) que abrem e fecham, um por vez. O da tela atual já vem aberto; o que a pessoa
+ * abre ou fecha vale até ela trocar de tela. Fechado, o grupo mostra a soma dos avisos dos itens dele.
+ */
 function NavList({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
   const path = usePathname();
+  const id = useId();
   const active = activeHref(path, groups);
+  const recolhe = groups.reduce((n, g) => n + g.items.length, 0) > SEM_GRUPOS_ATE;
+  const daTela = groups.find((g) => g.label && g.items.some((i) => i.href === active))?.label ?? null;
+  const [escolha, setEscolha] = useState<{ path: string; grupo: string | null } | null>(null);
+  const aberto = escolha?.path === path ? escolha.grupo : daTela;
   return (
     <>
-      {groups.map((g, gi) => (
-        <div key={gi} className="flex flex-col gap-0.5">
-          {g.label && (
-            <p className="px-2.5 pt-4 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{g.label}</p>
-          )}
-          {g.items.map((i) => {
-            const on = i.href === active;
-            return (
-              <Link
-                key={i.href}
-                href={i.href}
-                onClick={onNavigate}
-                aria-current={on ? "page" : undefined}
+      {groups.map((g, gi) => {
+        const mostra = !recolhe || !g.label || aberto === g.label;
+        const avisos = g.items.reduce((n, i) => n + (i.badge ?? 0), 0);
+        return (
+          <div key={gi} className="flex flex-col gap-0.5">
+            {g.label && !recolhe && <p className="px-2.5 pt-4 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{g.label}</p>}
+            {g.label && recolhe && (
+              <button
+                type="button"
+                aria-expanded={mostra}
+                aria-controls={mostra ? `${id}-${gi}` : undefined}
+                onClick={() => setEscolha({ path, grupo: mostra ? null : g.label })}
                 className={cn(
-                  "flex h-9 items-center gap-2.5 rounded-[9px] px-2.5 font-medium text-muted-foreground transition-colors",
-                  "hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
-                  on && "bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground",
+                  "mt-1 flex h-10 items-center gap-2 rounded-[9px] px-2.5 text-left font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
+                  !mostra && g.label === daTela && "text-accent-foreground",
                 )}
               >
-                <NavIcon href={i.href} className="size-[18px]" />
-                {i.label}
-                {!!i.badge && (
-                  <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1.5 text-[11px] leading-none font-semibold text-muted-foreground tabular-nums">
-                    {i.badge > 99 ? "99+" : i.badge}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      ))}
+                <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", mostra && "rotate-90")} aria-hidden />
+                {g.label}
+                {!mostra && avisos > 0 && <Contador n={avisos} />}
+              </button>
+            )}
+            {mostra && (
+              <div id={`${id}-${gi}`} className={cn("flex flex-col gap-0.5", recolhe && g.label && "pb-1 pl-3 duration-150 animate-in fade-in-0 slide-in-from-top-1 motion-reduce:animate-none")}>
+                {g.items.map((i) => {
+                  const on = i.href === active;
+                  return (
+                    <Link
+                      key={i.href}
+                      href={i.href}
+                      onClick={onNavigate}
+                      aria-current={on ? "page" : undefined}
+                      className={cn(
+                        "flex h-9 items-center gap-2.5 rounded-[9px] px-2.5 font-medium text-muted-foreground transition-colors",
+                        "hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+                        on && "bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground",
+                      )}
+                    >
+                      <NavIcon href={i.href} className="size-[18px]" />
+                      {i.label}
+                      {!!i.badge && <Contador n={i.badge} />}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </>
   );
 }
