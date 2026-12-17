@@ -3,6 +3,7 @@ import type { Translator } from "@/i18n/translate";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/modules/solicitacoes/rules";
+import type { Assunto } from "@/modules/reclamacoes/rules";
 import type { ResumoMensal } from "@/modules/relatorios/resumo";
 import { nomeProduto, paginas, variacao } from "@/modules/relatorios/resumo-rules";
 import { STAGES } from "@/modules/relatorios/sla";
@@ -496,6 +497,62 @@ export function montarSlides({ t, r, onde, sigla, mesNome, now }: { t: Translato
         </Slide>,
       );
     });
+  }
+
+  // Reclamações: do que mais reclamam e quais bases
+  const rec = r.reclamacoes;
+  if (rec) {
+    const nome = (xs: string[]) => xs.map((x) => t(`reclamacoes.a_${x as Assunto}`)).join(", ");
+    slides.push(
+      <Slide key="reclamacoes" {...base} titulo={t("resumo.reclamacoes.titulo")}>
+        {rec.total ? (
+          <>
+            <p className="truncate pb-4 text-2xl">
+              {t(rec.maisReclamados.length > 1 ? "resumo.reclamacoes.empate" : "resumo.reclamacoes.maior")} <strong className="text-warning">{nome(rec.maisReclamados)}</strong>
+              {rec.maisReclamados.length === 1 && ` · ${t("resumo.numeros.deTotal", { n: rec.assuntos[0].n, total: rec.total })} (${pct(rec.assuntos[0].n, rec.total)})`}
+            </p>
+            <div className="grid grid-cols-4 gap-5">
+              <Kpi valor={nf.format(rec.total)} rotulo={t("resumo.reclamacoes.recebidas")} detalhe={comparado(rec.total, rec.totalAntes)} />
+              <Kpi valor={nf.format(rec.bases.length)} rotulo={t("resumo.reclamacoes.basesReclamaram")} detalhe={t("resumo.numeros.deBases", { n: r.basesAtivas })} />
+              <Kpi valor={nf.format(rec.resolvidas)} rotulo={t("resumo.reclamacoes.resolvidas")} detalhe={t("resumo.reclamacoes.dasRecebidas", { p: pct(rec.resolvidas, rec.total) })} />
+              <Kpi valor={`${nf.format(rec.media ?? 0)} / 5`} rotulo={t("resumo.reclamacoes.nota")} detalhe={t("resumo.reclamacoes.notaDica")} />
+            </div>
+            <div className="grid grid-cols-2 gap-5 pt-5">
+              <Caixa titulo={t("resumo.reclamacoes.assuntos")} className="pt-4 pb-3">
+                <Barras itens={rec.assuntos.map((x, i) => ({ rotulo: nome([x.assunto]), valor: x.n, texto: `${nf.format(x.n)} (${pct(x.n, rec.total)})`, apagada: i >= rec.maisReclamados.length }))} rotulo={265} texto={85} altura={34} />
+              </Caixa>
+              <Caixa titulo={t("resumo.reclamacoes.quem")} className="pt-4 pb-3">
+                {rec.bases.length ? (
+                  <table className="w-full table-fixed text-[17px]">
+                    <thead>
+                      <tr>
+                        <th className={cn(th, "w-[150px] pb-1 text-left")}>{t("resumo.porBase.base")}</th>
+                        <th className={cn(th, "w-[70px] pb-1")}>{t("resumo.reclamacoes.qtd")}</th>
+                        <th className={cn(th, "pb-1 pl-5 text-left")}>{t("resumo.reclamacoes.motivo")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rec.bases.slice(0, 6).map((x) => (
+                        <tr key={x.base} className="h-[34px]">
+                          <td className={cn(td, "truncate text-left font-semibold")}>{x.base}</td>
+                          <td className={cn(td, "font-bold")}>{nf.format(x.n)}</td>
+                          <td className={cn(td, "truncate pl-5 text-left text-base")}>{nome(x.motivos.slice(0, 1))}{x.motivos.length > 1 && ` +${x.motivos.length - 1}`}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  semDados
+                )}
+                {rec.bases.length > 6 && <p className="pt-1 text-sm text-muted-foreground">{t("resumo.ativos.maisBases", { n: rec.bases.length - 6 })}</p>}
+              </Caixa>
+            </div>
+          </>
+        ) : (
+          <p className="text-2xl">{t("resumo.reclamacoes.nenhuma")}</p>
+        )}
+      </Slide>,
+    );
   }
 
   // Consumo fora do padrão
