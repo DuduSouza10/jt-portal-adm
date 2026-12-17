@@ -49,9 +49,17 @@ async function soDaExpedicao(tx: Pick<Tx, "user">, almox: { id: string; regional
   return rows.map((r) => r.id);
 }
 
-/** S36: a mensagem da base neste pedido vai direto para a expedição? (a tela avisa quem está escrevendo) */
-export async function mensagemVaiParaExpedicao(tx: Pick<Tx, "user">, s: { status: string; almoxarifado: { id: string; regionalId: string } | null }) {
-  return (s.status === "SEPARADA" || s.status === "ENVIADA") && !!s.almoxarifado && (await soDaExpedicao(tx, s.almoxarifado, true)).length > 0;
+/** Grupo de EXPEDIÇÃO da regional (o chat_id do grupo onde o bot está), ou null. */
+const grupoExpedicao = (r: { feishuShippingChatId: string | null } | null | undefined) => (r?.feishuShippingChatId?.startsWith("oc_") ? r.feishuShippingChatId : null);
+
+/**
+ * S36: a mensagem da base neste pedido vai direto para a expedição? (a tela avisa quem está escrevendo) Basta ter o
+ * grupo da expedição na regional ou alguém dela com o Feishu ligado.
+ */
+export async function mensagemVaiParaExpedicao(tx: Pick<Tx, "user" | "regional">, s: { status: string; almoxarifado: { id: string; regionalId: string } | null }) {
+  if ((s.status !== "SEPARADA" && s.status !== "ENVIADA") || !s.almoxarifado) return false;
+  if (grupoExpedicao(await tx.regional.findUnique({ where: { id: s.almoxarifado.regionalId }, select: { feishuShippingChatId: true } }))) return true;
+  return (await soDaExpedicao(tx, s.almoxarifado, true)).length > 0;
 }
 
 type GruposRegional = { feishuStaffChatId: string | null; feishuShippingChatId: string | null };
@@ -179,7 +187,7 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
       });
     }
     // Grupo (webhook/chat) que já recebeu um cartão deste evento não recebe outro igual.
-    const dest = (await destinations(tx, ROTA[a.publico], ids, a.publico === "base" ? s.base.feishuChatId : null, grupoDaRegional(a.publico, s))).filter((d) => {
+    const dest = (await destinations(tx, ROTA[a.publico], ids, a.publico === "base" ? s.base.feishuChatId : a.publico === "soExpedicao" ? grupoExpedicao(s.almoxarifado?.regional) : null, grupoDaRegional(a.publico, s))).filter((d) => {
       const key = `${d.channel}:${d.target}`;
       if (d.channel === "user") return true;
       if (gruposAvisados.has(key)) return false;

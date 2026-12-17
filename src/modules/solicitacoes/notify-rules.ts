@@ -16,7 +16,7 @@ import { STATUS_LABEL } from "./rules";
  * - base: quem fez o pedido + quem pede por aquela base (`solicitacoes.criar`, vinculado à base);
  * - separacao: quem tem `expedicao.separar` com alcance sobre o almoxarifado que atende;
  * - expedicao: quem tem `expedicao.enviar` com alcance sobre o almoxarifado que atende;
- * - soExpedicao: da expedição, só quem não aprova nem separa (S36), no sino e no PRIVADO do Feishu.
+ * - soExpedicao: da expedição, só quem não aprova nem separa (S36), no sino, no PRIVADO do Feishu e no grupo da expedição da regional.
  */
 export type Publico = "suporte" | "aprovadores" | "base" | "separacao" | "expedicao" | "soExpedicao";
 
@@ -35,7 +35,7 @@ export type Contexto = {
   temAlmoxarifado: boolean;
   /** O pedido já está com a expedição (separado ou enviado): mensagem da base vai para a expedição. */
   naExpedicao?: boolean;
-  /** S36: há alguém só da expedição com o Feishu ligado para receber no privado? Se não, a equipe continua recebendo. */
+  /** S36: há o grupo da expedição ou alguém só dela com o Feishu ligado? Se não, a equipe continua recebendo. */
   expedicaoResponde?: boolean;
   /** Quem fez a ação é "da base" (fez o pedido ou pede por aquela base)? */
   atorDaBase: boolean;

@@ -137,10 +137,22 @@ describe("avisos das solicitações", () => {
     await comentar(u.expedicao, id, "Hoje às 18h.");
     expect((await notifs("base")).at(-1)).toMatch(/Nova mensagem/);
     expect(await equipe()).toEqual(antes);
-    await db.feishuOutbox.deleteMany({ where: { id: { in: fila.map((f) => f.id) } } });
+    // Com o grupo da expedição cadastrado na regional, vai no privado e também nele.
+    const desde = new Date();
+    await db.regional.update({ where: { id: regional }, data: { feishuShippingChatId: `oc_${t}exp` } });
+    await comentar(u.base, id, "Já saiu?");
+    const novas = await db.feishuOutbox.findMany({ where: { createdAt: { gte: desde }, event: "solicitacao.comentario.soExpedicao" } });
+    expect(novas.map((f) => `${f.channel}:${f.target}`).sort()).toEqual([`chat:oc_${t}exp`, `user:ou_${t}expedicao`]);
+    expect(await equipe()).toEqual(antes);
+    // Só o grupo já basta para não voltar para a equipe.
+    await db.user.update({ where: { id: u.expedicao.id }, data: { feishuOpenId: null } });
+    await comentar(u.base, id, "E agora?");
+    expect(await equipe()).toEqual(antes);
+    await db.regional.update({ where: { id: regional }, data: { feishuShippingChatId: null } });
+    await db.feishuOutbox.deleteMany({ where: { createdAt: { gte: started }, event: { startsWith: "solicitacao.comentario" } } });
   });
 
-  it("sem ninguém da expedição com Feishu: comentário da base vai para o suporte (no privado), quem aprova e o almoxarifado", async () => {
+  it("sem grupo nem ninguém da expedição com Feishu: comentário da base vai para o suporte (no privado), quem aprova e o almoxarifado", async () => {
     await db.user.update({ where: { id: u.expedicao.id }, data: { feishuOpenId: null } });
     const antes = (await notifs("gestor")).length;
     await comentar(u.base, id, "Pode mandar hoje?");

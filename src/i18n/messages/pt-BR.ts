@@ -1072,7 +1072,7 @@ export const ptBR = {
       voltarMotivo: "Motivo (opcional)",
       voltarMotivoDica: "Ex.: separado o item errado",
       voltarBotao: "Voltar etapa",
-      mensagensExpedicao: "Este pedido já saiu do almoxarifado. A mensagem da base vai direto para a equipe da expedição, no Feishu de cada pessoa, e a resposta aparece aqui.",
+      mensagensExpedicao: "Este pedido já saiu do almoxarifado. A mensagem da base vai direto para a equipe da expedição no Feishu, e a resposta aparece aqui.",
       mensagensAjuda: "Converse com quem aprova, separa e envia: por que o pedido não saiu, o que faltou, quando chega. Todos são avisados no sino e no Feishu.",
       semMensagens: "Nenhuma mensagem ainda.",
       mensagemPh: "Escreva uma mensagem…",
