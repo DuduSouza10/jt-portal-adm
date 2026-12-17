@@ -15,9 +15,10 @@ import { STATUS_LABEL } from "./rules";
  * - aprovadores: quem tem `solicitacoes.aprovar` com alcance sobre a base que pediu;
  * - base: quem fez o pedido + quem pede por aquela base (`solicitacoes.criar`, vinculado à base);
  * - separacao: quem tem `expedicao.separar` com alcance sobre o almoxarifado que atende;
- * - expedicao: quem tem `expedicao.enviar` com alcance sobre o almoxarifado que atende.
+ * - expedicao: quem tem `expedicao.enviar` com alcance sobre o almoxarifado que atende;
+ * - soExpedicao: da expedição, só quem não aprova nem separa (S36), no sino e no PRIVADO do Feishu.
  */
-export type Publico = "suporte" | "aprovadores" | "base" | "separacao" | "expedicao";
+export type Publico = "suporte" | "aprovadores" | "base" | "separacao" | "expedicao" | "soExpedicao";
 
 export type Evento =
   | { tipo: "criada" }
@@ -32,8 +33,10 @@ export type Contexto = {
   baseName: string;
   urgente: boolean;
   temAlmoxarifado: boolean;
-  /** O pedido já está com a expedição (separado ou enviado): mensagem da base também vai para a expedição. */
+  /** O pedido já está com a expedição (separado ou enviado): mensagem da base vai para a expedição. */
   naExpedicao?: boolean;
+  /** S36: há alguém só da expedição com o Feishu ligado para receber no privado? Se não, a equipe continua recebendo. */
+  expedicaoResponde?: boolean;
   /** Quem fez a ação é "da base" (fez o pedido ou pede por aquela base)? */
   atorDaBase: boolean;
   atorNome: string;
@@ -44,8 +47,8 @@ export type Aviso = {
   titulo: string;
   corpo: string;
   cor: Template;
-  /** Link: "pedido" = página da solicitação; "expedicao" e "separacao" = filas. */
-  link: "pedido" | "expedicao" | "separacao";
+  /** Link: "pedido" = página da solicitação; "mensagens" = a conversa dela; "expedicao" e "separacao" = filas. */
+  link: "pedido" | "mensagens" | "expedicao" | "separacao";
   /** S28: além de atualizar o cartão do pedido, manda uma mensagem NOVA pedindo a confirmação (edição não notifica). */
   pedeRecebimento?: boolean;
 };
@@ -87,12 +90,14 @@ export function avisos(e: Evento, c: Contexto): Aviso[] {
 
     case "comentario": {
       const corpo = cut(`${c.atorNome}: ${e.texto}`);
-      if (!c.atorDaBase) return [{ publico: "base", titulo: `💬 Nova mensagem em ${n}`, corpo, cor: "wathet", link: "pedido" }];
+      if (!c.atorDaBase) return [{ publico: "base", titulo: `💬 Nova mensagem em ${n}`, corpo, cor: "wathet", link: "mensagens" }];
       const titulo = `💬 ${c.baseCode} mandou mensagem em ${n}`;
+      // S36: já saiu do almoxarifado: quem sabe do envio é a expedição, e a equipe de insumos não é mais cobrada.
+      if (c.naExpedicao && c.expedicaoResponde) return [{ publico: "soExpedicao", titulo, corpo, cor: "wathet", link: "mensagens" }];
       // O suporte vem primeiro: no grupo da regional a mensagem se perdia no meio dos cartões dos pedidos.
-      const out: Aviso[] = [{ publico: "suporte", titulo, corpo, cor: "wathet", link: "pedido" }, { publico: "aprovadores", titulo, corpo, cor: "wathet", link: "pedido" }];
-      if (c.temAlmoxarifado) out.push({ publico: "separacao", titulo, corpo, cor: "wathet", link: "pedido" });
-      if (c.naExpedicao) out.push({ publico: "expedicao", titulo, corpo, cor: "wathet", link: "pedido" });
+      const out: Aviso[] = [{ publico: "suporte", titulo, corpo, cor: "wathet", link: "mensagens" }, { publico: "aprovadores", titulo, corpo, cor: "wathet", link: "mensagens" }];
+      if (c.temAlmoxarifado) out.push({ publico: "separacao", titulo, corpo, cor: "wathet", link: "mensagens" });
+      if (c.naExpedicao) out.push({ publico: "expedicao", titulo, corpo, cor: "wathet", link: "mensagens" });
       return out;
     }
 
@@ -160,7 +165,7 @@ export function avisos(e: Evento, c: Contexto): Aviso[] {
 }
 
 /** Rota no Feishu de cada público (ver lib/feishu/outbox.ts). */
-export const ROTA = { suporte: "base", aprovadores: "equipe", separacao: "equipe", expedicao: "expedicao", base: "base" } as const;
+export const ROTA = { suporte: "base", aprovadores: "equipe", separacao: "equipe", expedicao: "expedicao", soExpedicao: "base", base: "base" } as const;
 
 /** Item do pedido como o cartão do Feishu mostra. */
 export type ItemResumo = { codigo: string; nome: string; unidade: string; pedido: number; aprovado: number | null; separado: number | null; cancelado?: boolean };

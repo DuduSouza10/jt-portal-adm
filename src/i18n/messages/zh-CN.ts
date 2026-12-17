@@ -1075,6 +1075,7 @@ export const zhCN: Messages = {
       voltarMotivo: "原因（选填）",
       voltarMotivoDica: "例如：拣错了物品",
       voltarBotao: "退回环节",
+      mensagensExpedicao: "此申领单已离开仓库。站点的消息会直接发送到发货团队每个人的飞书，回复会显示在这里。",
       mensagensAjuda: "与审批、拣货和发货人员沟通：为什么没发、缺了什么、何时送达。所有人都会收到通知和飞书提醒。",
       semMensagens: "还没有消息。",
       mensagemPh: "写一条消息…",

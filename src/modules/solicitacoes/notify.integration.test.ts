@@ -125,7 +125,23 @@ describe("avisos das solicitações", () => {
     expect([fila.channel, fila.target]).toEqual(["chat", "oc_geral_teste"]);
   });
 
-  it("comentário de quem é da base vai para o suporte (no privado), quem aprova e o almoxarifado", async () => {
+  it("S36: na expedição, a mensagem da base vai só para ela, no privado, e a resposta volta para a base", async () => {
+    const equipe = async () => (await Promise.all(["gestor", "almox", "dev"].map(notifs))).map((n) => n.length);
+    const antes = await equipe();
+    await comentar(u.base, id, "Quando sai o caminhão?");
+    expect((await notifs("expedicao")).at(-1)).toMatch(/mandou mensagem/);
+    expect(await equipe()).toEqual(antes);
+    const fila = await db.feishuOutbox.findMany({ where: { createdAt: { gte: started }, event: { startsWith: "solicitacao.comentario" } } });
+    expect(fila.map((f) => [f.channel, f.target])).toEqual([["user", `ou_${t}expedicao`]]);
+    expect(JSON.stringify(fila[0].payload)).toContain(`/solicitacoes/${id}#mensagens`);
+    await comentar(u.expedicao, id, "Hoje às 18h.");
+    expect((await notifs("base")).at(-1)).toMatch(/Nova mensagem/);
+    expect(await equipe()).toEqual(antes);
+    await db.feishuOutbox.deleteMany({ where: { id: { in: fila.map((f) => f.id) } } });
+  });
+
+  it("sem ninguém da expedição com Feishu: comentário da base vai para o suporte (no privado), quem aprova e o almoxarifado", async () => {
+    await db.user.update({ where: { id: u.expedicao.id }, data: { feishuOpenId: null } });
     const antes = (await notifs("gestor")).length;
     await comentar(u.base, id, "Pode mandar hoje?");
     expect((await notifs("gestor")).length).toBe(antes + 1);

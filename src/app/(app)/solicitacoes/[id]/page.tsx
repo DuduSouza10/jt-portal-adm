@@ -24,6 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PageHeader } from "@/components/page-header";
 import { PriorityBadge, StatusBadge } from "../badges";
 import { FotoSeparacao } from "./foto-separacao";
+import { IrParaMensagens } from "./ir-para-mensagens";
 import { UltimoPedido } from "./ultimo-pedido";
 import {
   apagarComentarioAction,
@@ -44,6 +45,8 @@ import {
   transferirAction,
 } from "../actions";
 import { AdicionarItemForm, BotaoForm, CancelarItemForm, EditarQuantidadeForm, ExcluirItemForm, QuantidadesForm, TextoForm, TransferirForm, VoltarEtapaForm } from "./forms";
+import { db } from "@/lib/db";
+import { mensagemVaiParaExpedicao } from "@/modules/solicitacoes/notify";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -91,6 +94,9 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
   // A9: plaqueta que não existe pode ser cadastrada na própria separação, por quem cadastra ativos.
   const opcoesAtivo = pode("separar") && ativosValem.length > 0 && can(user, "ativos.operar") ? await opcoesCadastroAtivo(user) : undefined;
   const cadastroAtivo = opcoesAtivo && { ...opcoesAtivo, baseId: opcoesAtivo.bases.find((b) => b.id === s.almoxarifadoId)?.id ?? "" };
+
+  // S36: já saiu do almoxarifado: quem responde a base é a expedição.
+  const paraExpedicao = await mensagemVaiParaExpedicao(db, s);
 
   const etapaAtual = ETAPAS.indexOf(s.status);
   const encerrada = s.status === "RECUSADA" || s.status === "CANCELADA";
@@ -396,10 +402,11 @@ export default async function SolicitacaoPage(props: PageProps<"/solicitacoes/[i
           )}
 
           {/* Mensagens: conversa entre a base e quem aprova, separa e envia (antes ficava no meio do histórico). */}
-          <Card>
+          <IrParaMensagens />
+          <Card id="mensagens" className="scroll-mt-20">
             <CardHeader>
               <CardTitle>{t("solicitacoes.detalhe.mensagens")}</CardTitle>
-              <p className="text-sm text-muted-foreground">{t("solicitacoes.detalhe.mensagensAjuda")}</p>
+              <p className="text-sm text-muted-foreground">{t(paraExpedicao ? "solicitacoes.detalhe.mensagensExpedicao" : "solicitacoes.detalhe.mensagensAjuda")}</p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">

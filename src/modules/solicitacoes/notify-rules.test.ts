@@ -69,6 +69,9 @@ describe("quem é avisado", () => {
     expect(publicos(avisos({ tipo: "comentario", texto: "oi" }, ctx({ atorDaBase: true, temAlmoxarifado: false })))).toEqual(["suporte", "aprovadores"]);
     // Pedido já na expedição: a mensagem da base chega também à expedição.
     expect(publicos(avisos({ tipo: "comentario", texto: "oi" }, ctx({ atorDaBase: true, naExpedicao: true })))).toEqual(["suporte", "aprovadores", "separacao", "expedicao"]);
+    // S36: com alguém da expedição para responder, só ela recebe; antes da expedição, nada muda.
+    expect(publicos(avisos({ tipo: "comentario", texto: "oi" }, ctx({ atorDaBase: true, naExpedicao: true, expedicaoResponde: true })))).toEqual(["soExpedicao"]);
+    expect(publicos(avisos({ tipo: "comentario", texto: "oi" }, ctx({ atorDaBase: false, naExpedicao: true, expedicaoResponde: true })))).toEqual(["base"]);
   });
 
   it("texto longo é cortado", () => {

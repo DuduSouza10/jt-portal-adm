@@ -32,6 +32,28 @@ async function usuariosCom(tx: Tx, permission: Permission, base: { id: string; r
   return rows.map((r) => r.id);
 }
 
+/**
+ * S36: quem é só da expedição deste almoxarifado. Administrador, Dev e almoxarifado também podem confirmar envio, mas
+ * são a equipe de insumos: ficam de fora. `comFeishu` = só quem recebe no privado.
+ */
+async function soDaExpedicao(tx: Pick<Tx, "user">, almox: { id: string; regionalId: string }, comFeishu: boolean) {
+  const rows = await tx.user.findMany({
+    where: {
+      active: true,
+      ...(comFeishu && { feishuOpenId: { not: null } }),
+      profile: { permissions: { has: "expedicao.enviar" }, NOT: { permissions: { hasSome: ["*", "expedicao.separar", "solicitacoes.aprovar"] } } },
+      OR: [{ profile: { scope: "GLOBAL" } }, { bases: { some: { base: { regionalId: almox.regionalId } } } }, { profile: { scope: "REGIONAL" }, regionals: { some: { regionalId: almox.regionalId } } }],
+    },
+    select: { id: true },
+  });
+  return rows.map((r) => r.id);
+}
+
+/** S36: a mensagem da base neste pedido vai direto para a expedição? (a tela avisa quem está escrevendo) */
+export async function mensagemVaiParaExpedicao(tx: Pick<Tx, "user">, s: { status: string; almoxarifado: { id: string; regionalId: string } | null }) {
+  return (s.status === "SEPARADA" || s.status === "ENVIADA") && !!s.almoxarifado && (await soDaExpedicao(tx, s.almoxarifado, true)).length > 0;
+}
+
 type GruposRegional = { feishuStaffChatId: string | null; feishuShippingChatId: string | null };
 const GRUPOS = { feishuStaffChatId: true, feishuShippingChatId: true } as const;
 
@@ -62,6 +84,8 @@ async function publico(tx: Tx, p: Publico, s: Solic): Promise<string[]> {
       return s.almoxarifado ? usuariosCom(tx, "expedicao.separar", s.almoxarifado, { viaBaseDaRegional: true }) : [];
     case "expedicao":
       return s.almoxarifado ? usuariosCom(tx, "expedicao.enviar", s.almoxarifado, { viaBaseDaRegional: true }) : [];
+    case "soExpedicao":
+      return s.almoxarifado ? soDaExpedicao(tx, s.almoxarifado, false) : [];
   }
 }
 
@@ -106,6 +130,7 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
     urgente: s.priority === "URGENTE",
     temAlmoxarifado: !!s.almoxarifado,
     naExpedicao: s.status === "SEPARADA" || s.status === "ENVIADA",
+    expedicaoResponde: evento.tipo === "comentario" && (await mensagemVaiParaExpedicao(tx, s)),
     atorDaBase: ator.id === s.createdById || ((ator.scope === "BASE" || ator.scope === "FRANQUIA") && ator.baseIds.includes(s.base.id)),
     atorNome: ator.name,
   });
@@ -147,7 +172,7 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
   for (const a of lista) {
     const ids = (await publico(tx, a.publico, s)).filter((id) => !avisados.has(id));
     ids.forEach((id) => avisados.add(id));
-    const link = a.link === "pedido" ? `/solicitacoes/${s.id}` : `/${a.link}`;
+    const link = a.link === "pedido" ? `/solicitacoes/${s.id}` : a.link === "mensagens" ? `/solicitacoes/${s.id}#mensagens` : `/${a.link}`;
     if (ids.length) {
       await tx.notification.createMany({
         data: [...new Set(ids)].map((userId) => ({ userId, title: a.titulo, body: a.corpo, link, refType: "solicitacao", refId: s.id })),
@@ -161,7 +186,7 @@ export async function notificar(tx: Tx, solicitacaoId: string, evento: Evento, a
       gruposAvisados.add(key);
       return true;
     });
-    const botao = a.link === "pedido" ? "Abrir solicitação" : a.link === "expedicao" ? "Abrir expedição" : "Abrir separação";
+    const botao = a.link === "mensagens" ? "Responder" : a.link === "pedido" ? "Abrir solicitação" : a.link === "expedicao" ? "Abrir expedição" : "Abrir separação";
     const evt = `solicitacao.${evento.tipo === "status" ? evento.to.toLowerCase() : evento.tipo}.${a.publico}`;
     if (mudaOCartao) {
       // Mesmo cartão por destino: se este destino já tem o cartão do pedido, ele é editado em vez de chegar outro.
