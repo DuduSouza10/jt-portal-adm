@@ -8,7 +8,7 @@ import { comunicadoCard } from "@/lib/feishu/cards";
 import { feishuConfig } from "@/lib/feishu/config";
 import { enqueue, type Destination } from "@/lib/feishu/outbox";
 import { messagingConfig, uploadImage } from "@/lib/feishu/send";
-import { eventoDe, publicoDe, type Alvo } from "./rules";
+import { botaoDe, type Destino, eventoDe, publicoDe, type Alvo } from "./rules";
 
 /**
  * E33: comunicado livre da equipe pelo bot do Feishu (ex.: "janela de solicitação aberta"). Vai para os grupos das
@@ -47,13 +47,14 @@ export async function resumoPorRegional() {
  * Teste: manda o mesmo cartão (com a imagem) só no privado de quem está enviando, para ver como chega.
  * Não entra no histórico de comunicados (auditoria "comunicado.teste").
  */
-export async function testarComunicado(user: CurrentUser, input: { titulo: string; texto: string; anexoId: string | null }) {
+export async function testarComunicado(user: CurrentUser, input: { titulo: string; texto: string; anexoId: string | null; destino?: Destino }) {
+  const botao = botaoDe(input.destino ?? "inicio", feishuConfig().appUrl);
   if (!messagingConfig().app) throw new DomainError("O bot do Feishu não está configurado.");
   const eu = await db.user.findUnique({ where: { id: user.id }, select: { feishuOpenId: true } });
   if (!eu?.feishuOpenId) throw new DomainError("Seu usuário não está ligado ao Feishu. Entre uma vez pelo Login Feishu para receber o teste.");
   const imageKey = await imagemDoAnexo(user, input.anexoId);
   await db.$transaction(async (tx) => {
-    await enqueue(tx, "comunicado.teste", [{ channel: "user", target: eu.feishuOpenId }], comunicadoCard(input.titulo, input.texto, imageKey, feishuConfig().appUrl));
+    await enqueue(tx, "comunicado.teste", [{ channel: "user", target: eu.feishuOpenId }], comunicadoCard(input.titulo, input.texto, imageKey, botao.url, botao.rotulo));
     await audit({ actorId: user.id, action: "comunicado.teste", entity: "Comunicado", summary: `Teste do comunicado "${input.titulo}" para si mesmo`.slice(0, 300) }, tx);
   });
 }
@@ -67,8 +68,9 @@ async function imagemDoAnexo(user: CurrentUser, anexoId: string | null) {
 
 export async function enviarComunicado(
   user: CurrentUser,
-  input: { regionalId: string | null; alvo: Alvo; titulo: string; texto: string; anexoId: string | null },
+  input: { regionalId: string | null; alvo: Alvo; titulo: string; texto: string; anexoId: string | null; destino?: Destino },
 ) {
+  const botao = botaoDe(input.destino ?? "inicio", feishuConfig().appUrl);
   if (!messagingConfig().app) throw new DomainError("O bot do Feishu não está configurado.");
   const regional = input.regionalId ? await db.regional.findFirst({ where: { id: input.regionalId, active: true }, select: { code: true } }) : null;
   if (input.regionalId && !regional) throw new DomainError("Regional não encontrada.");
@@ -83,7 +85,7 @@ export async function enviarComunicado(
   // O id liga a auditoria às mensagens da fila (evento "comunicado:<id>"), para a tela mostrar para quem foi.
   const id = crypto.randomUUID();
   await db.$transaction(async (tx) => {
-    await enqueue(tx, eventoDe(id), dest, comunicadoCard(input.titulo, input.texto, imageKey, feishuConfig().appUrl));
+    await enqueue(tx, eventoDe(id), dest, comunicadoCard(input.titulo, input.texto, imageKey, botao.url, botao.rotulo));
     await audit(
       {
         actorId: user.id,
@@ -91,7 +93,7 @@ export async function enviarComunicado(
         entity: "Comunicado",
         entityId: id,
         summary: `Comunicado "${input.titulo}" para ${onde}: ${grupos.length} grupo(s) e ${pessoas.length} pessoa(s)`.slice(0, 300),
-        data: { titulo: input.titulo, texto: input.texto, alvo: input.alvo, regionalId: input.regionalId, comImagem: !!imageKey },
+        data: { titulo: input.titulo, texto: input.texto, alvo: input.alvo, destino: input.destino ?? "inicio", regionalId: input.regionalId, comImagem: !!imageKey },
       },
       tx,
     );

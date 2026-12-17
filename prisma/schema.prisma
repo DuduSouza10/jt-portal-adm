@@ -72,6 +72,7 @@ model Base {
   solicitacoes          Solicitacao[]     @relation("SolicitacaoBase")
   solicitacoesAtendidas Solicitacao[]     @relation("SolicitacaoAlmoxarifado")
   cicloPedido           CicloBase?
+  reclamacoes           Reclamacao[]
   finPedidos            FinPedido[]
   finFechamentos        FinFechamento[]
   bloqueiosProduto      BloqueioProduto[]
@@ -166,6 +167,11 @@ model User {
 
   // módulo ativos
   ativosResponsavel Ativo[]
+
+  // reclamações (E35)
+  /// Já respondeu (ou dispensou) o convite para reclamar. Null = o convite aparece ao entrar.
+  conviteReclamacaoEm DateTime?
+  reclamacoes         Reclamacao[]
 
   @@index([profileId])
   @@index([active, name])
@@ -998,4 +1004,27 @@ model FinFechamento {
   base Base @relation(fields: [baseId], references: [id], onDelete: Cascade)
 
   @@unique([baseId, mes])
+}
+
+/// E35: reclamação de quem usa o sistema (questionário da aba Reclamações).
+model Reclamacao {
+  id            String    @id @default(cuid())
+  autorId       String
+  baseId        String?
+  nota          Int // 1 (péssimo) a 5 (ótimo)
+  assunto       String // ver ASSUNTOS em modules/reclamacoes/rules.ts
+  pedidoNumero  Int? // SOL-000123
+  texto         String
+  sugestao      String?
+  status        String    @default("NOVA") // NOVA, EM_ANALISE, RESOLVIDA
+  resposta      String?
+  respondidaPor String?
+  respondidaEm  DateTime?
+  createdAt     DateTime  @default(now())
+
+  autor User  @relation(fields: [autorId], references: [id], onDelete: Cascade)
+  base  Base? @relation(fields: [baseId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([autorId, createdAt])
 }

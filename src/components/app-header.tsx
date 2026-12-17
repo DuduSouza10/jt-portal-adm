@@ -7,6 +7,7 @@ import { recentNotifications, unreadCount } from "@/modules/notificacoes/queries
 import { fmtDateTime } from "@/lib/format";
 import { NotificationBell } from "@/components/notification-bell";
 import { contadores } from "@/modules/solicitacoes/queries";
+import { contarNovas } from "@/modules/reclamacoes/service";
 import { getT } from "@/i18n/server";
 import { navText, profileText } from "@/i18n/labels";
 import { Breadcrumb, MobileNav, SidebarNav, TopAvatar, UserCard, type NavGroup } from "@/components/app-nav";
@@ -19,8 +20,8 @@ import { LanguageSwitch, ThemeToggle } from "@/components/preferences";
 const loadNav = cache(async function loadNav() {
   const [user, t] = await Promise.all([requireUser({ allowPendingPasswordChange: true }), getT()]);
   // Contadores do menu: o que está esperando por esta pessoa (aprovar, separar, enviar).
-  const c = await contadores(user);
-  const badges: Record<string, number> = { "/solicitacoes": c.pendentes, "/separacao": c.separar, "/expedicao": c.enviar };
+  const [c, reclamacoes] = await Promise.all([contadores(user), contarNovas(user)]);
+  const badges: Record<string, number> = { "/solicitacoes": c.pendentes, "/separacao": c.separar, "/expedicao": c.enviar, "/admin/reclamacoes": reclamacoes };
   const items = navFor(user);
   const sections = Object.keys(SECTION_LABEL) as NavItem["section"][];
   const groups: NavGroup[] = [
