@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mediaNotas, reclamacaoSchema } from "./rules";
+import { mediaNotas, reclamacaoSchema, resumoReclamacoes } from "./rules";
 
 const ok = { nota: "2", assunto: "ATRASO", texto: "O pedido não chegou ainda" };
 const erro = (o: object) => {
@@ -26,5 +26,20 @@ describe("E35: questionário da reclamação", () => {
   it("média com uma casa", () => {
     expect(mediaNotas([1, 2, 2])).toBe(1.7);
     expect(mediaNotas([])).toBeNull();
+  });
+});
+
+describe("S29: reclamações no resumo mensal", () => {
+  const r = (assunto: string, base: string | null, nota = 2, status = "NOVA") => ({ assunto, base, nota, status });
+  it("ordena assuntos e bases do maior para o menor, com o motivo de cada base", () => {
+    const x = resumoReclamacoes([r("SISTEMA", "B"), r("ATRASO", "A"), r("ATRASO", "A", 1, "RESOLVIDA"), r("FALTA", "A"), r("ATRASO", null)], 4);
+    expect(x.assuntos).toEqual([{ assunto: "ATRASO", n: 3 }, { assunto: "FALTA", n: 1 }, { assunto: "SISTEMA", n: 1 }]);
+    expect(x.maisReclamados).toEqual(["ATRASO"]);
+    expect(x.bases).toEqual([{ base: "A", n: 3, motivos: ["ATRASO"] }, { base: "B", n: 1, motivos: ["SISTEMA"] }]);
+    expect([x.total, x.totalAntes, x.media, x.resolvidas, x.semBase]).toEqual([5, 4, 1.8, 1, 1]);
+  });
+  it("empate mostra todos; mês vazio não quebra", () => {
+    expect(resumoReclamacoes([r("SISTEMA", "B"), r("ATRASO", "B")], 0).maisReclamados).toEqual(["ATRASO", "SISTEMA"]);
+    expect(resumoReclamacoes([], 0)).toMatchObject({ total: 0, media: null, maisReclamados: [], bases: [] });
   });
 });

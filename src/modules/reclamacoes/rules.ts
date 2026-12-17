@@ -36,3 +36,33 @@ export const respostaSchema = z.object({
 
 /** Média com uma casa, ou null sem notas. */
 export const mediaNotas = (notas: number[]) => (notas.length ? Math.round((notas.reduce((a, b) => a + b, 0) / notas.length) * 10) / 10 : null);
+
+/** Mês em que a aba Reclamações entrou no ar: antes dele, "nenhuma reclamação" não quer dizer nada. */
+export const RECLAMACOES_DESDE = "2026-12";
+
+/**
+ * Resumo do mês (S29): do que mais reclamam e quais bases, do maior para o menor. Só contagens: o slide vai para a reunião,
+ * então não leva nome de quem reclamou nem o texto.
+ */
+export function resumoReclamacoes(lista: { nota: number; assunto: string; status: string; base: string | null }[], totalAntes: number) {
+  const contar = (xs: { assunto: string }[]) => ASSUNTOS.map((assunto) => ({ assunto, n: xs.filter((r) => r.assunto === assunto).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  const assuntos = contar(lista);
+  const codes = [...new Set(lista.flatMap((r) => (r.base ? [r.base] : [])))];
+  return {
+    total: lista.length,
+    totalAntes,
+    media: mediaNotas(lista.map((r) => r.nota)),
+    resolvidas: lista.filter((r) => r.status === "RESOLVIDA").length,
+    assuntos,
+    /** Mais de um quando empata. */
+    maisReclamados: assuntos.filter((a) => a.n === assuntos[0].n).map((a) => a.assunto),
+    bases: codes
+      .map((base) => {
+        const dela = lista.filter((r) => r.base === base);
+        const motivos = contar(dela);
+        return { base, n: dela.length, motivos: motivos.filter((m) => m.n === motivos[0].n).map((m) => m.assunto) };
+      })
+      .sort((a, b) => b.n - a.n || a.base.localeCompare(b.base)),
+    semBase: lista.filter((r) => !r.base).length,
+  };
+}

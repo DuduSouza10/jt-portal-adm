@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { baseScopeWhere, can, type Actor } from "@/lib/permissions/check";
 import { getSlaSettings } from "@/lib/settings";
+import { RECLAMACOES_DESDE, resumoReclamacoes } from "@/modules/reclamacoes/rules";
 import { almoxarifadosWhere } from "@/modules/estoque/queries";
 import { lastMonths, monthKeyOf, monthRange } from "./sla";
 import { resumoAtivos } from "./resumo-ativos";
@@ -56,7 +57,10 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
   const escopo = baseScopeWhere(actor);
   const daBase = { AND: [...(escopo ? [escopo] : []), ...(regionalId ? [{ regionalId }] : [])] };
 
-  const [cfg, pedidos, itens, saldos, bases, fila, aConfirmar, entregas, usuarios, basesSemUso, ativos] = await Promise.all([
+  // Reclamação de quem não tem base (equipe) só entra no resumo geral de quem vê tudo.
+  const reclamacaoDe = escopo || regionalId ? { base: daBase } : {};
+
+  const [cfg, pedidos, itens, saldos, bases, fila, aConfirmar, entregas, usuarios, basesSemUso, ativos, reclamacoes, reclamacoesAntes] = await Promise.all([
     getSlaSettings(),
     db.solicitacao.findMany({
       where: { base: daBase, createdAt: { gte: anterior.start, lt: end } },
@@ -86,6 +90,8 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
     // As bases pedem em ciclos de meses: não pedir NESTE mês é normal; seis meses sem nenhum pedido, não.
     db.base.count({ where: { ...daBase, active: true, type: "BASE", solicitacoes: { none: { createdAt: { gte: inicio6, lt: end } } } } }),
     can(actor, "ativos.ver") ? ativosDoMes(daBase, { start, end, anterior: anterior.start }) : null,
+    db.reclamacao.findMany({ where: { ...reclamacaoDe, createdAt: { gte: start, lt: end } }, select: { nota: true, assunto: true, status: true, base: { select: { code: true } } } }),
+    db.reclamacao.count({ where: { ...reclamacaoDe, createdAt: { gte: anterior.start, lt: start } } }),
   ]);
   // Mês de antes do cadastro dos ativos: as pendências de hoje não dizem nada sobre ele.
   const comAtivos = ativos && (ativos.total || ativos.enviados || (atual && ativos.temDados)) ? ativos : null;
@@ -133,6 +139,7 @@ export async function resumoMensal(actor: Actor, { mes, regionalId, now = new Da
     estoque,
     excessos,
     ativos: comAtivos,
+    reclamacoes: key >= RECLAMACOES_DESDE ? resumoReclamacoes(reclamacoes.map((x) => ({ ...x, base: x.base?.code ?? null })), reclamacoesAntes) : null,
     ideias: ideias({
       excessos,
       consumo,
