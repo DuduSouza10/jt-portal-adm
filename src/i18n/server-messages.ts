@@ -183,6 +183,7 @@ const ZH: [string, string][] = [
   ["Escolha a regional.", "请选择区域。"],
   ["Sigla: 2 a 20 caracteres, só letras, números, - ou _.", "代码：2 到 20 个字符，只能包含字母、数字、- 或 _。"],
   ["Já existe uma regional com essa sigla.", "该代码的区域已存在。"],
+  ["A sigla {s} já existe em {r} como {tipo}. Confira em Regionais e bases.", "代码 {s} 已存在于 {r}（{tipo}）。请在「大区和网点」中查看。"],
   ["Já existe uma base com essa sigla.", "该代码的网点已存在。"],
 
   // ------------------------------------------------------------- Estoque

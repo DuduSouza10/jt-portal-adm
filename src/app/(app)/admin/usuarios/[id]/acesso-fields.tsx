@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { Field } from "@/components/form-field";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
+import { CriarBase, type BaseCriada } from "./criar-base";
 
 type Scope = "GLOBAL" | "REGIONAL" | "BASE" | "FRANQUIAS" | "FRANQUIA";
 /** Bases que cada alcance de "só vinculadas" aceita: BASE = bases e franquias (não almoxarifado); FRANQUIA = só franquias. */
@@ -22,23 +23,32 @@ type RegionalOpt = { id: string; code: string; name: string; bases: BaseOpt[] };
  */
 export function AcessoFields({
   profiles,
-  regionals,
+  regionals: doServidor,
   profileId,
   baseIds,
   regionalIds,
+  podeCriar,
 }: {
-  profiles: { id: string; label: string; scope: Scope }[];
+  profiles: { id: string; label: string; scope: Scope; franquia: boolean }[];
   regionals: RegionalOpt[];
   profileId: string;
   baseIds: string[];
   regionalIds: string[];
+  /** E36: quem edita Regionais e bases cria a franquia que falta aqui mesmo. */
+  podeCriar?: boolean;
 }) {
   const t = useT();
   const [perfil, setPerfil] = useState(profileId);
   const [bases, setBases] = useState(() => new Set(baseIds));
   const [regs, setRegs] = useState(() => new Set(regionalIds));
   const [busca, setBusca] = useState("");
-  const scope = profiles.find((p) => p.id === perfil)?.scope;
+  const [criadas, setCriadas] = useState<BaseCriada[]>([]);
+  const regionals = useMemo(
+    () => doServidor.map((r) => ({ ...r, bases: [...r.bases, ...criadas.filter((c) => c.regionalId === r.id && !r.bases.some((b) => b.id === c.id))] })),
+    [doServidor, criadas],
+  );
+  const escolhido = profiles.find((p) => p.id === perfil);
+  const scope = escolhido?.scope;
 
   const toggle = (set: Set<string>, id: string, on: boolean) => {
     const n = new Set(set);
@@ -106,7 +116,7 @@ export function AcessoFields({
               <span className="text-xs text-muted-foreground tabular-nums">{t("usuarios.marcadas", { n: marcadas })}</span>
             </div>
             <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
-              {filtradas.length === 0 && <p className="text-sm text-muted-foreground">{t("usuarios.nenhumaRegional")}</p>}
+              {filtradas.length === 0 && <p className="text-sm text-muted-foreground">{t(q ? "usuarios.nenhumaBusca" : "usuarios.nenhumaRegional")}</p>}
               {filtradas.map((r) => {
                 const regionalMarcada = scope === "REGIONAL" && regs.has(r.id);
                 return (
@@ -135,6 +145,20 @@ export function AcessoFields({
               })}
             </div>
           </div>
+          {podeCriar && (scope === "BASE" || scope === "FRANQUIA") && (
+            <CriarBase
+              key={perfil}
+              tipoInicial={escolhido?.franquia ? "FRANQUIA" : "BASE"}
+              soFranquia={scope === "FRANQUIA"}
+              regionais={doServidor}
+              busca={filtradas.length ? "" : busca}
+              onCriada={(b) => {
+                setCriadas((c) => [...c, b]);
+                setBases((s) => toggle(s, b.id, true));
+                setBusca(b.code); // mostra a nova já marcada
+              }}
+            />
+          )}
           {/* Marcadas que a busca escondeu continuam indo no envio (senão sairiam ao salvar). */}
           {[...bases].filter((id) => !visiveis.bases.has(id) && podeBase.has(id)).map((id) => (
             <input key={id} type="hidden" name="baseIds" value={id} />
