@@ -6,11 +6,13 @@ import { requirePermission } from "@/lib/auth/session";
 import { firstIssue, runAction, type FormState } from "@/lib/action-result";
 import { processOutbox } from "@/lib/feishu/outbox";
 import { errorInfo, logger } from "@/lib/logger";
+import { DESTINOS } from "@/modules/comunicados/rules";
 import { enviarComunicado, testarComunicado } from "@/modules/comunicados/service";
 
 const schema = z.object({
   regionalId: z.string().optional().transform((v) => v || null),
   alvo: z.enum(["grupos", "pessoas", "ambos"]),
+  destino: z.enum(DESTINOS).default("inicio"),
   titulo: z.string().trim().min(1, "Escreva o título do comunicado.").max(80),
   texto: z.string().trim().min(1, "Escreva o texto do comunicado.").max(2000),
   anexoId: z.string().optional().transform((v) => v || null),

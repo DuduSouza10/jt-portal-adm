@@ -9,6 +9,7 @@ import { SelectBox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerMessage, useT } from "@/i18n/client";
+import { DESTINOS, type Destino } from "@/modules/comunicados/rules";
 import { enviarComunicadoAction } from "./actions";
 
 type Regional = { id: string; code: string; name: string; grupos: number; pessoas: number };
@@ -19,6 +20,7 @@ export function ComunicadoForm({ regionais }: { regionais: Regional[] }) {
   const tm = useServerMessage();
   const [regionalId, setRegionalId] = useState("");
   const [alvo, setAlvo] = useState<"grupos" | "pessoas" | "ambos">("ambos");
+  const [destino, setDestino] = useState<Destino>("inicio");
   const [imagem, setImagem] = useState<{ id: string; url: string } | null>(null);
   const [subindo, setSubindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -48,6 +50,7 @@ export function ComunicadoForm({ regionais }: { regionais: Regional[] }) {
     <ActionForm action={enviarComunicadoAction} submitLabel={t("comunicados.enviar")}>
       <input type="hidden" name="anexoId" value={imagem?.id ?? ""} />
       <input type="hidden" name="alvo" value={alvo} />
+      <input type="hidden" name="destino" value={destino} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("comunicados.regional")}>
           <SelectBox name="regionalId" value={regionalId} onValueChange={setRegionalId}>
@@ -75,6 +78,15 @@ export function ComunicadoForm({ regionais }: { regionais: Regional[] }) {
       </Field>
       <Field label={t("comunicados.texto")} htmlFor="texto" hint={t("comunicados.textoDica")}>
         <Textarea id="texto" name="texto" rows={6} maxLength={2000} required placeholder={t("comunicados.textoPlaceholder")} />
+      </Field>
+      <Field label={t("comunicados.destino")} hint={destino === "reclamacoes" ? t("comunicados.destinoDica") : undefined}>
+        <div className="flex flex-wrap gap-1">
+          {DESTINOS.map((d) => (
+            <Button key={d} type="button" size="sm" variant={destino === d ? "default" : "outline"} aria-pressed={destino === d} onClick={() => setDestino(d)}>
+              {t(`comunicados.destino_${d}`)}
+            </Button>
+          ))}
+        </div>
       </Field>
       <Field label={t("comunicados.imagem")} hint={t("comunicados.imagemDica")}>
         {imagem ? (

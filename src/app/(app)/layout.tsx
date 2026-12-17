@@ -1,5 +1,6 @@
 import { ConfirmarBase } from "@/components/confirmar-base";
 import { ConfirmarRecebimento } from "@/components/confirmar-recebimento";
+import { ConviteReclamacao } from "@/components/convite-reclamacao";
 import { RastreioNavegacao } from "@/components/back-link";
 import { Suspense } from "react";
 import { AppSidebar, AppSidebarSkeleton, AppTopbar } from "@/components/app-header";
@@ -36,6 +37,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <AutoAtualizarAguardando />
         <ConfirmarBase />
         <ConfirmarRecebimento />
+        <ConviteReclamacao />
       </Suspense>
       <DuvidasAvisos />
       <ImportacaoFlutuante />
