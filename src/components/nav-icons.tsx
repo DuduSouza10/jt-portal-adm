@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Truck,
+  Wallet,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -31,6 +32,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/estoque": Boxes,
   "/ativos": Laptop,
   "/relatorios": BarChart3,
+  "/financeiro": Wallet,
   "/relatorios/resumo": Presentation,
   "/admin/configuracoes": Settings,
   "/admin/usuarios": Users,

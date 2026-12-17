@@ -14,6 +14,7 @@ const NAV_KEY: Record<string, keyof Messages["nav"]> = {
   "/expedicao": "expedicao",
   "/separacao": "separacao",
   "/franquias": "franquias",
+  "/financeiro": "financeiro",
   "/produtos": "produtos",
   "/minhas-bases": "minhasBases",
   "/precificacao": "precificacao",
