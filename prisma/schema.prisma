@@ -72,6 +72,8 @@ model Base {
   solicitacoes          Solicitacao[]     @relation("SolicitacaoBase")
   solicitacoesAtendidas Solicitacao[]     @relation("SolicitacaoAlmoxarifado")
   cicloPedido           CicloBase?
+  finPedidos            FinPedido[]
+  finFechamentos        FinFechamento[]
   bloqueiosProduto      BloqueioProduto[]
   liberacoesDia         LiberacaoDia[]
 
@@ -939,4 +941,61 @@ model FeishuSyncAtivo {
 
   @@index([createdAt])
   @@index([ativoId])
+}
+
+// ---------------------------------------------------------------------------
+// FINANCEIRO das franquias (F1), em teste. Separado de propósito de Solicitacao e do estoque.
+// ---------------------------------------------------------------------------
+
+model FinPedido {
+  id          String    @id @default(cuid())
+  number      Int       @unique @default(autoincrement()) // FIN-0001
+  baseId      String
+  status      String    @default("PENDENTE") // PENDENTE, APROVADO, RECUSADO, ENVIADO
+  mes         String? // AAAA-MM em que é cobrado; preenchido no envio
+  taxa        Decimal   @db.Decimal(6, 2) // % sobre o custo na hora do pedido
+  motivo      String?
+  createdById String
+  aceiteEm    DateTime // quando aceitou o desconto
+  decididoEm  DateTime?
+  enviadoEm   DateTime?
+  createdAt   DateTime  @default(now())
+
+  base  Base            @relation(fields: [baseId], references: [id], onDelete: Cascade)
+  itens FinPedidoItem[]
+
+  @@index([baseId, mes])
+}
+
+/// Nome e preço ficam copiados: mudar o produto ou o preço depois não muda o que já foi pedido.
+model FinPedidoItem {
+  id        String  @id @default(cuid())
+  pedidoId  String
+  produtoId String
+  codigo    String
+  nome      String
+  unidade   String
+  custo     Decimal @db.Decimal(14, 4)
+  preco     Decimal @db.Decimal(14, 2)
+  pedido    Int
+  aprovado  Int?
+  enviado   Int?
+
+  pedidoFin FinPedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@index([pedidoId])
+}
+
+model FinFechamento {
+  id           String    @id @default(cuid())
+  baseId       String
+  mes          String
+  total        Decimal   @db.Decimal(14, 2)
+  fechadoPorId String
+  fechadoEm    DateTime  @default(now())
+  descontadoEm DateTime?
+
+  base Base @relation(fields: [baseId], references: [id], onDelete: Cascade)
+
+  @@unique([baseId, mes])
 }

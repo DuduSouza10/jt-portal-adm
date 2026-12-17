@@ -65,6 +65,14 @@ export const DEFAULT_PROFILES: DefaultProfile[] = [
     permissions: ["expedicao.enviar"],
   },
   {
+    // F1 (pedido do Diogo, 2026-12-17): só o gerente que autorizou. O Administrador não tem, então só um Dev concede.
+    key: "financeiro",
+    name: "Gerente financeiro",
+    description: "Só o financeiro dos insumos das franquias da regional dele (em teste).",
+    scope: "REGIONAL",
+    permissions: ["financeiro.gerenciar"],
+  },
+  {
     // Quem entra pelo Feishu fora de uma unidade (ex.: Gestão Integrada) cai aqui, sem acesso a nada,
     // até um administrador escolher o tipo de acesso certo (E11).
     key: "aguardando",

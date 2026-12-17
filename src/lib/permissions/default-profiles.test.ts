@@ -13,9 +13,9 @@ describe("tipos de acesso padrão", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it("o Administrador consegue conceder todos os perfis, menos Dev", () => {
+  it("o Administrador consegue conceder todos os perfis, menos Dev e Financeiro (F1)", () => {
     const admin = DEFAULT_PROFILES.find((p) => p.key === "admin")!;
-    for (const p of DEFAULT_PROFILES.filter((x) => x.key !== "dev"))
+    for (const p of DEFAULT_PROFILES.filter((x) => x.key !== "dev" && x.key !== "financeiro"))
       expect(isSubsetOf(p.permissions, admin.permissions), p.key).toBe(true);
   });
 
@@ -34,5 +34,10 @@ describe("tipos de acesso padrão", () => {
   it("E9: Expedição só acessa a expedição", () => {
     const p = DEFAULT_PROFILES.find((x) => x.key === "expedicao")!;
     expect(p.permissions).toEqual(["expedicao.enviar"]);
+  });
+
+  it("F1: o financeiro é só do perfil próprio (e do Dev)", () => {
+    expect(DEFAULT_PROFILES.filter((p) => p.permissions.includes("financeiro.gerenciar")).map((p) => p.key)).toEqual(["financeiro"]);
+    expect(DEFAULT_PROFILES.find((p) => p.key === "financeiro")!.permissions).toEqual(["financeiro.gerenciar"]);
   });
 });

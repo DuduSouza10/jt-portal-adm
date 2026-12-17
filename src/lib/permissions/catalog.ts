@@ -140,6 +140,12 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: "financeiro",
+    label: "Financeiro das franquias",
+    owner: "Diogo",
+    permissions: [{ key: "financeiro.gerenciar", label: "Financeiro das franquias (em teste, só SPN)", description: "Preços, aprovação, extrato e fechamento dos insumos das franquias. Só o gerente e o Dev." }],
+  },
+  {
     module: "duvidas",
     label: "Dúvidas",
     owner: "núcleo",
