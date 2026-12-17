@@ -94,11 +94,12 @@ export default async function UserEditPage(props: PageProps<"/admin/usuarios/[id
                 </Field>
               </div>
               <AcessoFields
-                profiles={grantable.map((p) => ({ id: p.id, label: `${profileText(t, p).name} (${t(`alcanceUsuario.${p.scope}`)})`, scope: p.scope }))}
+                profiles={grantable.map((p) => ({ id: p.id, label: `${profileText(t, p).name} (${t(`alcanceUsuario.${p.scope}`)})`, scope: p.scope, franquia: p.scope === "FRANQUIA" || p.permissions.includes("franquias.ver") }))}
                 regionals={regionals.map((r) => ({ id: r.id, code: r.code, name: r.name, bases: r.bases.map((b) => ({ id: b.id, code: b.code, name: b.name, type: b.type })) }))}
                 profileId={user?.profileId ?? ""}
                 baseIds={[...userBases]}
                 regionalIds={[...userRegionals]}
+                podeCriar={editable && can(me, "estrutura.editar")}
               />
               <CheckField
                 name="active"
