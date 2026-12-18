@@ -105,9 +105,28 @@ export function FotosAtivo({ obrigatorias }: { obrigatorias: boolean }) {
                   />
                 </span>
               </label>
-              <Button type="button" size="sm" variant="outline" disabled={!!ocupada} onClick={() => void colarDoBotao(tipo)} className="self-start">
-                <ClipboardPaste /> {t("ativos.fotos.colar")}
-              </Button>
+              <div className="flex flex-wrap gap-1.5">
+                {/* Alguns Android só abrem a galeria sem o "capture": este botão força a câmera. */}
+                <label
+                  className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted has-focus-visible:ring-3 has-focus-visible:ring-ring/50 ${ocupada ? "pointer-events-none opacity-50" : ""}`}
+                >
+                  <Camera className="size-4" /> {t("ativos.fotos.camera")}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="sr-only"
+                    disabled={!!ocupada}
+                    onChange={(e) => {
+                      void enviar(tipo, e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <Button type="button" size="sm" variant="outline" disabled={!!ocupada} onClick={() => void colarDoBotao(tipo)}>
+                  <ClipboardPaste /> {t("ativos.fotos.colar")}
+                </Button>
+              </div>
             </div>
           );
         })}

@@ -2092,6 +2092,7 @@ export const zhCN: Messages = {
     fotos: {
       escolher: "拍照或选择文件",
       colar: "粘贴",
+      camera: "拍照",
       semImagem: "剪贴板中没有图片，请复制照片后再试。",
       useCtrlV: "浏览器不允许通过按钮粘贴。请复制图片后在此页面按 Ctrl+V。",
       novas: "新照片（可选）",
