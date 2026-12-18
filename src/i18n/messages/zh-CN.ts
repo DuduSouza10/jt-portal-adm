@@ -2089,6 +2089,14 @@ export const zhCN: Messages = {
     },
   },
   ativos: {
+    fotos: {
+      escolher: "拍照或选择文件",
+      colar: "粘贴",
+      semImagem: "剪贴板中没有图片，请复制照片后再试。",
+      useCtrlV: "浏览器不允许通过按钮粘贴。请复制图片后在此页面按 Ctrl+V。",
+      novas: "新照片（可选）",
+      novasDica: "会添加到资产已有的照片中。可拍照、选择电脑文件或按 Ctrl+V。",
+    },
     editar: {
       botao: "编辑资料",
       fechar: "关闭编辑",

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Pencil, X } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { AtivoCampos, type DadosAtivo } from "@/components/ativo-campos";
+import { Field } from "@/components/form-field";
+import { FotosAtivo } from "@/components/fotos-ativo";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
 import { editarAtivoAction } from "../actions";
@@ -20,6 +22,9 @@ export function EditarAtivo({ id, dados, children }: { id: string; dados: DadosA
           <p className="text-sm text-muted-foreground">{t("ativos.editar.ajuda")}</p>
           <ActionForm action={editarAtivoAction}>
             <input type="hidden" name="id" value={id} />
+            <Field label={t("ativos.fotos.novas")} hint={t("ativos.fotos.novasDica")}>
+              <FotosAtivo obrigatorias={false} />
+            </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <AtivoCampos dados={dados} prefixo="ed-" />
             </div>

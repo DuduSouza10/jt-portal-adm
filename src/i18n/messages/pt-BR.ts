@@ -2086,6 +2086,14 @@ export const ptBR = {
     },
   },
   ativos: {
+    fotos: {
+      escolher: "Tirar foto ou escolher arquivo",
+      colar: "Colar",
+      semImagem: "Não tem imagem copiada. Copie a foto e tente de novo.",
+      useCtrlV: "O navegador não deixou colar pelo botão. Copie a imagem e aperte Ctrl+V nesta tela.",
+      novas: "Fotos novas (opcional)",
+      novasDica: "Somam às fotos que o ativo já tem. Câmera, arquivo do computador ou Ctrl+V.",
+    },
     editar: {
       botao: "Editar dados",
       fechar: "Fechar edição",
