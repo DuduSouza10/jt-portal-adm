@@ -36,6 +36,8 @@ export const editarAtivoSchema = z.object({
   imei: textoFicha,
   notaFiscal: textoFicha,
   observacao: textoFicha,
+  fotoPlaqueta: optionalText,
+  fotoAtivo: optionalText,
 });
 export type EditarAtivoInput = z.infer<typeof editarAtivoSchema>;
 

@@ -9,13 +9,13 @@ import { PageHeader } from "@/components/page-header";
 import { param } from "@/components/pagination";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectBox } from "@/components/ui/combobox";
+import { FotosAtivo } from "@/components/fotos-ativo";
 import { CampoComCamera } from "@/components/campo-com-camera";
 import { COM_CAMERA } from "@/modules/ativos/rules";
 import { Input } from "@/components/ui/input";
 import { tiposDeAtivo } from "@/modules/ativos/queries";
 import { ATIVO_ESTADOS } from "@/modules/ativos/rules";
 import { cadastrarAtivoAction } from "../actions";
-import { FotosCadastro } from "./fotos-cadastro";
 import { PlaquetaInput } from "./plaqueta-input";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -56,7 +56,7 @@ export default async function NovoAtivoPage(props: PageProps<"/ativos/novo">) {
               <PlaquetaInput />
             </Field>
             <Field label={t(pendencia ? "ativos.novo.fotosOpcionais" : "ativos.novo.fotos")} hint={t(pendencia ? "ativos.novo.fotosPendencia" : "ativos.novo.fotosDica")}>
-              <FotosCadastro obrigatorias={!pendencia} />
+              <FotosAtivo obrigatorias={!pendencia} />
             </Field>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label={t("ativos.campo.tipo")} htmlFor="tipoId">

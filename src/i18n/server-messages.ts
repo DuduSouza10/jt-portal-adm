@@ -273,7 +273,7 @@ const ZH: [string, string][] = [
   ["Você não tem permissão para isso.", "你没有执行此操作的权限。"],
   ["Almoxarifado não faz pedido de insumos.", "仓库不能提交申领单。"],
   ["O mesmo produto aparece duas vezes. Junte as quantidades numa linha só.", "同一产品出现了两次，请合并为一行。"],
-  ["Tire a foto da plaqueta.", "请拍摄资产标签照片。"],
+  ["Sem resposta do sistema. Confira a internet e tente de novo.", "系统无响应，请检查网络后重试。"],
   ["Tire a foto do ativo.", "请拍摄资产照片。"],
   ["Tire as fotos de novo.", "请重新拍照。"],
   ["A foto precisa ser JPG, PNG ou WEBP.", "照片必须是 JPG、PNG 或 WEBP 格式。"],

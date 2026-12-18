@@ -15,7 +15,7 @@ import { lerFotoPlaqueta, salvarFotoPlaqueta } from "./fotos";
 import { getAtivo, listarAtivos } from "./queries";
 import { CAMPOS_FEISHU } from "./rules";
 import type { ImportarAtivosInput } from "./schemas";
-import { apagarAtivo, cadastrarAtivo, descartarPendencia, importarAtivos } from "./service";
+import { apagarAtivo, cadastrarAtivo, editarAtivo, descartarPendencia, importarAtivos } from "./service";
 
 const tag = `AT${Date.now().toString(36).toUpperCase()}`;
 const NOTEBOOK = "tipo_notebook";
@@ -556,5 +556,17 @@ describe("A10: fotos no cadastro", () => {
   it("foto de outra pessoa ou já usada não entra", async () => {
     const usada = (await db.ativoFoto.findFirstOrThrow({ where: { ativoId: { not: null }, tipo: "PLAQUETA" } })).id;
     await expect(cadastrar({ fotoPlaqueta: usada } as never)).rejects.toThrow("Tire as fotos de novo.");
+  });
+});
+
+describe("A10: fotos na edição", () => {
+  it("foto nova entra na ficha; salvar de novo a mesma tela não dá erro", async () => {
+    const a = await cadastrar();
+    const nova = await foto(almoxPerfil(), "ATIVO");
+    const dados = { id: a.id, estado: "BOM" as const, local: null, marca: null, modelo: null, serie: null, imei: null, notaFiscal: null, observacao: null, fotoPlaqueta: null, fotoAtivo: nova };
+    await editarAtivo(almoxPerfil(), dados);
+    await editarAtivo(almoxPerfil(), dados);
+    expect(await db.ativoFoto.count({ where: { ativoId: a.id } })).toBe(3);
+    await expect(editarAtivo(almoxPerfil(), { ...dados, fotoAtivo: "nao-existe" })).rejects.toThrow("Tire as fotos de novo.");
   });
 });

@@ -97,7 +97,7 @@ export async function cadastrarAtivo(user: CurrentUser, { pendenciaId, fotoPlaqu
  * A9: corrige ou completa os dados da ficha. Plaqueta, descrição, base, responsável e status não mudam aqui. Grava no
  * histórico só o que mudou.
  */
-export async function editarAtivo(user: CurrentUser, { id, ...input }: EditarAtivoInput) {
+export async function editarAtivo(user: CurrentUser, { id, fotoPlaqueta, fotoAtivo, ...input }: EditarAtivoInput) {
   if (!can(user, "ativos.operar")) throw new DomainError("Você não tem permissão para isso.");
   await db.$transaction(async (tx) => {
     // Trava a linha: a separação ou o envio não mudam o ativo no meio da conferência.
@@ -105,6 +105,14 @@ export async function editarAtivo(user: CurrentUser, { id, ...input }: EditarAti
     const a = await tx.ativo.findUnique({ where: { id }, include: { base: true } });
     if (!a || !canAccessBase(user, a.base)) throw new DomainError("Ativo não encontrado.");
     const campos = (Object.keys(input) as (keyof typeof input)[]).filter((c) => (input[c] ?? null) !== (a[c] ?? null));
+    // Fotos novas (A10): só desta pessoa, ainda soltas ou já deste ativo (salvar de novo a mesma tela não dá erro).
+    const fotos = [fotoPlaqueta, fotoAtivo].filter((x): x is string => !!x);
+    if (fotos.length) {
+      const ok = await tx.ativoFoto.count({ where: { id: { in: fotos }, createdById: user.id, OR: [{ ativoId: null, pendenciaId: null }, { ativoId: id }] } });
+      if (ok !== fotos.length) throw new DomainError("Tire as fotos de novo.");
+      const novas = await tx.ativoFoto.updateMany({ where: { id: { in: fotos }, ativoId: null }, data: { ativoId: id } });
+      if (novas.count) await audit({ actorId: user.id, action: "ativo.foto", entity: "Ativo", entityId: id, summary: `${a.plaqueta}: ${novas.count} foto(s) nova(s)` }, tx);
+    }
     if (!campos.length) return;
     if (campos.includes("estado") && (input.estado === "EM_MANUTENCAO" || input.estado === "SUCATA") && (a.status === "RESERVADO" || a.status === "EM_TRANSITO"))
       throw new DomainError(`O ativo ${a.plaqueta} está em um pedido: não dá para marcar como manutenção ou sucata agora.`);
@@ -115,7 +123,7 @@ export async function editarAtivo(user: CurrentUser, { id, ...input }: EditarAti
   });
 }
 
-const CAMPO_EDITAVEL: Record<keyof Omit<EditarAtivoInput, "id">, string> = { estado: "Estado", local: "Local", marca: "Marca", modelo: "Modelo", serie: "Nº de série", imei: "IMEI", notaFiscal: "NF", observacao: "Observação" };
+const CAMPO_EDITAVEL: Record<keyof Omit<EditarAtivoInput, "id" | "fotoPlaqueta" | "fotoAtivo">, string> = { estado: "Estado", local: "Local", marca: "Marca", modelo: "Modelo", serie: "Nº de série", imei: "IMEI", notaFiscal: "NF", observacao: "Observação" };
 
 /** Mesmo responsável antes e depois: o histórico não mostra troca. */
 async function responsavelAgora(tx: Tx, id: string | null) {
