@@ -897,6 +897,8 @@ model AtivoFoto {
   mime          String
   caminho       String?
   data          Bytes?
+  /// PLAQUETA ou ATIVO (cadastro). Null = fotos da separação e da planilha.
+  tipo          String?
   createdById   String
   createdAt     DateTime @default(now())
 

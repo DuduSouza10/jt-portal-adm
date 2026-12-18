@@ -19,6 +19,8 @@ export const cadastrarAtivoSchema = z.object({
   observacao: optionalText,
   /** Cadastro de um item que estava na lista "Sem plaqueta". */
   pendenciaId: optionalText,
+  fotoPlaqueta: optionalText,
+  fotoAtivo: optionalText,
 });
 export type CadastrarAtivoInput = z.infer<typeof cadastrarAtivoSchema>;
 

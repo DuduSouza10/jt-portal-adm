@@ -45,7 +45,7 @@ export function getAtivo(actor: Actor, id: string) {
       base: true,
       responsavel: { select: { name: true } },
       movimentacoes: { orderBy: { createdAt: "desc" } },
-      fotos: { select: { id: true, createdAt: true }, orderBy: { createdAt: "desc" } },
+      fotos: { select: { id: true, createdAt: true, tipo: true }, orderBy: { createdAt: "desc" } },
       syncs: { orderBy: { createdAt: "desc" }, take: 20 },
     },
   });

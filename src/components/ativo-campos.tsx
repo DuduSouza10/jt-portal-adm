@@ -2,9 +2,10 @@
 
 import { Field } from "@/components/form-field";
 import { SelectBox } from "@/components/ui/combobox";
+import { CampoComCamera } from "@/components/campo-com-camera";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
-import { ATIVO_ESTADOS, type AtivoEstado } from "@/modules/ativos/rules";
+import { ATIVO_ESTADOS, COM_CAMERA, type AtivoEstado } from "@/modules/ativos/rules";
 
 const TEXTOS = ["marca", "modelo", "serie", "imei", "local", "notaFiscal", "observacao"] as const;
 export type DadosAtivo = { estado: AtivoEstado } & Partial<Record<(typeof TEXTOS)[number], string | null>>;
@@ -25,7 +26,11 @@ export function AtivoCampos({ dados, prefixo }: { dados: DadosAtivo; prefixo: st
       </Field>
       {TEXTOS.map((c) => (
         <Field key={c} label={t(`ativos.campo.${c}`)} htmlFor={prefixo + c}>
-          <Input id={prefixo + c} name={c} maxLength={300} autoComplete="off" defaultValue={dados[c] ?? ""} />
+          {COM_CAMERA.has(c) ? (
+            <CampoComCamera id={prefixo + c} name={c} defaultValue={dados[c]} />
+          ) : (
+            <Input id={prefixo + c} name={c} maxLength={300} autoComplete="off" defaultValue={dados[c] ?? ""} />
+          )}
         </Field>
       ))}
     </>

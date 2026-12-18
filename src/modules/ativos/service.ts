@@ -60,8 +60,11 @@ async function mover(
   if (Object.keys(campos).length) await tx.feishuSyncAtivo.create({ data: { ativoId: a.id, campos, pendencias } });
 }
 
-export async function cadastrarAtivo(user: CurrentUser, { pendenciaId, ...input }: CadastrarAtivoInput) {
+export async function cadastrarAtivo(user: CurrentUser, { pendenciaId, fotoPlaqueta, fotoAtivo, ...input }: CadastrarAtivoInput) {
   if (!can(user, "ativos.operar")) throw new DomainError("Você não tem permissão para isso.");
+  // Fotos da plaqueta e do ativo são obrigatórias (pedido do Diogo, 2026-12-18). Item da planilha já tem as dele.
+  if (!pendenciaId && !fotoPlaqueta) throw new DomainError("Tire a foto da plaqueta.");
+  if (!pendenciaId && !fotoAtivo) throw new DomainError("Tire a foto do ativo.");
   return db.$transaction(async (tx) => {
     const base = await tx.base.findUnique({ where: { id: input.baseId } });
     if (!base?.active || !canAccessBase(user, base)) throw new DomainError("Base não encontrada.");
@@ -72,6 +75,12 @@ export async function cadastrarAtivo(user: CurrentUser, { pendenciaId, ...input 
     // Item da planilha já está em uso na base; cadastro comum entra em estoque.
     const a = await tx.ativo.create({ data: { ...input, ...(pendenciaId && base.type !== "ALMOXARIFADO" && { status: "EM_OPERACAO" as const }) } });
     await tx.ativoMovimentacao.create({ data: { ativoId: a.id, tipo: "CADASTRO", baseDepois: base.code, actorId: user.id, actorNome: user.name } });
+    const fotos = [fotoPlaqueta, fotoAtivo].filter((x): x is string => !!x);
+    if (fotos.length) {
+      // Só fotos desta pessoa que ainda não estão em outro ativo.
+      const ligadas = await tx.ativoFoto.updateMany({ where: { id: { in: fotos }, createdById: user.id, ativoId: null, pendenciaId: null }, data: { ativoId: a.id } });
+      if (ligadas.count !== fotos.length) throw new DomainError("Tire as fotos de novo.");
+    }
     if (pendenciaId) {
       // Veio de "Sem plaqueta": leva as fotos da planilha e tira da lista.
       const p = await tx.ativoPendencia.findUnique({ where: { id: pendenciaId }, include: { base: true } });

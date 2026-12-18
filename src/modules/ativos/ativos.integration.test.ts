@@ -59,12 +59,13 @@ const syncs = (ativoId: string) => db.feishuSyncAtivo.findMany({ where: { ativoI
 
 let seq = 0;
 const novaPlaqueta = () => `HQ${String(Date.now() % 1_000_000).padStart(6, "0")}${String(++seq).padStart(3, "0")}`;
-const cadastrar = (over: { tipoId?: string; plaqueta?: string; baseId?: string; estado?: AtivoEstado; pendenciaId?: string } = {}) =>
+const foto = async (user = almoxPerfil(), tipo: "PLAQUETA" | "ATIVO" | null = null) => (await salvarFotoPlaqueta(user, new File([JPG], "plaqueta.jpg", { type: "image/jpeg" }), tipo)).id;
+const cadastrar = async (over: { tipoId?: string; plaqueta?: string; baseId?: string; estado?: AtivoEstado; pendenciaId?: string; fotoPlaqueta?: string | null; fotoAtivo?: string | null } = {}) =>
   cadastrarAtivo(almoxPerfil(), {
     plaqueta: novaPlaqueta(), tipoId: NOTEBOOK, baseId: almox, estado: "BOM",
-    local: null, marca: null, modelo: null, serie: null, imei: null, notaFiscal: null, observacao: null, pendenciaId: null, ...over,
+    local: null, marca: null, modelo: null, serie: null, imei: null, notaFiscal: null, observacao: null, pendenciaId: null,
+    fotoPlaqueta: "fotoPlaqueta" in over ? null : await foto(almoxPerfil(), "PLAQUETA"), fotoAtivo: "fotoAtivo" in over ? null : await foto(almoxPerfil(), "ATIVO"), ...over,
   });
-const foto = async (user = almoxPerfil()) => (await salvarFotoPlaqueta(user, new File([JPG], "plaqueta.jpg", { type: "image/jpeg" }))).id;
 
 beforeAll(async () => {
   regionalId = (await db.regional.create({ data: { code: `${tag}R`, name: "Regional teste" } })).id;
@@ -313,7 +314,7 @@ describe("cadastro, alcance e fotos", () => {
     await expect(cadastrar({ plaqueta: a.plaqueta })).rejects.toThrow(/já está cadastrada/);
     const longe = await db.base.create({ data: { code: `${tag}-L${n}`, name: "Longe", regionalId: outraRegional } });
     await expect(cadastrar({ baseId: longe.id })).rejects.toThrow(/Base não encontrada/);
-    await expect(cadastrarAtivo(pedinte(), { plaqueta: novaPlaqueta(), tipoId: NOTEBOOK, baseId: base, estado: "BOM", local: null, marca: null, modelo: null, serie: null, imei: null, notaFiscal: null, observacao: null, pendenciaId: null })).rejects.toThrow(/permissão/);
+    await expect(cadastrarAtivo(pedinte(), { plaqueta: novaPlaqueta(), tipoId: NOTEBOOK, baseId: base, estado: "BOM", local: null, marca: null, modelo: null, serie: null, imei: null, notaFiscal: null, observacao: null, pendenciaId: null, fotoPlaqueta: null, fotoAtivo: null })).rejects.toThrow(/permissão/);
   });
 
   it("cada um só vê os ativos do próprio alcance", async () => {
@@ -328,7 +329,7 @@ describe("cadastro, alcance e fotos", () => {
     const a = await cadastrar();
     const id = await ateSeparacao();
     await separarCom(id, [a.plaqueta]);
-    const f = await db.ativoFoto.findFirstOrThrow({ where: { ativoId: a.id } });
+    const f = await db.ativoFoto.findFirstOrThrow({ where: { ativoId: a.id, tipo: null } }); // a da separação
     expect(f.solicitacaoId).toBe(id);
     expect(await lerFotoPlaqueta(pedinte(), f.id)).not.toBeNull(); // quem pediu
     expect(await lerFotoPlaqueta(actor({ id: "outro", scope: "BASE", baseIds: [franquia], permissions: ["solicitacoes.ver", "ativos.ver"] }), f.id)).toBeNull();
@@ -476,9 +477,9 @@ describe("fotos no armazenamento de arquivos", () => {
     const a = await cadastrar();
     const id = await ateSeparacao();
     await separarCom(id, [a.plaqueta]);
-    const f = await db.ativoFoto.findFirstOrThrow({ where: { ativoId: a.id } });
+    const f = await db.ativoFoto.findFirstOrThrow({ where: { ativoId: a.id, tipo: null } }); // a da separação
     expect(f.data).toBeNull();
-    expect([...arquivos.keys()]).toEqual([f.caminho]);
+    expect([...arquivos.keys()]).toContain(f.caminho);
     expect(await lerFotoPlaqueta(pedinte(), f.id)).toEqual({ mime: "image/jpeg", bytes: JPG });
     expect(await lerFotoPlaqueta(actor({ id: "outro", scope: "BASE", baseIds: [franquia], permissions: ["solicitacoes.ver", "ativos.ver"] }), f.id)).toBeNull();
   });
@@ -488,7 +489,7 @@ describe("fotos no armazenamento de arquivos", () => {
     await importar([await foto()]);
     expect(arquivos.size).toBe(1);
     const p = await db.ativoPendencia.findFirstOrThrow({ where: { baseId: base } });
-    await cadastrar({ baseId: base, pendenciaId: p.id });
+    await cadastrar({ baseId: base, pendenciaId: p.id, fotoPlaqueta: null, fotoAtivo: null }); // item da planilha: as fotos dele bastam
     expect(arquivos.size).toBe(1);
     await importar([await foto()]);
     expect(arquivos.size).toBe(2);
@@ -541,5 +542,19 @@ describe("apagar ativo cadastrado por engano", () => {
     await expect(apagarAtivo(quem(["ativos.excluir"]), a.id)).rejects.toThrow(/já passou por um pedido/);
     await voltarEtapa(admin(), { id, para: "EM_SEPARACAO", note: null });
     await expect(apagarAtivo(quem(["ativos.excluir"]), a.id)).rejects.toThrow(/já passou por um pedido/);
+  });
+});
+
+describe("A10: fotos no cadastro", () => {
+  it("sem a foto da plaqueta ou do ativo não cadastra; com as duas, ficam na ficha com o nome", async () => {
+    await expect(cadastrar({ fotoPlaqueta: null })).rejects.toThrow("Tire a foto da plaqueta.");
+    await expect(cadastrar({ fotoAtivo: null })).rejects.toThrow("Tire a foto do ativo.");
+    const a = await cadastrar();
+    const fotos = await db.ativoFoto.findMany({ where: { ativoId: a.id }, orderBy: { tipo: "asc" } });
+    expect(fotos.map((f) => f.tipo)).toEqual(["ATIVO", "PLAQUETA"]);
+  });
+  it("foto de outra pessoa ou já usada não entra", async () => {
+    const usada = (await db.ativoFoto.findFirstOrThrow({ where: { ativoId: { not: null }, tipo: "PLAQUETA" } })).id;
+    await expect(cadastrar({ fotoPlaqueta: usada } as never)).rejects.toThrow("Tire as fotos de novo.");
   });
 });

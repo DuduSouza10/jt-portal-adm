@@ -9,10 +9,13 @@ import { PageHeader } from "@/components/page-header";
 import { param } from "@/components/pagination";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectBox } from "@/components/ui/combobox";
+import { CampoComCamera } from "@/components/campo-com-camera";
+import { COM_CAMERA } from "@/modules/ativos/rules";
 import { Input } from "@/components/ui/input";
 import { tiposDeAtivo } from "@/modules/ativos/queries";
 import { ATIVO_ESTADOS } from "@/modules/ativos/rules";
 import { cadastrarAtivoAction } from "../actions";
+import { FotosCadastro } from "./fotos-cadastro";
 import { PlaquetaInput } from "./plaqueta-input";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -52,6 +55,9 @@ export default async function NovoAtivoPage(props: PageProps<"/ativos/novo">) {
             <Field label={t("ativos.campo.plaqueta")} htmlFor="plaqueta">
               <PlaquetaInput />
             </Field>
+            <Field label={t(pendencia ? "ativos.novo.fotosOpcionais" : "ativos.novo.fotos")} hint={t(pendencia ? "ativos.novo.fotosPendencia" : "ativos.novo.fotosDica")}>
+              <FotosCadastro obrigatorias={!pendencia} />
+            </Field>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label={t("ativos.campo.tipo")} htmlFor="tipoId">
                 <SelectBox id="tipoId" name="tipoId" defaultValue={pendencia?.tipoId ?? ""} required>
@@ -88,7 +94,11 @@ export default async function NovoAtivoPage(props: PageProps<"/ativos/novo">) {
               </Field>
               {OPCIONAIS.map((c) => (
                 <Field key={c} label={t(`ativos.campo.${c}`)} htmlFor={c}>
-                  <Input id={c} name={c} maxLength={300} defaultValue={c === "serie" || c === "local" || c === "observacao" ? (pendencia?.[c] ?? "") : ""} />
+                  {COM_CAMERA.has(c) ? (
+                    <CampoComCamera id={c} name={c} defaultValue={c === "serie" ? pendencia?.serie : ""} />
+                  ) : (
+                    <Input id={c} name={c} maxLength={300} defaultValue={c === "local" || c === "observacao" ? (pendencia?.[c] ?? "") : ""} />
+                  )}
                 </Field>
               ))}
             </div>

@@ -2207,6 +2207,15 @@ export const zhCN: Messages = {
       confirmar: "从列表中删除“{nome}”？其照片也会被删除。",
     },
     novo: {
+      fotos: "照片（必填）",
+      fotosOpcionais: "新照片（可选）",
+      fotosDica: "一张资产标签照片，一张资产整体照片。手机上会直接打开相机。",
+      fotosPendencia: "此条目已有表格中的照片，可再拍新的。",
+      foto_PLAQUETA: "资产标签照片",
+      foto_ATIVO: "资产照片",
+      tirarFoto: "拍照",
+      trocarFoto: "重拍",
+      fotoObrigatoria: "必填",
       titulo: "登记资产",
       descricao: "用摄像头或扫码枪读取标签，或手动输入。",
     },
@@ -2224,7 +2233,7 @@ export const zhCN: Messages = {
     ficha: {
       titulo: "资产档案",
       historico: "历史记录",
-      fotos: "标签照片",
+      fotos: "照片",
       semFotos: "暂无照片。",
     },
     sync: {
