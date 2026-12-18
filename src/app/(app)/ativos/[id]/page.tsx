@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { FotoCadastro } from "@/modules/ativos/rules";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
@@ -113,6 +114,7 @@ export default async function AtivoPage(props: PageProps<"/ativos/[id]">) {
               {a.fotos.length === 0 && <p className="text-sm text-muted-foreground">{t("ativos.ficha.semFotos")}</p>}
               {a.fotos.map((f) => (
                 <div key={f.id} className="overflow-hidden rounded-md border">
+                  {f.tipo && <p className="border-b px-2 py-1 text-xs font-medium">{t(`ativos.novo.foto_${f.tipo as FotoCadastro}`)}</p>}
                   <FotoEnvio rota="/api/ativos/fotos" id={f.id} alt={`${a.plaqueta} ${fmtDateTime(f.createdAt, t.locale)}`} arquivo={`${a.plaqueta}.jpg`} />
                 </div>
               ))}

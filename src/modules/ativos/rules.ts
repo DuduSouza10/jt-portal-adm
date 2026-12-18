@@ -70,3 +70,19 @@ export function simularFeishu(antes: RetratoFeishu, depois: RetratoFeishu) {
   if (depois.pessoa && !depois.pessoa.feishuOpenId) pendencias.push(`${depois.pessoa.nome} ainda não entrou pelo Feishu: falta o ID da pessoa.`);
   return { campos, pendencias };
 }
+
+/**
+ * O código de barras da nota (DANFE) é a chave de acesso de 44 números; o número da nota são os 9 dígitos das posições
+ * 26 a 34. Outra leitura qualquer volta como veio.
+ */
+export function numeroDaNota(lido: string) {
+  const d = lido.replace(/\D/g, "");
+  return d.length === 44 ? String(Number(d.slice(25, 34))) : lido.trim();
+}
+
+/** Campos lidos pela câmera: o código é longo e costuma vir em código de barras. */
+export const COM_CAMERA: ReadonlySet<string> = new Set(["serie", "imei", "notaFiscal"]);
+
+/** Fotos obrigatórias no cadastro do ativo (pedido do Diogo, 2026-12-18). */
+export const FOTOS_CADASTRO = ["PLAQUETA", "ATIVO"] as const;
+export type FotoCadastro = (typeof FOTOS_CADASTRO)[number];

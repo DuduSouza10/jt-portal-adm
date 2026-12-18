@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CAMPOS_FEISHU, erroParaSeparar, normalizarPlaqueta, plaquetaValida, simularFeishu } from "./rules";
+import { numeroDaNota } from "./rules";
 
 describe("plaqueta", () => {
   it.each(["HQ00001234", "ABC1100001", "SP04000001", "MG06000001", "XYZ1200001"])("%s é válida", (p) => expect(plaquetaValida(p)).toBe(true));
@@ -37,4 +38,11 @@ describe("simularFeishu", () => {
     const r = simularFeishu(antes, { centroCusto: null, baseCode: "SJP", status: "EM_TRANSITO", pessoa: { nome: "João", feishuOpenId: null } });
     expect(r.pendencias).toHaveLength(2);
   });
+});
+
+describe("numeroDaNota", () => {
+  it("tira o número da chave de acesso de 44 dígitos", () => {
+    expect(numeroDaNota("3526 1212 3456 7800 0199 5500 1000 0123 4510 0000 1234")).toBe("12345");
+  });
+  it("outra leitura volta como veio", () => expect(numeroDaNota(" 98765 ")).toBe("98765"));
 });

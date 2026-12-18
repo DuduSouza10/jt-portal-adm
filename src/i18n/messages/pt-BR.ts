@@ -2204,6 +2204,15 @@ export const ptBR = {
       confirmar: "Tirar “{nome}” da lista? As fotos dele também são apagadas.",
     },
     novo: {
+      fotos: "Fotos (obrigatórias)",
+      fotosOpcionais: "Fotos novas (opcional)",
+      fotosDica: "Uma da plaqueta colada e uma do ativo inteiro. No celular, abre a câmera.",
+      fotosPendencia: "Este item já tem as fotos da planilha. Se quiser, tire outras.",
+      foto_PLAQUETA: "Foto da plaqueta",
+      foto_ATIVO: "Foto do ativo",
+      tirarFoto: "Tirar foto",
+      trocarFoto: "Trocar",
+      fotoObrigatoria: "obrigatória",
       titulo: "Cadastrar ativo",
       descricao: "Leia a plaqueta com a câmera ou o leitor, ou digite.",
     },
@@ -2221,7 +2230,7 @@ export const ptBR = {
     ficha: {
       titulo: "Ficha do ativo",
       historico: "Histórico",
-      fotos: "Fotos da plaqueta",
+      fotos: "Fotos",
       semFotos: "Nenhuma foto ainda.",
     },
     sync: {

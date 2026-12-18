@@ -7,16 +7,17 @@ import type { CurrentUser } from "@/lib/auth/session";
 import { can, canAccessBase, canAny } from "@/lib/permissions/check";
 import { canSee, MAX_PHOTO_BYTES, PHOTO_TYPES } from "@/modules/solicitacoes/service";
 import { tirarFotos } from "./tirar-fotos";
+import type { FotoCadastro } from "./rules";
 
 /** Guarda a foto da plaqueta antes de confirmar a separação. Foto que não foi usada em 1 dia é apagada. */
-export async function salvarFotoPlaqueta(user: CurrentUser, file: File) {
+export async function salvarFotoPlaqueta(user: CurrentUser, file: File, tipo: FotoCadastro | null = null) {
   if (!canAny(user, ["expedicao.separar", "ativos.operar"])) throw new DomainError("Você não tem permissão para isso.");
   if (!PHOTO_TYPES.includes(file.type)) throw new DomainError("A foto precisa ser JPG, PNG ou WEBP.");
   if (file.size > MAX_PHOTO_BYTES) throw new DomainError("Foto grande demais (máximo 3 MB).");
   await apagarArquivos(await tirarFotos(db, { ativoId: null, pendenciaId: null, createdAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } }));
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const dados = { mime: file.type, createdById: user.id };
+  const dados = { mime: file.type, createdById: user.id, tipo };
   if (!temArmazenamento()) {
     // Na produção, melhor recusar a foto do que encher o banco sem ninguém perceber.
     if (process.env.VERCEL_ENV === "production") throw new DomainError("O armazenamento de fotos não está configurado. Avise o Admin.");

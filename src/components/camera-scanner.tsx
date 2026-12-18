@@ -14,10 +14,13 @@ export function CameraScanButton({
   onResult,
   title,
   label,
+  compacto,
 }: {
   onResult: (text: string) => void;
   title?: string;
   label?: string;
+  /** Mesma altura de um campo comum (em formulário em grade). */
+  compacto?: boolean;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -27,7 +30,7 @@ export function CameraScanButton({
       <Button
         type="button"
         variant="outline"
-        className={label ? "h-11" : "h-11 w-11 shrink-0 p-0"}
+        className={compacto ? "size-8 shrink-0 p-0" : label ? "h-11" : "h-11 w-11 shrink-0 p-0"}
         onClick={() => setOpen(true)}
         aria-label={heading}
         title={heading}
