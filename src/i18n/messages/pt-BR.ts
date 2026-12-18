@@ -2089,6 +2089,7 @@ export const ptBR = {
     fotos: {
       escolher: "Tirar foto ou escolher arquivo",
       colar: "Colar",
+      camera: "Câmera",
       semImagem: "Não tem imagem copiada. Copie a foto e tente de novo.",
       useCtrlV: "O navegador não deixou colar pelo botão. Copie a imagem e aperte Ctrl+V nesta tela.",
       novas: "Fotos novas (opcional)",
